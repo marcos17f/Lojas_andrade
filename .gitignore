@@ -1,0 +1,6 @@
+.claude/
+.specify/
+node_modules/
+target/
+.next/
+.env
