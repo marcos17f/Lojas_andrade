@@ -1,0 +1,99 @@
+package br.com.marcoslab.lojasandrade;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class VendaApiTest {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    ObjectMapper json;
+
+    private ResultActions postar(String url, String corpo) throws Exception {
+        return mvc.perform(post(url).with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    private JsonNode criado(String url, String corpo) throws Exception {
+        return json.readTree(postar(url, corpo).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+    }
+
+    private long categoria(String nome) throws Exception {
+        String r = mvc.perform(get("/api/categorias").with(httpBasic("loja", "senha-teste"))).andReturn().getResponse().getContentAsString();
+        for (JsonNode c : json.readTree(r)) if (c.get("nome").asText().equals(nome)) return c.get("id").asLong();
+        throw new AssertionError(nome);
+    }
+
+    private long produto(String nome, String categoria) throws Exception {
+        return criado("/api/produtos", String.format("{\"nome\":\"%s\",\"categoriaId\":%d,\"preco\":100.00,\"ativo\":true,\"publicado\":true}",
+                nome, categoria(categoria))).get("id").asLong();
+    }
+
+    private long cliente() throws Exception {
+        return criado("/api/clientes", "{\"nome\":\"Cliente Venda\",\"whatsapp\":\"89988887777\",\"consentimento\":true}").get("id").asLong();
+    }
+
+    @Test
+    void peliculaSemClienteRegistraSemGarantia() throws Exception {
+        long p = produto("Película 3D", "Película");
+        String r = postar("/api/vendas", "{\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":2}]}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        JsonNode v = json.readTree(r);
+        assertEquals(0, v.get("garantias").size());
+        assertEquals(0, new java.math.BigDecimal("200.00").compareTo(v.get("total").decimalValue()));
+    }
+
+    @Test
+    void celularGeraGarantiaDe365Dias() throws Exception {
+        long p = produto("Galaxy A15", "Celular");
+        JsonNode v = criado("/api/vendas", "{\"clienteId\":" + cliente() + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":1}]}");
+        assertEquals(1, v.get("garantias").size());
+        assertEquals(LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(365).toString(), v.get("garantias").get(0).get("fim").asText());
+    }
+
+    @Test
+    void ajusteDeDiasValeSoNaquelaVenda() throws Exception {
+        long p = produto("Caixa JBL", "Caixinha de som");
+        long c = cliente();
+        JsonNode v = criado("/api/vendas", "{\"clienteId\":" + c + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":1,\"diasGarantia\":30}]}");
+        assertEquals(LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(30).toString(), v.get("garantias").get(0).get("fim").asText());
+        JsonNode v2 = criado("/api/vendas", "{\"clienteId\":" + c + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":1}]}");
+        assertEquals(LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(180).toString(), v2.get("garantias").get(0).get("fim").asText());
+    }
+
+    @Test
+    void quantidadeZeroRetorna400() throws Exception {
+        long p = produto("Película X", "Película");
+        postar("/api/vendas", "{\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":0}]}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void clienteInexistenteRetorna404() throws Exception {
+        long p = produto("Película Y", "Película");
+        postar("/api/vendas", "{\"clienteId\":999999,\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":1}]}")
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void itemComGarantiaSemClienteRetorna400() throws Exception {
+        long p = produto("Relógio Smart", "Relógio");
+        postar("/api/vendas", "{\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":1}]}").andExpect(status().isBadRequest());
+    }
+}

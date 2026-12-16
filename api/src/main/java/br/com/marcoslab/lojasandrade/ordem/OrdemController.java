@@ -1,0 +1,131 @@
+package br.com.marcoslab.lojasandrade.ordem;
+
+import br.com.marcoslab.lojasandrade.cliente.ClienteController.AparelhoRepository;
+import br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository;
+import br.com.marcoslab.lojasandrade.erro.Erros;
+import br.com.marcoslab.lojasandrade.garantia.Categoria;
+import br.com.marcoslab.lojasandrade.garantia.CategoriaController.CategoriaRepository;
+import br.com.marcoslab.lojasandrade.garantia.Garantia;
+import br.com.marcoslab.lojasandrade.garantia.GarantiaService;
+import br.com.marcoslab.lojasandrade.ordem.OrdemServico.Status;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+public class OrdemController {
+
+    public interface OrdemRepository extends JpaRepository<OrdemServico, Long> {
+    }
+
+    public interface ItemOrdemRepository extends JpaRepository<ItemOrdem, Long> {
+        List<ItemOrdem> findByOrdemId(Long ordemId);
+    }
+
+    public record NovaOrdem(@NotNull Long clienteId, @NotNull Long aparelhoId, @NotBlank String defeito) {
+    }
+
+    public record NovoStatus(@NotNull Status status) {
+    }
+
+    public record NovoItem(@NotBlank String descricao, @NotNull Long categoriaId, @NotNull @DecimalMin("0.00") BigDecimal valor,
+                           @Min(0) Integer diasGarantia) {
+    }
+
+    public record OrdemDto(Long id, Long clienteId, Long aparelhoId, String defeito, Status status, BigDecimal total, LocalDate entregueEm) {
+    }
+
+    private final OrdemRepository ordens;
+    private final ItemOrdemRepository itens;
+    private final ClienteRepository clientes;
+    private final AparelhoRepository aparelhos;
+    private final CategoriaRepository categorias;
+    private final GarantiaService garantias;
+    private final Clock clock;
+
+    public OrdemController(OrdemRepository ordens, ItemOrdemRepository itens, ClienteRepository clientes,
+                           AparelhoRepository aparelhos, CategoriaRepository categorias, GarantiaService garantias, Clock clock) {
+        this.ordens = ordens;
+        this.itens = itens;
+        this.clientes = clientes;
+        this.aparelhos = aparelhos;
+        this.categorias = categorias;
+        this.garantias = garantias;
+        this.clock = clock;
+    }
+
+    private OrdemDto dto(OrdemServico o) {
+        BigDecimal total = itens.findByOrdemId(o.getId()).stream().map(ItemOrdem::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new OrdemDto(o.getId(), o.getClienteId(), o.getAparelhoId(), o.getDefeito(), o.getStatus(), total, o.getEntregueEm());
+    }
+
+    private OrdemServico buscar(Long id) {
+        return ordens.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Ordem de serviço não encontrada."));
+    }
+
+    @PostMapping("/api/ordens")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrdemDto abrir(@Valid @RequestBody NovaOrdem d) {
+        if (!clientes.existsById(d.clienteId())) throw new Erros.NaoEncontrado("Cliente não encontrado.");
+        var aparelho = aparelhos.findById(d.aparelhoId()).orElseThrow(() -> new Erros.NaoEncontrado("Aparelho não encontrado."));
+        if (!aparelho.getClienteId().equals(d.clienteId())) throw new Erros.Conflito("Esse aparelho é de outro cliente.");
+        OrdemServico o = new OrdemServico();
+        o.setClienteId(d.clienteId());
+        o.setAparelhoId(d.aparelhoId());
+        o.setDefeito(d.defeito().trim());
+        return dto(ordens.save(o));
+    }
+
+    @GetMapping("/api/ordens")
+    public List<OrdemDto> listar() {
+        return ordens.findAll().stream().map(this::dto).toList();
+    }
+
+    @PostMapping("/api/ordens/{id}/itens")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrdemDto adicionarItem(@PathVariable Long id, @Valid @RequestBody NovoItem d) {
+        OrdemServico o = buscar(id);
+        if (o.getStatus() == Status.ENTREGUE) throw new Erros.Conflito("A ordem já foi entregue e não pode mais mudar.");
+        if (!categorias.existsById(d.categoriaId())) throw new Erros.NaoEncontrado("Categoria não encontrada.");
+        itens.save(new ItemOrdem(id, d.descricao().trim(), d.categoriaId(), d.valor(), d.diasGarantia()));
+        return dto(o);
+    }
+
+    /** Cada status só avança para o seguinte; ao entregar, cada item com prazo ganha a sua garantia. */
+    @PutMapping("/api/ordens/{id}/status")
+    @Transactional
+    public OrdemDto mudarStatus(@PathVariable Long id, @Valid @RequestBody NovoStatus d) {
+        OrdemServico o = buscar(id);
+        Status atual = o.getStatus();
+        if (d.status().ordinal() != atual.ordinal() + 1) {
+            throw new Erros.Conflito("A ordem está em " + atual + " e só pode ir para o próximo passo.");
+        }
+        o.setStatus(d.status());
+        if (d.status() == Status.ENTREGUE) {
+            LocalDate hoje = LocalDate.now(clock);
+            o.setEntregueEm(hoje);
+            for (ItemOrdem i : itens.findByOrdemId(id)) {
+                Categoria c = categorias.findById(i.getCategoriaId()).orElseThrow();
+                garantias.gerar(Garantia.Origem.ORDEM, id, o.getClienteId(), i.getDescricao(), c, hoje, i.getDiasGarantia());
+            }
+        }
+        return dto(ordens.save(o));
+    }
+}
