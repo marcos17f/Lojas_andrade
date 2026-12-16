@@ -4,6 +4,7 @@ import br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository
 import br.com.marcoslab.lojasandrade.erro.Erros;
 import br.com.marcoslab.lojasandrade.garantia.Categoria;
 import br.com.marcoslab.lojasandrade.garantia.CategoriaController.CategoriaRepository;
+import br.com.marcoslab.lojasandrade.financeiro.FinanceiroController.FinanceiroService;
 import br.com.marcoslab.lojasandrade.garantia.Garantia;
 import br.com.marcoslab.lojasandrade.garantia.GarantiaService;
 import br.com.marcoslab.lojasandrade.produto.Produto;
@@ -56,9 +57,12 @@ public class VendaController {
     private final ClienteRepository clientes;
     private final GarantiaService garantias;
     private final Clock clock;
+    private final FinanceiroService financeiro;
 
     public VendaController(VendaRepository vendas, ItemVendaRepository itens, ProdutoRepository produtos,
-                           CategoriaRepository categorias, ClienteRepository clientes, GarantiaService garantias, Clock clock) {
+                           CategoriaRepository categorias, ClienteRepository clientes, GarantiaService garantias, Clock clock,
+                           FinanceiroService financeiro) {
+        this.financeiro = financeiro;
         this.vendas = vendas;
         this.itens = itens;
         this.produtos = produtos;
@@ -99,6 +103,7 @@ public class VendaController {
         }
         v.setTotal(total);
         vendas.save(v);
+        financeiro.registrarEntrada("Venda #" + v.getId(), total, "VENDA", v.getId());
         return new VendaResposta(v.getId(), total, geradas);
     }
 }

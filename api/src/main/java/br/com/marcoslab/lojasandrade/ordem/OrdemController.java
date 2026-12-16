@@ -5,6 +5,7 @@ import br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository
 import br.com.marcoslab.lojasandrade.erro.Erros;
 import br.com.marcoslab.lojasandrade.garantia.Categoria;
 import br.com.marcoslab.lojasandrade.garantia.CategoriaController.CategoriaRepository;
+import br.com.marcoslab.lojasandrade.financeiro.FinanceiroController.FinanceiroService;
 import br.com.marcoslab.lojasandrade.garantia.Garantia;
 import br.com.marcoslab.lojasandrade.garantia.GarantiaService;
 import br.com.marcoslab.lojasandrade.ordem.OrdemServico.Status;
@@ -59,9 +60,12 @@ public class OrdemController {
     private final CategoriaRepository categorias;
     private final GarantiaService garantias;
     private final Clock clock;
+    private final FinanceiroService financeiro;
 
     public OrdemController(OrdemRepository ordens, ItemOrdemRepository itens, ClienteRepository clientes,
-                           AparelhoRepository aparelhos, CategoriaRepository categorias, GarantiaService garantias, Clock clock) {
+                           AparelhoRepository aparelhos, CategoriaRepository categorias, GarantiaService garantias, Clock clock,
+                           FinanceiroService financeiro) {
+        this.financeiro = financeiro;
         this.ordens = ordens;
         this.itens = itens;
         this.clientes = clientes;
@@ -121,10 +125,13 @@ public class OrdemController {
         if (d.status() == Status.ENTREGUE) {
             LocalDate hoje = LocalDate.now(clock);
             o.setEntregueEm(hoje);
+            BigDecimal total = BigDecimal.ZERO;
             for (ItemOrdem i : itens.findByOrdemId(id)) {
                 Categoria c = categorias.findById(i.getCategoriaId()).orElseThrow();
                 garantias.gerar(Garantia.Origem.ORDEM, id, o.getClienteId(), i.getDescricao(), c, hoje, i.getDiasGarantia());
+                total = total.add(i.getValor());
             }
+            financeiro.registrarEntrada("Ordem de serviço #" + id, total, "ORDEM", id);
         }
         return dto(ordens.save(o));
     }
