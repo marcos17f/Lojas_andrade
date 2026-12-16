@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: lojasandrade-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/lojasandrade}
+    username: ${DB_USER:lojasandrade}
+    password: ${DB_PASSWORD:lojasandrade}
+  flyway:
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: none   # o schema é do Flyway
+    open-in-view: false
+  jackson:
+    time-zone: America/Sao_Paulo
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:native}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  cors:
+    origens: ${CORS_ORIGENS:http://localhost:3000}
+  painel:
+    # Em produção use {bcrypt}<hash> no lugar de {noop}.
+    usuario: ${PAINEL_USUARIO:loja}
+    senha: ${PAINEL_SENHA:{noop}troque-esta-senha}
+  lembrete:
+    cron: "0 0 18 * * *"
+  site-url: ${SITE_URL:http://localhost:3000}
