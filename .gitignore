@@ -5,3 +5,6 @@ target/
 .next/
 .env
 .superpowers/
+test-results/
+playwright-report/
+*.log

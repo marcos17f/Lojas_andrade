@@ -64,4 +64,9 @@ class CategoriaApiTest {
     void semLoginRetorna401() throws Exception {
         mvc.perform(get("/api/categorias")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void categoriasPublicasSemLogin() throws Exception {
+        mvc.perform(get("/api/publico/categorias")).andExpect(status().isOk());
+    }
 }

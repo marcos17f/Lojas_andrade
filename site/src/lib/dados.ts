@@ -1,0 +1,54 @@
+import { demo } from "./demo";
+import { real } from "./real";
+import type {
+  Aparelho,
+  Categoria,
+  Cliente,
+  ConsultaResposta,
+  ItemVenda,
+  Lancamento,
+  Lembrete,
+  Loja,
+  Ordem,
+  Garantia,
+  Produto,
+  Resumo,
+  StatusOrdem,
+  VendaResposta,
+} from "./tipos";
+
+/** O que o site precisa da API. A versão real fala com o Spring Boot; a de demonstração guarda tudo na memória. */
+export interface Dados {
+  modoDemo: boolean;
+  entrar(usuario: string, senha: string): Promise<void>;
+  sair(): void;
+  logado(): boolean;
+  lojaPublica(): Promise<Loja>;
+  loja(): Promise<Loja>;
+  salvarLoja(l: Loja): Promise<Loja>;
+  categorias(): Promise<Categoria[]>;
+  categoriasPublicas(): Promise<Categoria[]>;
+  salvarCategoria(c: Omit<Categoria, "id"> & { id?: number }): Promise<Categoria>;
+  clientes(q: string): Promise<Cliente[]>;
+  criarCliente(c: { nome: string; whatsapp?: string; consentimento: boolean }): Promise<Cliente>;
+  aparelhos(clienteId: number): Promise<Aparelho[]>;
+  criarAparelho(clienteId: number, a: { marca: string; modelo: string; imei?: string }): Promise<Aparelho>;
+  produtos(): Promise<Produto[]>;
+  catalogo(): Promise<Produto[]>;
+  salvarProduto(p: Omit<Produto, "id"> & { id?: number }): Promise<Produto>;
+  vender(v: { clienteId?: number; formaPagamento: string; itens: ItemVenda[] }): Promise<VendaResposta>;
+  ordens(): Promise<Ordem[]>;
+  abrirOrdem(o: { clienteId: number; aparelhoId: number; defeito: string }): Promise<Ordem>;
+  itemDeOrdem(id: number, i: { descricao: string; categoriaId: number; valor: number; diasGarantia?: number }): Promise<Ordem>;
+  statusDaOrdem(id: number, status: StatusOrdem): Promise<Ordem>;
+  garantias(): Promise<Garantia[]>;
+  lembretes(): Promise<Lembrete[]>;
+  marcarEnviado(garantiaId: number): Promise<void>;
+  lancamentos(mes: string): Promise<Lancamento[]>;
+  resumo(mes: string): Promise<Resumo>;
+  lancar(l: { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string }): Promise<Lancamento>;
+  consultar(codigo: string, ultimos4: string): Promise<ConsultaResposta>;
+}
+
+/** Sem NEXT_PUBLIC_API_URL o site roda em modo demonstração (é assim que se mostra para o cliente). */
+export const dados: Dados = process.env.NEXT_PUBLIC_API_URL ? real : demo;

@@ -1,0 +1,77 @@
+export type Categoria = { id: number; nome: string; garantiaDias: number };
+export type Cliente = { id: number; nome: string; whatsapp: string | null; consentimento: boolean };
+export type Aparelho = { id: number; marca: string; modelo: string; imei?: string | null };
+export type Produto = {
+  id: number;
+  nome: string;
+  categoriaId: number;
+  preco: number;
+  fotoUrl?: string | null;
+  ativo: boolean;
+  publicado: boolean;
+};
+export type StatusOrdem = "RECEBIDO" | "ORCAMENTO" | "APROVADO" | "PRONTO" | "ENTREGUE";
+export const STATUS_ORDEM: StatusOrdem[] = ["RECEBIDO", "ORCAMENTO", "APROVADO", "PRONTO", "ENTREGUE"];
+export type Ordem = {
+  id: number;
+  clienteId: number;
+  aparelhoId: number;
+  defeito: string;
+  status: StatusOrdem;
+  total: number;
+  entregueEm: string | null;
+};
+export type StatusGarantia = "VIGENTE" | "VENCENDO" | "VENCIDA";
+export type Garantia = {
+  id: number;
+  codigo: string;
+  descricao: string;
+  clienteId: number | null;
+  inicio: string;
+  fim: string;
+  status: StatusGarantia;
+};
+export type Lembrete = {
+  garantiaId: number;
+  clienteId: number;
+  clienteNome: string;
+  whatsapp: string | null;
+  descricao: string;
+  fim: string;
+  mensagem: string;
+  link: string | null;
+  semTelefone: boolean;
+};
+export type Lancamento = {
+  id: number;
+  tipo: "ENTRADA" | "SAIDA";
+  descricao: string;
+  valor: number;
+  data: string;
+  origem: string;
+  origemId: number | null;
+};
+export type Resumo = { mes: string; entradas: number; saidas: number; saldo: number };
+export type Loja = {
+  nome: string;
+  whatsapp: string | null;
+  cidade: string | null;
+  endereco: string | null;
+  horarioTexto: string | null;
+  instagram: string | null;
+  diasAvisoGarantia: number;
+};
+export type ItemVenda = { produtoId: number; qtd: number; diasGarantia?: number };
+export type VendaResposta = { id: number; total: number; garantias: { codigo: string; fim: string }[] };
+export type ConsultaResposta = { item: string; fim: string; status: StatusGarantia };
+
+export const FORMAS_PAGAMENTO = ["PIX", "DINHEIRO", "CARTAO_DEBITO", "CARTAO_CREDITO"] as const;
+
+export class ErroApi extends Error {
+  constructor(
+    public status: number,
+    mensagem: string,
+  ) {
+    super(mensagem);
+  }
+}

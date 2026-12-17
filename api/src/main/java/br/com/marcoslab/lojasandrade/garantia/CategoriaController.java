@@ -40,6 +40,12 @@ public class CategoriaController {
         return repo.findAll(Sort.by("nome")).stream().map(CategoriaDto::de).toList();
     }
 
+    /** O site público precisa dos nomes das categorias do catálogo. */
+    @GetMapping("/api/publico/categorias")
+    public List<CategoriaDto> listarPublicas() {
+        return listar();
+    }
+
     @PostMapping("/api/categorias")
     @ResponseStatus(HttpStatus.CREATED)
     public CategoriaDto criar(@Valid @RequestBody CategoriaDto d) {
