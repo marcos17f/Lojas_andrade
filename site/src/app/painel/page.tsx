@@ -13,9 +13,9 @@ import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
 
 const ABAS = [
+  { id: "ordens", nome: "Ordens & Kanban", icone: "🔧" },
   { id: "inicio", nome: "Início", icone: "🏠" },
   { id: "venda", nome: "Venda rápida", icone: "🛒" },
-  { id: "ordens", nome: "Ordens", icone: "🔧" },
   { id: "clientes", nome: "Clientes", icone: "👥" },
   { id: "produtos", nome: "Produtos", icone: "🎧" },
   { id: "lembretes", nome: "Lembretes", icone: "⏰" },
@@ -66,7 +66,7 @@ function Login({ entrou }: { entrou: () => void }) {
 export default function PaginaPainel() {
   const [pronto, setPronto] = useState(false);
   const [logado, setLogado] = useState(false);
-  const [aba, setAba] = useState<string>("inicio");
+  const [aba, setAba] = useState<string>("ordens");
   const [recolhido, setRecolhido] = useState(false);
   // celular: o menu vira gaveta por cima da tela
   const [gaveta, setGaveta] = useState(false);

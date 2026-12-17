@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl } from "@/lib/datas";
 import { STATUS_ORDEM, type Aparelho, type Categoria, type Cliente, type Ordem } from "@/lib/tipos";
-import { Aviso, Campo, Carregando, Painel, inputCls, msgErro, useCarregar } from "./ui";
+import { Aviso, Campo, Carregando, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
 
 const NOME: Record<string, string> = { RECEBIDO: "Recebido", ORCAMENTO: "Orçamento", APROVADO: "Aprovado", PRONTO: "Pronto", ENTREGUE: "Entregue" };
 
@@ -174,44 +174,53 @@ export function Ordens() {
 
   return (
     <div className="grid gap-4">
-      <NovaOrdem depois={recarregar} />
-      <Painel titulo="Ordens de serviço">
-        <Aviso texto={msg} />
-        {dados.ordens.length === 0 && <p className="text-ink/70">Nenhuma ordem ainda.</p>}
-        <ul className="grid gap-3">
-          {[...dados.ordens].reverse().map((o) => {
-            const cli = dados.clientes.find((c) => c.id === o.clienteId);
-            const proximo = STATUS_ORDEM[STATUS_ORDEM.indexOf(o.status) + 1];
-            return (
-              <li key={o.id} className="grid gap-3 rounded-xl border border-line p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
+      <Titulo sub="Ordens de serviço por fase">Ordens & Kanban</Titulo>
+      <Aviso texto={msg} />
+      {/* shortcut: avançar por botão, sem arrastar e soltar; upgrade se a bancada pedir */}
+      <div className="flex gap-3 overflow-x-auto pb-2">
+        {STATUS_ORDEM.map((st) => {
+          const doStatus = dados.ordens.filter((o) => o.status === st).reverse();
+          const proximo = STATUS_ORDEM[STATUS_ORDEM.indexOf(st) + 1];
+          return (
+            <section key={st} aria-label={NOME[st]} className="card min-w-[260px] flex-1 bg-sky/40 p-3">
+              <h2 className="flex items-center justify-between font-display text-sm uppercase tracking-wide">
+                {NOME[st]}
+                <span className="rounded-full bg-white px-2 py-0.5 text-xs tabular-nums">{doStatus.length}</span>
+              </h2>
+              <ul className="mt-3 grid gap-3">
+                {doStatus.length === 0 && <li className="text-xs text-ink/50">Nenhuma ordem.</li>}
+                {doStatus.map((o) => (
+                  <li key={o.id} className="grid gap-2 rounded-2xl border border-line bg-white p-3 text-sm">
                     <p className="font-bold [overflow-wrap:anywhere]">
-                      #{o.id} · {cli?.nome ?? "Cliente"}
+                      #{o.id} · {dados.clientes.find((c) => c.id === o.clienteId)?.nome ?? "Cliente"}
                     </p>
-                    <p className="text-sm text-ink/70 [overflow-wrap:anywhere]">{o.defeito}</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-sky px-3 py-1 text-xs font-bold">{NOME[o.status]}</span>
-                </div>
-                <p className="text-sm tabular-nums">Total: {brl(o.total)}</p>
-                <div className="flex flex-wrap gap-2">
-                  {proximo && (
-                    <button className="btn btn-blue !min-h-11" onClick={() => avancar(o)}>
-                      Avançar para {NOME[proximo]}
-                    </button>
-                  )}
-                  {o.status !== "ENTREGUE" && (
-                    <button className="btn btn-line !min-h-11" onClick={() => setAberta(aberta === o.id ? null : o.id)}>
-                      Adicionar serviço ou peça
-                    </button>
-                  )}
-                </div>
-                {aberta === o.id && <NovoItem ordem={o} categorias={dados.categorias} depois={recarregar} />}
-              </li>
-            );
-          })}
-        </ul>
-      </Painel>
+                    <p className="text-ink/70 [overflow-wrap:anywhere]">{o.defeito}</p>
+                    <p className="tabular-nums">Total: {brl(o.total)}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {proximo && (
+                        <button className="btn btn-blue !min-h-10 !px-4 !text-sm" onClick={() => avancar(o)}>
+                          {NOME[proximo]} →
+                        </button>
+                      )}
+                      {st !== "ENTREGUE" && (
+                        <button className="btn btn-line !min-h-10 !px-4 !text-sm" onClick={() => setAberta(aberta === o.id ? null : o.id)}>
+                          + Serviço
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+      {aberta && dados.ordens.find((o) => o.id === aberta) && (
+        <Painel titulo={`Adicionar serviço ou peça · ordem #${aberta}`}>
+          <NovoItem ordem={dados.ordens.find((o) => o.id === aberta)!} categorias={dados.categorias} depois={recarregar} />
+        </Painel>
+      )}
+      <NovaOrdem depois={recarregar} />
     </div>
   );
 }
