@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Campanhas } from "@/components/painel/Campanhas";
 import { Clientes } from "@/components/painel/Clientes";
 import { Configuracoes } from "@/components/painel/Configuracoes";
+import { Equipe, NOME_PAPEL } from "@/components/painel/Equipe";
 import { Financeiro } from "@/components/painel/Financeiro";
 import { Inicio } from "@/components/painel/Inicio";
 import { Lembretes } from "@/components/painel/Lembretes";
@@ -11,17 +13,33 @@ import { Produtos } from "@/components/painel/Produtos";
 import { VendaRapida } from "@/components/painel/VendaRapida";
 import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
+import type { Papel, Usuario } from "@/lib/tipos";
 
-const ABAS = [
+// soDemo: telas que ainda não têm API; só aparecem na demonstração
+const ABAS: { id: string; nome: string; icone: string; soDemo?: boolean }[] = [
   { id: "ordens", nome: "Ordens & Kanban", icone: "🔧" },
   { id: "inicio", nome: "Início", icone: "🏠" },
   { id: "venda", nome: "Venda rápida", icone: "🛒" },
   { id: "clientes", nome: "Clientes", icone: "👥" },
   { id: "produtos", nome: "Produtos", icone: "🎧" },
   { id: "lembretes", nome: "Lembretes", icone: "⏰" },
+  { id: "campanhas", nome: "Campanhas & Promo", icone: "📢", soDemo: true },
   { id: "financeiro", nome: "Financeiro", icone: "💰" },
+  { id: "equipe", nome: "Usuários & Equipe", icone: "🧑‍🔧", soDemo: true },
   { id: "config", nome: "Configurações", icone: "⚙️" },
-] as const;
+];
+
+// Dono vê tudo; técnico fica na bancada; atendente cuida do balcão e não vê dinheiro nem equipe
+const PERMITIDAS: Record<Papel, string[] | "todas"> = {
+  DONO: "todas",
+  TECNICO: ["ordens", "clientes", "lembretes"],
+  ATENDENTE: ["ordens", "venda", "clientes", "produtos", "lembretes", "campanhas"],
+};
+const PERFIS_DEMO: { login: string; rotulo: string }[] = [
+  { login: "dono", rotulo: "👑 Dono" },
+  { login: "carlos", rotulo: "🔧 Técnico" },
+  { login: "ana", rotulo: "🛒 Balcão" },
+];
 
 function Login({ entrou }: { entrou: () => void }) {
   const [usuario, setUsuario] = useState("");
@@ -66,13 +84,15 @@ function Login({ entrou }: { entrou: () => void }) {
 export default function PaginaPainel() {
   const [pronto, setPronto] = useState(false);
   const [logado, setLogado] = useState(false);
-  const [aba, setAba] = useState<string>("ordens");
+  const [escolhida, setAba] = useState<string>("ordens");
+  const [eu, setEu] = useState<Usuario | null>(null);
   const [recolhido, setRecolhido] = useState(false);
   // celular: o menu vira gaveta por cima da tela
   const [gaveta, setGaveta] = useState(false);
 
   useEffect(() => {
     setLogado(api.logado());
+    setEu(api.eu());
     try {
       setRecolhido(localStorage.getItem("lojas_menu_recolhido") === "true");
     } catch {}
@@ -93,6 +113,11 @@ export default function PaginaPainel() {
   if (!pronto) return null;
   if (!logado) return <Login entrou={() => setLogado(true)} />;
 
+  const papel = eu?.papel ?? "DONO";
+  const liberadas = PERMITIDAS[papel];
+  const visiveis = ABAS.filter((a) => (!a.soDemo || api.modoDemo) && (liberadas === "todas" || liberadas.includes(a.id)));
+  // se o perfil trocou e a aba atual deixou de valer, cai na primeira liberada
+  const aba = visiveis.some((a) => a.id === escolhida) ? escolhida : visiveis[0].id;
   const mini = recolhido && !gaveta;
   function alternar() {
     if (gaveta) return setGaveta(false);
@@ -144,7 +169,7 @@ export default function PaginaPainel() {
           </div>
 
           <nav aria-label="Menu do painel" className="flex flex-col gap-1 text-[14px] font-semibold">
-            {ABAS.map((a) => (
+            {visiveis.map((a) => (
               <button
                 key={a.id}
                 onClick={() => {
@@ -170,11 +195,36 @@ export default function PaginaPainel() {
               🚪
             </button>
           ) : (
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs">
-              <span className="font-bold">👑 Dono da loja</span>
-              <button onClick={sair} className="font-bold underline">
-                Sair
-              </button>
+            <div className="grid gap-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block truncate font-bold">{eu?.nome ?? "Dono da loja"}</span>
+                  <span className="text-white/70">{NOME_PAPEL[papel]}</span>
+                </span>
+                <button onClick={sair} className="font-bold underline">
+                  Sair
+                </button>
+              </div>
+              {api.modoDemo && (
+                <div className="grid gap-1 border-t border-white/10 pt-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-white/60">Testar perfil</span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {PERFIS_DEMO.map((p) => (
+                      <button
+                        key={p.login}
+                        onClick={() => {
+                          api.trocarPerfil(p.login);
+                          setEu(api.eu());
+                        }}
+                        aria-pressed={eu?.login === p.login}
+                        className={`rounded-lg px-1 py-1 text-[10px] font-bold ${eu?.login === p.login ? "bg-amber text-ink" : "bg-white/10 hover:bg-white/20"}`}
+                      >
+                        {p.rotulo}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -187,7 +237,9 @@ export default function PaginaPainel() {
         {aba === "clientes" && <Clientes />}
         {aba === "produtos" && <Produtos />}
         {aba === "lembretes" && <Lembretes />}
+        {aba === "campanhas" && <Campanhas />}
         {aba === "financeiro" && <Financeiro />}
+        {aba === "equipe" && <Equipe />}
         {aba === "config" && <Configuracoes />}
       </main>
     </div>

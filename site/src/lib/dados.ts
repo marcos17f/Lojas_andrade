@@ -14,6 +14,8 @@ import type {
   Produto,
   Resumo,
   StatusOrdem,
+  Campanha,
+  Usuario,
   VendaResposta,
 } from "./tipos";
 
@@ -48,6 +50,13 @@ export interface Dados {
   resumo(mes: string): Promise<Resumo>;
   lancar(l: { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string }): Promise<Lancamento>;
   consultar(codigo: string, ultimos4: string): Promise<ConsultaResposta>;
+  eu(): Usuario;
+  trocarPerfil(login: string): void;
+  equipe(): Promise<Usuario[]>;
+  salvarUsuario(u: Omit<Usuario, "id"> & { id?: number }): Promise<Usuario>;
+  publicoCampanha(): Promise<Cliente[]>;
+  campanhas(): Promise<Campanha[]>;
+  criarCampanha(c: { titulo: string; texto: string }): Promise<Campanha>;
 }
 
 /** Sem NEXT_PUBLIC_API_URL o site roda em modo demonstração (é assim que se mostra para o cliente). */

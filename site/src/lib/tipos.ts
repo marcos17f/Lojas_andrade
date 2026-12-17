@@ -75,3 +75,7 @@ export class ErroApi extends Error {
     super(mensagem);
   }
 }
+
+export type Papel = "DONO" | "TECNICO" | "ATENDENTE";
+export type Usuario = { id: number; nome: string; login: string; papel: Papel; ativo: boolean };
+export type Campanha = { id: number; titulo: string; texto: string; data: string; destinatarios: number };

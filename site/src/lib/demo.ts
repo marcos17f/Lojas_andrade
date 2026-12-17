@@ -12,6 +12,8 @@ import {
   type Ordem,
   type Produto,
   type StatusGarantia,
+  type Usuario,
+  type Campanha,
 } from "./tipos";
 
 /** Dados de exemplo em memória: o painel funciona sem API (modo demonstração). Recarregar a página reinicia tudo. */
@@ -101,6 +103,16 @@ function gerarGarantia(descricao: string, clienteId: number, categoria: Categori
   gars.push(g);
   return g;
 }
+
+const equipeDemo: Usuario[] = [
+  { id: 1, nome: "Marcos Andrade", login: "dono", papel: "DONO", ativo: true },
+  { id: 2, nome: "Carlos (técnico)", login: "carlos", papel: "TECNICO", ativo: true },
+  { id: 3, nome: "Ana (balcão)", login: "ana", papel: "ATENDENTE", ativo: true },
+];
+const camps: Campanha[] = [];
+let atual = equipeDemo[0];
+// regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
+const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
 
 export const demo: Dados = {
   modoDemo: true,
@@ -246,5 +258,33 @@ export const demo: Dados = {
       throw new ErroApi(404, "Garantia não encontrada. Confira o código e os 4 últimos dígitos do telefone.");
     }
     return { item: g.descricao, fim: g.fim, status: status(g.fim) };
+  },
+  eu: () => ({ ...atual }),
+  trocarPerfil(login) {
+    atual = equipeDemo.find((u) => u.login === login && u.ativo) ?? atual;
+  },
+  equipe: () => espera(equipeDemo),
+  async salvarUsuario(u) {
+    if (equipeDemo.some((x) => x.login === u.login && x.id !== u.id)) throw new ErroApi(409, "Esse login já está em uso.");
+    const ex = u.id ? equipeDemo.find((x) => x.id === u.id) : undefined;
+    if (!ex) {
+      const novo: Usuario = { ...u, id: novoId() };
+      equipeDemo.push(novo);
+      return { ...novo };
+    }
+    const donos = equipeDemo.filter((x) => x.papel === "DONO" && x.ativo);
+    if (ex.papel === "DONO" && (u.papel !== "DONO" || !u.ativo) && donos.length < 2) throw new ErroApi(400, "A loja precisa de pelo menos um dono ativo.");
+    Object.assign(ex, u);
+    if (atual.id === ex.id) atual = ex;
+    return { ...ex };
+  },
+  publicoCampanha: () => espera(publico()),
+  campanhas: () => espera([...camps].reverse()),
+  async criarCampanha(c) {
+    const n = publico().length;
+    if (n === 0) throw new ErroApi(400, "Nenhum cliente aceitou receber promoções.");
+    const nova: Campanha = { id: novoId(), ...c, data: hoje, destinatarios: n };
+    camps.push(nova);
+    return { ...nova };
   },
 };
