@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Cabecalho } from "@/components/Cabecalho";
-import { Rodape } from "@/components/Rodape";
+import { Cabecalho } from "@/components/loja/Cabecalho";
+import { Rodape } from "@/components/loja/Secoes";
 import { dados } from "@/lib/dados";
 import { formatarData } from "@/lib/datas";
 import { linkWhats } from "@/lib/loja";
@@ -36,12 +36,12 @@ export default function Consulta() {
   }
 
   return (
-    <>
+    <div className="tema-loja">
       <Cabecalho />
-      <main className="min-h-[100svh] pb-20 pt-32">
+      <main className="min-h-[70svh] pb-20 pt-12">
         <div className="wrap max-w-[620px]">
           <span className="eyebrow">Garantia</span>
-          <h1 className="mt-3 font-display text-[clamp(30px,5vw,52px)] font-extrabold leading-[1.02] tracking-[-0.03em]">
+          <h1 className="mt-3 font-display text-[clamp(30px,5vw,52px)] leading-[1.05]">
             Consultar minha garantia
           </h1>
           <p className="mt-3 text-ink/70">Digite o código que está no seu comprovante e os 4 últimos dígitos do telefone cadastrado.</p>
@@ -74,7 +74,7 @@ export default function Consulta() {
                 className="min-h-12 rounded-xl border border-line bg-white px-4 tracking-widest"
               />
             </label>
-            <button className="btn btn-blue" disabled={carregando || codigo.length < 4 || fim4.length !== 4}>
+            <button className="btn btn-vermelho" disabled={carregando || codigo.length < 4 || fim4.length !== 4}>
               {carregando ? "Consultando…" : "Consultar"}
             </button>
           </form>
@@ -87,7 +87,7 @@ export default function Consulta() {
                 <p className="mt-1">{resultado.item}</p>
                 <p className="mt-1 text-sm">Vale até {formatarData(resultado.fim)}.</p>
                 <a
-                  className="btn btn-blue mt-4"
+                  className="btn btn-vermelho mt-4"
                   href={linkWhats(`Olá! Preciso acionar a garantia: ${resultado.item}.`)}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -100,6 +100,6 @@ export default function Consulta() {
         </div>
       </main>
       <Rodape />
-    </>
+    </div>
   );
 }

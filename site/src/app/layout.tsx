@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Fredoka, Manrope, Outfit, Sora, Unbounded } from "next/font/google";
+import { Fredoka, Inter, Manrope, Poppins, Sora } from "next/font/google";
 import "./globals.css";
 
-const unbounded = Unbounded({ subsets: ["latin"], variable: "--font-unbounded", display: "swap", weight: ["700", "800", "900"] });
-const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "swap" });
+const poppins = Poppins({ subsets: ["latin"], variable: "--font-poppins", display: "swap", weight: ["600", "700", "800"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const fredoka =Fredoka({ subsets: ["latin"], variable: "--font-fredoka", display: "swap", weight: ["500", "600", "700"] });
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${manrope.variable} ${sora.variable} ${fredoka.variable} ${unbounded.variable} ${outfit.variable}`}>
+    <html lang="pt-BR" className={`${manrope.variable} ${sora.variable} ${fredoka.variable} ${poppins.variable} ${inter.variable}`}>
       <body>{children}</body>
     </html>
   );

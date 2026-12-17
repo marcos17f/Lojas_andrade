@@ -12,7 +12,6 @@ const FOTOS = [
   ["iphone-13", "iPhone 13 Pro Max"],
   ["capinhas", "Capinhas coloridas"],
   ["samsung", "Samsung Galaxy"],
-  ["carregador", "Carregador com 7 meses de garantia"],
   ["iphone-11", "iPhone 11"],
   ["pulseiras", "Pulseiras para celular"],
   ["redmi", "Redmi"],

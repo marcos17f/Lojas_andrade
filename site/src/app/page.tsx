@@ -1,34 +1,31 @@
-import { Catalogo } from "@/components/Catalogo";
-import { Estimador, Garantias } from "@/components/azul/Interativos";
-import { Movimento } from "@/components/azul/Movimento";
-import { Revelar } from "@/components/azul/Revelar";
-import { CenaCelular, Claras, FaixaSemEnrolacao, Faq, Fim, Heroi, Marcas, Servicos } from "@/components/azul/Secoes";
-import { Topo } from "@/components/azul/Topo";
 import { Bancada, Vitrine } from "@/components/Vitrine";
+import { Cabecalho } from "@/components/loja/Cabecalho";
+import { Estimador, Garantias } from "@/components/loja/Interativos";
+import { Movimento } from "@/components/loja/Movimento";
+import { Loja } from "@/components/loja/Produtos";
+import { Revelar } from "@/components/loja/Revelar";
+import { BannerAssistencia, CenaCelular, Confianca, Faq, Heroi, Rodape, Servicos } from "@/components/loja/Secoes";
 
 export default function Home() {
   return (
     <Movimento>
-      <Topo />
+      <Cabecalho />
       <main>
         <Heroi />
-        <FaixaSemEnrolacao />
-        <Claras />
-        <Marcas />
+        <Confianca />
+        <Loja />
+        <BannerAssistencia />
         <Servicos />
         <CenaCelular />
-        <div className="sec-preta pt-4">
+        <div className="bloco-escuro pt-16">
           <Bancada />
           <Vitrine />
         </div>
         <Garantias />
         <Estimador />
-        <div className="catalogo-claro">
-          <Catalogo />
-        </div>
         <Faq />
       </main>
-      <Fim />
+      <Rodape />
       <Revelar />
     </Movimento>
   );
