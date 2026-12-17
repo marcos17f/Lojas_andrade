@@ -207,60 +207,78 @@ export function Faq() {
   );
 }
 
+const COLUNAS: { titulo: string; links: [string, string?][] }[] = [
+  {
+    titulo: "A loja",
+    links: [
+      ["Início", "/"],
+      ["Categorias", "#categorias"],
+      ["Produtos", "#produtos"],
+      ["Assistência técnica", "#assistencia"],
+    ],
+  },
+  {
+    titulo: "Contato",
+    links: [
+      ["WhatsApp", linkWhats()],
+      ["Pedir orçamento", linkWhats("Olá! Quero um orçamento.")],
+    ],
+  },
+  {
+    titulo: "Suporte",
+    links: [
+      ["Consultar garantia", "/consulta"],
+      ["Dúvidas frequentes", "#duvidas"],
+      ["Acionar garantia", linkWhats("Olá! Preciso acionar a garantia.")],
+    ],
+  },
+  // formas de pagamento que a loja aceita no balcão (mesmas do sistema); não são links
+  { titulo: "Pagamento", links: [["Pix"], ["Dinheiro"], ["Cartão de débito"], ["Cartão de crédito"]] },
+  {
+    titulo: "Redes sociais",
+    links: [
+      ["Instagram", `https://instagram.com/${INSTAGRAM}`],
+      ["WhatsApp", linkWhats()],
+    ],
+  },
+];
+
+/** Rodapé no padrão dos outros sites da loja: colunas de links e uma barra com copyright. */
 export function Rodape() {
   return (
-    <footer className="bloco-escuro pt-14">
-      <div className="wrap grid gap-10 pb-10 md:grid-cols-[1.4fr_1fr_1fr]">
-        <div>
-          <span className="logo-chip inline-block overflow-hidden rounded-xl bg-white px-2 py-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.jpg" alt={LOJA_NOME} width={210} height={150} className="h-16 w-auto" />
-          </span>
-          <p className="mt-4 max-w-[40ch] text-sm text-white/70">Celulares, acessórios, películas e assistência técnica com garantia.</p>
-        </div>
-        <ul className="grid content-start gap-1 text-sm">
-          <li className="mb-1 font-display text-white">Loja</li>
-          {[
-            ["Categorias", "#categorias"],
-            ["Produtos", "#produtos"],
-            ["Assistência", "#assistencia"],
-            ["Dúvidas", "#duvidas"],
-          ].map(([n, h]) => (
-            <li key={n}>
-              <a className="inline-flex min-h-10 items-center text-white/75" href={h}>
-                {n}
-              </a>
-            </li>
+    <footer className="bloco-escuro border-t border-white/10 px-5 pb-6 pt-12 sm:px-10">
+      <div className="mx-auto max-w-[1160px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-branca.png" alt={LOJA_NOME} width={1200} height={876} className="mb-8 h-16 w-auto" />
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 pb-8 md:grid-cols-3 lg:grid-cols-5">
+          {COLUNAS.map((c) => (
+            <div key={c.titulo}>
+              <p className="mb-3.5 text-[13px] font-extrabold uppercase tracking-[0.5px] text-white">{c.titulo}</p>
+              <ul className="grid gap-2.5 text-[13px]">
+                {c.links.map(([nome, href]) => (
+                  <li key={nome}>
+                    {href ? (
+                      <a className="inline-flex min-h-8 items-center text-white/65 transition-colors hover:text-white" href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                        {nome}
+                      </a>
+                    ) : (
+                      <span className="inline-flex min-h-8 items-center text-white/65">{nome}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
-        <ul className="grid content-start gap-1 text-sm">
-          <li className="mb-1 font-display text-white">Contato</li>
-          <li>
-            <a className="inline-flex min-h-10 items-center text-white/75" href={linkWhats()} target="_blank" rel="noopener noreferrer">
-              WhatsApp
-            </a>
-          </li>
-          <li>
-            <a className="inline-flex min-h-10 items-center text-white/75" href={`https://instagram.com/${INSTAGRAM}`} target="_blank" rel="noopener noreferrer">
-              Instagram
-            </a>
-          </li>
-          <li>
-            <a className="inline-flex min-h-10 items-center text-white/75" href="/consulta">
-              Consultar garantia
-            </a>
-          </li>
-        </ul>
-      </div>
-      <div className="border-t border-white/10">
-        <p className="wrap flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-white/60">
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-xs text-white/55">
           <span>
             © {new Date().getFullYear()} {LOJA_NOME}. Todos os direitos reservados.
           </span>
+          <span>Assistência técnica com garantia · Pedido pelo WhatsApp</span>
           <a href="/painel" className="inline-flex min-h-10 items-center opacity-70">
             Área da loja
           </a>
-        </p>
+        </div>
       </div>
     </footer>
   );

@@ -283,12 +283,6 @@ select {
 .cab nav a:hover {
   color: var(--marca);
 }
-.logo-chip {
-  line-height: 0;
-}
-.logo-chip img {
-  mix-blend-mode: multiply;
-}
 .hamb {
   display: grid;
   place-items: center;

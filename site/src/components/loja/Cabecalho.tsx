@@ -34,9 +34,9 @@ export function Cabecalho() {
       <div className="aviso-topo">Peça pelo WhatsApp e fale direto com a loja · Assistência técnica com garantia</div>
       <header className="cab">
         <div className="wrap flex items-center justify-between gap-4 py-2">
-          <a href="/" className="logo-chip" aria-label="Lojas Andrade, início">
+          <a href="/" aria-label="Lojas Andrade, início">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.jpg" alt="" width={210} height={150} className="h-11 w-auto" />
+            <img src="/logo.png" alt="" width={1200} height={876} className="h-12 w-auto" />
           </a>
           <nav aria-label="Principal" className="hidden items-center gap-7 lg:flex">
             {LINKS.map(([nome, href]) => (
