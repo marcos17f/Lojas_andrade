@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-@theme inline {
+/* Cores sem "inline" para o tema .petshop poder sobrescrevê-las */
+@theme {
   --color-brand: #1e4fa2;
   --color-brand-dark: #0f2f68;
   --color-ink: #0b1a33;
@@ -8,8 +9,46 @@
   --color-sky: #e6eefb;
   --color-amber: #ffb020;
   --color-line: rgba(11, 26, 51, 0.12);
+}
+
+@theme inline {
   --font-sans: var(--font-manrope);
   --font-display: var(--font-sora);
+}
+
+/* Painel da loja: visual petshop (creme, turquesa, laranja, cantos bem redondos) */
+.petshop {
+  --color-brand: #0e9f8e;
+  --color-brand-dark: #0a6f63;
+  --color-ink: #3d2b1f;
+  --color-paper: #fff7ea;
+  --color-sky: #ffe8c7;
+  --color-amber: #ff9f1c;
+  --color-line: rgba(61, 43, 31, 0.14);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+.petshop .font-display {
+  font-family: var(--font-fredoka), var(--font-sora), system-ui, sans-serif;
+  font-weight: 600;
+}
+.petshop .card {
+  border: 2px solid var(--color-sky);
+  border-radius: 28px;
+  box-shadow: 0 6px 0 -2px var(--color-sky);
+}
+.petshop input,
+.petshop select,
+.petshop textarea {
+  border-radius: 16px;
+  border: 2px solid var(--color-sky);
+  background: #fffdf8;
+}
+.petshop input:focus,
+.petshop select:focus,
+.petshop textarea:focus {
+  border-color: var(--color-brand);
+  outline: none;
 }
 
 html {

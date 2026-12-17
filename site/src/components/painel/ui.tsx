@@ -72,3 +72,36 @@ export function Painel({ titulo, children, acao }: { titulo: string; children: R
     </section>
   );
 }
+
+/** Cartão de indicador do topo das telas (estilo petshop): rótulo pequeno, número grande, nota. */
+export function Kpi({ rotulo, valor, nota, tom = "bg-white", onClick }: { rotulo: string; valor: string; nota?: string; tom?: string; onClick?: () => void }) {
+  const corpo = (
+    <>
+      <p className="text-xs font-bold uppercase tracking-wide text-ink/60">{rotulo}</p>
+      <p className="mt-1 font-display text-3xl tabular-nums">{valor}</p>
+      {nota && <p className="mt-0.5 text-xs text-ink/60">{nota}</p>}
+    </>
+  );
+  const cls = `card w-full p-4 text-left ${tom}`;
+  return onClick ? (
+    <button onClick={onClick} className={cls}>
+      {corpo}
+    </button>
+  ) : (
+    <div className={cls}>{corpo}</div>
+  );
+}
+
+export function Avatar({ nome }: { nome: string }) {
+  const iniciais = nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+  return <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-sky font-display text-sm text-brand-dark">{iniciais}</span>;
+}
+
+export function Titulo({ sub, children }: { sub: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="text-sm text-ink/60">{sub}</p>
+      <h1 className="font-display text-3xl">{children}</h1>
+    </div>
+  );
+}

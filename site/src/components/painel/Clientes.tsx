@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { formatarData, formatarTelefone } from "@/lib/datas";
 import type { Aparelho, Cliente, Garantia } from "@/lib/tipos";
-import { Aviso, Campo, ChipGarantia, Painel, inputCls, msgErro, useCarregar } from "./ui";
+import { Aviso, Avatar, Campo, ChipGarantia, Kpi, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
 
 function Detalhe({ cliente }: { cliente: Cliente }) {
   const carregar = useCallback(async () => {
@@ -64,6 +64,8 @@ export function Clientes() {
   const [zap, setZap] = useState("");
   const [consent, setConsent] = useState(false);
   const [msg, setMsg] = useState("");
+  const [filtro, setFiltro] = useState<"todos" | "zap" | "sem">("todos");
+  const lista = dados?.filter((c) => (filtro === "zap" ? c.whatsapp : filtro === "sem" ? !c.whatsapp : true));
 
   async function criar(e: React.FormEvent) {
     e.preventDefault();
@@ -81,6 +83,12 @@ export function Clientes() {
 
   return (
     <div className="grid gap-4">
+      <Titulo sub="Base de clientes e aparelhos">Clientes</Titulo>
+      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <li><Kpi rotulo="Total de clientes" valor={String(dados?.length ?? 0)} nota="cadastrados" /></li>
+        <li><Kpi rotulo="Com WhatsApp" valor={String(dados?.filter((c) => c.whatsapp).length ?? 0)} nota="podem receber aviso" tom="bg-sky" /></li>
+        <li><Kpi rotulo="Aceitaram avisos" valor={String(dados?.filter((c) => c.consentimento).length ?? 0)} nota="consentimento (LGPD)" tom="bg-amber/20" /></li>
+      </ul>
       <Painel titulo="Novo cliente">
         <form onSubmit={criar} className="grid gap-3 sm:grid-cols-2">
           <Campo rotulo="Nome">
@@ -101,18 +109,26 @@ export function Clientes() {
       </Painel>
       <Painel titulo="Clientes">
         <input className={inputCls} placeholder="Buscar por nome ou telefone" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar cliente" />
+        <div className="flex flex-wrap gap-2 text-sm font-bold">
+          {([["todos", "Todos"], ["zap", "Com WhatsApp"], ["sem", "Sem WhatsApp"]] as const).map(([id, nome]) => (
+            <button key={id} onClick={() => setFiltro(id)} aria-pressed={filtro === id} className={`min-h-10 rounded-full border-2 px-4 ${filtro === id ? "border-brand bg-brand text-white" : "border-sky bg-white"}`}>
+              {nome}
+            </button>
+          ))}
+        </div>
         <ul className="grid gap-2">
-          {dados?.map((c) => (
+          {lista?.map((c) => (
             <li key={c.id} className="grid gap-2">
               <button className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 text-left" onClick={() => setAberto(aberto === c.id ? null : c.id)}>
-                <span className="min-w-0 font-bold [overflow-wrap:anywhere]">{c.nome}</span>
+                <Avatar nome={c.nome} />
+                <span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]">{c.nome}</span>
                 <span className="shrink-0 text-sm tabular-nums text-ink/70">{formatarTelefone(c.whatsapp)}</span>
               </button>
               {aberto === c.id && <Detalhe cliente={c} />}
             </li>
           ))}
         </ul>
-        {dados?.length === 0 && <p className="text-ink/70">Nenhum cliente encontrado.</p>}
+        {lista?.length === 0 && <p className="text-ink/70">Nenhum cliente encontrado.</p>}
       </Painel>
     </div>
   );

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Sora } from "next/font/google";
+import { Fredoka, Manrope, Sora } from "next/font/google";
 import "./globals.css";
+
+const fredoka = Fredoka({ subsets: ["latin"], variable: "--font-fredoka", display: "swap", weight: ["500", "600", "700"] });
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 const sora = Sora({ subsets: ["latin"], variable: "--font-sora", display: "swap", weight: ["600", "700", "800"] });
@@ -21,7 +23,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${manrope.variable} ${sora.variable}`}>
+    <html lang="pt-BR" className={`${manrope.variable} ${sora.variable} ${fredoka.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, formatarData, hojeISO, mesAtual } from "@/lib/datas";
-import { Carregando, Painel, useCarregar } from "./ui";
+import { Carregando, Kpi, Painel, Titulo, useCarregar } from "./ui";
 
 export function Inicio({ irPara }: { irPara: (aba: string) => void }) {
   const carregar = useCallback(async () => {
@@ -15,23 +15,13 @@ export function Inicio({ irPara }: { irPara: (aba: string) => void }) {
   const { dados, erro } = useCarregar(carregar);
   if (!dados) return <Carregando erro={erro} />;
 
-  const cartoes = [
-    { rotulo: "Garantias vencendo", valor: String(dados.lembretes.length), aba: "lembretes" },
-    { rotulo: "Ordens em andamento", valor: String(dados.emAndamento), aba: "ordens" },
-    { rotulo: "Vendido hoje", valor: brl(dados.vendasHoje), aba: "financeiro" },
-  ];
-
   return (
     <div className="grid gap-4">
+      <Titulo sub="Resumo da loja">Início</Titulo>
       <ul className="grid gap-4 sm:grid-cols-3">
-        {cartoes.map((c) => (
-          <li key={c.rotulo}>
-            <button onClick={() => irPara(c.aba)} className="card w-full p-5 text-left">
-              <p className="text-sm font-bold text-ink/60">{c.rotulo}</p>
-              <p className="mt-2 font-display text-3xl font-extrabold tabular-nums">{c.valor}</p>
-            </button>
-          </li>
-        ))}
+        <li><Kpi rotulo="Garantias vencendo" valor={String(dados.lembretes.length)} nota="clientes a avisar" tom="bg-amber/20" onClick={() => irPara("lembretes")} /></li>
+        <li><Kpi rotulo="Ordens em andamento" valor={String(dados.emAndamento)} nota="aparelhos na bancada" tom="bg-sky" onClick={() => irPara("ordens")} /></li>
+        <li><Kpi rotulo="Vendido hoje" valor={brl(dados.vendasHoje)} nota="vendas rápidas e ordens" onClick={() => irPara("financeiro")} /></li>
       </ul>
       <Painel titulo="Avisar hoje" acao={<button className="btn btn-blue !min-h-10" onClick={() => irPara("lembretes")}>Ver lembretes</button>}>
         {dados.lembretes.length === 0 && <p className="text-ink/70">Nenhuma garantia perto de vencer. Tudo em dia.</p>}

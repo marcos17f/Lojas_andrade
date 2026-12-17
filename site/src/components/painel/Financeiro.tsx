@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, formatarData, hojeISO, mesAtual } from "@/lib/datas";
-import { Aviso, Campo, Carregando, Painel, inputCls, msgErro, useCarregar } from "./ui";
+import { Aviso, Campo, Carregando, Kpi, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
 
 export function Financeiro() {
   const [mes, setMes] = useState(mesAtual());
@@ -32,6 +32,7 @@ export function Financeiro() {
 
   return (
     <div className="grid gap-4">
+      <Titulo sub="Entradas, saídas e saldo">Financeiro & Caixa</Titulo>
       <Painel
         titulo="Resumo do mês"
         acao={<input type="month" aria-label="Mês" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} className="min-h-11 rounded-xl border border-line bg-white px-3" />}
@@ -39,18 +40,17 @@ export function Financeiro() {
         {!dados ? (
           <Carregando erro={erro} />
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-3">
-            {[
-              ["Entradas", dados.resumo.entradas],
-              ["Saídas", dados.resumo.saidas],
-              ["Saldo", dados.resumo.saldo],
-            ].map(([r, v]) => (
-              <li key={r as string} className="rounded-xl bg-sky p-4">
-                <p className="text-sm font-bold text-ink/60">{r}</p>
-                <p className="mt-1 font-display text-2xl font-extrabold tabular-nums">{brl(v as number)}</p>
-              </li>
-            ))}
-          </ul>
+          <div className="grid gap-4">
+            <div className={`rounded-2xl p-5 ring-1 ${dados.resumo.saldo < 0 ? "bg-red-50 text-red-900 ring-red-200" : "bg-emerald-50 text-emerald-900 ring-emerald-200"}`}>
+              <p className="text-xs font-bold uppercase tracking-wide">{dados.resumo.saldo < 0 ? "Prejuízo do mês" : "Lucro do mês"}</p>
+              <p className="font-display text-4xl tabular-nums">{brl(dados.resumo.saldo)}</p>
+              {dados.resumo.entradas > 0 && <p className="text-sm">Margem: {Math.round((dados.resumo.saldo / dados.resumo.entradas) * 100)}%</p>}
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              <li><Kpi rotulo="Entradas" valor={brl(dados.resumo.entradas)} nota="vendas, ordens e outras" tom="bg-sky" /></li>
+              <li><Kpi rotulo="Saídas" valor={brl(dados.resumo.saidas)} nota="despesas lançadas" tom="bg-amber/20" /></li>
+            </ul>
+          </div>
         )}
       </Painel>
       <Painel titulo="Novo lançamento">
