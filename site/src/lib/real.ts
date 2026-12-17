@@ -25,8 +25,6 @@ async function req<T>(metodo: string, caminho: string, corpo?: unknown, comLogin
   return json as T;
 }
 
-// shortcut: equipe e campanhas só existem no modo demonstração; ligar na API quando ela tiver esses endpoints
-const indisponivel = () => Promise.reject(new ErroApi(501, "Ainda não disponível na API."));
 const get = <T>(c: string) => req<T>("GET", c);
 const post = <T>(c: string, b: unknown) => req<T>("POST", c, b);
 const put = <T>(c: string, b: unknown) => req<T>("PUT", c, b);
@@ -71,11 +69,11 @@ export const real: Dados = {
   resumo: (mes) => get(`/api/financeiro/resumo?mes=${mes}`),
   lancar: (l) => post("/api/financeiro/lancamentos", l),
   consultar: (codigo, ultimos4) => req("POST", "/api/publico/garantia", { codigo, ultimos4 }, false),
-  eu: () => ({ id: 0, nome: "Dono", login: "dono", papel: "DONO", ativo: true }),
-  trocarPerfil: () => undefined,
-  equipe: indisponivel,
-  salvarUsuario: indisponivel,
-  publicoCampanha: indisponivel,
-  campanhas: indisponivel,
-  criarCampanha: indisponivel,
+  eu: () => get("/api/me"),
+  trocarPerfil: () => undefined, // só existe na demonstração
+  equipe: () => get("/api/usuarios"),
+  salvarUsuario: (u) => (u.id ? put(`/api/usuarios/${u.id}`, u) : post("/api/usuarios", u)),
+  publicoCampanha: () => get("/api/campanhas/publico"),
+  campanhas: () => get("/api/campanhas"),
+  criarCampanha: (c) => post("/api/campanhas", c),
 };

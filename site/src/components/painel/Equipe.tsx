@@ -13,17 +13,19 @@ export function Equipe() {
   const { dados, erro, recarregar } = useCarregar(carregar);
   const [nome, setNome] = useState("");
   const [login, setLogin] = useState("");
+  const [senha, setSenha] = useState("");
   const [papel, setPapel] = useState<Papel>("TECNICO");
   const [msg, setMsg] = useState("");
   if (!dados) return <Carregando erro={erro} />;
 
-  async function salvar(u: Omit<Usuario, "id"> & { id?: number }, limpar = false) {
+  async function salvar(u: Omit<Usuario, "id"> & { id?: number; senha?: string }, limpar = false) {
     setMsg("");
     try {
       await api.salvarUsuario(u);
       if (limpar) {
         setNome("");
         setLogin("");
+        setSenha("");
       }
       recarregar();
     } catch (x) {
@@ -54,15 +56,18 @@ export function Equipe() {
         </ul>
       </Painel>
       <Painel titulo="Novo usuário">
-        <form onSubmit={(e) => { e.preventDefault(); salvar({ nome, login: login.trim().toLowerCase(), papel, ativo: true }, true); }} className="grid gap-3 sm:grid-cols-3">
+        <form onSubmit={(e) => { e.preventDefault(); salvar({ nome, login: login.trim().toLowerCase(), papel, ativo: true, senha }, true); }} className="grid gap-3 sm:grid-cols-2">
           <Campo rotulo="Nome"><input className={inputCls} value={nome} onChange={(e) => setNome(e.target.value)} required /></Campo>
           <Campo rotulo="Login"><input className={inputCls} value={login} onChange={(e) => setLogin(e.target.value)} autoCapitalize="none" required /></Campo>
+          <Campo rotulo="Senha (mínimo 8 caracteres)">
+            <input className={inputCls} type="password" minLength={8} value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" required />
+          </Campo>
           <Campo rotulo="Perfil">
             <select className={inputCls} value={papel} onChange={(e) => setPapel(e.target.value as Papel)}>
               {PAPEIS.map((p) => <option key={p} value={p}>{NOME_PAPEL[p]}</option>)}
             </select>
           </Campo>
-          <button className="btn btn-blue sm:col-span-3">Adicionar</button>
+          <button className="btn btn-blue sm:col-span-2">Adicionar</button>
         </form>
       </Painel>
       <Painel titulo="O que cada perfil vê">

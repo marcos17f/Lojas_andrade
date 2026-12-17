@@ -259,12 +259,12 @@ export const demo: Dados = {
     }
     return { item: g.descricao, fim: g.fim, status: status(g.fim) };
   },
-  eu: () => ({ ...atual }),
+  eu: () => espera(atual),
   trocarPerfil(login) {
     atual = equipeDemo.find((u) => u.login === login && u.ativo) ?? atual;
   },
   equipe: () => espera(equipeDemo),
-  async salvarUsuario(u) {
+  async salvarUsuario({ senha: _senha, ...u }) {
     if (equipeDemo.some((x) => x.login === u.login && x.id !== u.id)) throw new ErroApi(409, "Esse login já está em uso.");
     const ex = u.id ? equipeDemo.find((x) => x.id === u.id) : undefined;
     if (!ex) {

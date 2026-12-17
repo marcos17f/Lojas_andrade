@@ -50,10 +50,11 @@ export interface Dados {
   resumo(mes: string): Promise<Resumo>;
   lancar(l: { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string }): Promise<Lancamento>;
   consultar(codigo: string, ultimos4: string): Promise<ConsultaResposta>;
-  eu(): Usuario;
+  eu(): Promise<Usuario>;
   trocarPerfil(login: string): void;
   equipe(): Promise<Usuario[]>;
-  salvarUsuario(u: Omit<Usuario, "id"> & { id?: number }): Promise<Usuario>;
+  /** senha: obrigatória ao criar (mín. 8); em branco ao editar mantém a atual. */
+  salvarUsuario(u: Omit<Usuario, "id"> & { id?: number; senha?: string }): Promise<Usuario>;
   publicoCampanha(): Promise<Cliente[]>;
   campanhas(): Promise<Campanha[]>;
   criarCampanha(c: { titulo: string; texto: string }): Promise<Campanha>;

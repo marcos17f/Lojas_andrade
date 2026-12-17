@@ -15,17 +15,16 @@ import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
 import type { Papel, Usuario } from "@/lib/tipos";
 
-// soDemo: telas que ainda não têm API; só aparecem na demonstração
-const ABAS: { id: string; nome: string; icone: string; soDemo?: boolean }[] = [
+const ABAS: { id: string; nome: string; icone: string }[] = [
   { id: "ordens", nome: "Ordens & Kanban", icone: "🔧" },
   { id: "inicio", nome: "Início", icone: "🏠" },
   { id: "venda", nome: "Venda rápida", icone: "🛒" },
   { id: "clientes", nome: "Clientes", icone: "👥" },
   { id: "produtos", nome: "Produtos", icone: "🎧" },
   { id: "lembretes", nome: "Lembretes", icone: "⏰" },
-  { id: "campanhas", nome: "Campanhas & Promo", icone: "📢", soDemo: true },
+  { id: "campanhas", nome: "Campanhas & Promo", icone: "📢" },
   { id: "financeiro", nome: "Financeiro", icone: "💰" },
-  { id: "equipe", nome: "Usuários & Equipe", icone: "🧑‍🔧", soDemo: true },
+  { id: "equipe", nome: "Usuários & Equipe", icone: "🧑‍🔧" },
   { id: "config", nome: "Configurações", icone: "⚙️" },
 ];
 
@@ -92,12 +91,20 @@ export default function PaginaPainel() {
 
   useEffect(() => {
     setLogado(api.logado());
-    setEu(api.eu());
     try {
       setRecolhido(localStorage.getItem("lojas_menu_recolhido") === "true");
     } catch {}
     setPronto(true);
   }, []);
+
+  // o perfil vem da API (/api/me); sem ele o menu não abre, para um técnico nunca ver abas de dono
+  useEffect(() => {
+    if (!logado) return setEu(null);
+    api.eu().then(setEu).catch(() => {
+      api.sair();
+      setLogado(false);
+    });
+  }, [logado]);
 
   useEffect(() => {
     if (!gaveta) return;
@@ -113,9 +120,10 @@ export default function PaginaPainel() {
   if (!pronto) return null;
   if (!logado) return <Login entrou={() => setLogado(true)} />;
 
-  const papel = eu?.papel ?? "DONO";
+  if (!eu) return null;
+  const papel = eu.papel;
   const liberadas = PERMITIDAS[papel];
-  const visiveis = ABAS.filter((a) => (!a.soDemo || api.modoDemo) && (liberadas === "todas" || liberadas.includes(a.id)));
+  const visiveis = ABAS.filter((a) => liberadas === "todas" || liberadas.includes(a.id));
   // se o perfil trocou e a aba atual deixou de valer, cai na primeira liberada
   const aba = visiveis.some((a) => a.id === escolhida) ? escolhida : visiveis[0].id;
   const mini = recolhido && !gaveta;
@@ -214,7 +222,7 @@ export default function PaginaPainel() {
                         key={p.login}
                         onClick={() => {
                           api.trocarPerfil(p.login);
-                          setEu(api.eu());
+                          api.eu().then(setEu);
                         }}
                         aria-pressed={eu?.login === p.login}
                         className={`rounded-lg px-1 py-1 text-[10px] font-bold ${eu?.login === p.login ? "bg-amber text-ink" : "bg-white/10 hover:bg-white/20"}`}

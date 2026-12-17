@@ -62,19 +62,19 @@ export function Campanhas() {
           <Campo rotulo="Mensagem">
             <textarea className={`${inputCls} min-h-28 py-3`} value={texto} onChange={(e) => setTexto(e.target.value)} required />
           </Campo>
-          <p className="text-sm text-ink/60">Quem aceitou receber ganha o aviso &quot;responda SAIR para parar&quot; no fim da mensagem.</p>
+          <p className="text-sm text-ink/60">O envio automático pelo WhatsApp ainda não está ligado: a campanha fica registrada para os clientes que aceitaram receber.</p>
           <Aviso texto={falha} />
           <Aviso tipo="ok" texto={ok} />
           {confirmando ? (
             <div className="grid gap-2 rounded-xl bg-amber/20 p-3 text-sm">
-              <p className="font-bold">Enviar para {dados.publico.length} cliente(s)? Não dá para desfazer.</p>
+              <p className="font-bold">Registrar a campanha para {dados.publico.length} cliente(s)?</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-blue !min-h-11" onClick={enviar}>Confirmar envio</button>
+                <button type="button" className="btn btn-blue !min-h-11" onClick={enviar}>Confirmar</button>
                 <button type="button" className="btn btn-line !min-h-11" onClick={() => setConfirmando(false)}>Voltar</button>
               </div>
             </div>
           ) : (
-            <button className="btn btn-blue">Revisar e enviar</button>
+            <button className="btn btn-blue">Revisar e registrar</button>
           )}
         </form>
       </Painel>
