@@ -35,8 +35,9 @@ export function Hero() {
         gsap.fromTo(".h-in", { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.8, ease: "power3.out", stagger: 0.1, delay: 0.6 });
         gsap.fromTo(".scene", { autoAlpha: 0, scale: 0.9 }, { autoAlpha: 1, scale: 1, duration: 1.2, ease: "power3.out", delay: 0.2 });
 
-        // o espaçamento das camadas acompanha a altura da janela, para a tela nunca sair do topo
-        const gap = Math.min(120, Math.max(60, window.innerHeight * 0.13));
+        // o espaçamento das camadas acompanha a altura da cena, para a tela nunca passar do topo nem cobrir o texto
+        const cena = root.current!.querySelector<HTMLElement>(".scene")!.clientHeight;
+        const gap = Math.min(120, Math.max(36, cena * 0.15));
         const tl = gsap.timeline({
           defaults: { ease: "power2.inOut" },
           scrollTrigger: { trigger: root.current, start: "top top", end: "+=150%", pin: true, scrub: 0.6, anticipatePin: 1 },
@@ -45,7 +46,7 @@ export function Hero() {
         tl.to(".ly-battery", { z: gap, duration: 1.2 }, 0)
           .to(".ly-board", { z: gap * 2, duration: 1.2 }, 0)
           .to(".ly-screen", { z: gap * 3, duration: 1.2 }, 0)
-          .to(".phone", { y: window.innerHeight * 0.07, rotationZ: -22, duration: 2 }, 0)
+          .to(".phone", { y: cena * 0.1, rotationZ: -22, duration: 2 }, 0)
           .to(".legend li", { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.18, ease: "power2.out" }, 0.5)
           // fecha de novo e carimba a garantia
           .to([".ly-battery", ".ly-board", ".ly-screen"], { z: (i) => 8 * (i + 1), duration: 1.1 }, 2.3)

@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: lojasandrade-api
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/saude
+    plan: free
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: PAINEL_USUARIO
+        sync: false
+      - key: PAINEL_SENHA
+        sync: false
+      - key: CORS_ORIGENS
+        sync: false

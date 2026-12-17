@@ -34,9 +34,9 @@ app:
   cors:
     origens: ${CORS_ORIGENS:http://localhost:3000}
   painel:
-    # Em produção use {bcrypt}<hash> no lugar de {noop}.
+    # Em produção use {bcrypt}<hash> no lugar de {noop}. Para testar local: PAINEL_SENHA={noop}dev
     usuario: ${PAINEL_USUARIO:loja}
-    senha: ${PAINEL_SENHA:{noop}troque-esta-senha}
+    senha: ${PAINEL_SENHA}   # obrigatória: sem ela a API não sobe (evita ir ao ar com senha padrão)
   lembrete:
     cron: "0 0 18 * * *"
   site-url: ${SITE_URL:http://localhost:3000}

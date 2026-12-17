@@ -284,3 +284,27 @@ select {
     transition: none;
   }
 }
+
+/* No celular a legenda vira uma linha no rodapé da cena, fora do caminho das camadas */
+@media (max-width: 899px) {
+  .legend {
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+    grid-auto-flow: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .legend li {
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 4px;
+  }
+  .selo {
+    top: 4%;
+    right: 4%;
+    width: 92px;
+    height: 92px;
+    font-size: 12px;
+  }
+}
