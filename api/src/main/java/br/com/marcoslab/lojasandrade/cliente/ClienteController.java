@@ -24,6 +24,9 @@ public class ClienteController {
         @Query("select c from Cliente c where lower(c.nome) like lower(concat('%', :q, '%')) "
                 + "or (:d <> '' and c.whatsapp like concat('%', :d, '%')) order by c.nome")
         List<Cliente> buscar(@Param("q") String q, @Param("d") String digitos);
+
+        /** Público das campanhas: tem WhatsApp e aceitou receber. */
+        List<Cliente> findByConsentimentoTrueAndWhatsappIsNotNullOrderByNome();
     }
 
     public interface AparelhoRepository extends JpaRepository<Aparelho, Long> {

@@ -1,0 +1,100 @@
+package br.com.marcoslab.lojasandrade.equipe;
+
+import br.com.marcoslab.lojasandrade.erro.Erros;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Equipe da loja: só o dono mexe (regra em SegurancaConfig). Login e papel de quem está logado vêm de /api/me. */
+@RestController
+public class EquipeController {
+
+    public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
+        Optional<Usuario> findByLogin(String login);
+    }
+
+    public record UsuarioDto(Long id, String nome, String login, Papel papel, boolean ativo) {
+        static UsuarioDto de(Usuario u) {
+            return new UsuarioDto(u.getId(), u.getNome(), u.getLogin(), u.getPapel(), u.isAtivo());
+        }
+    }
+
+    public record UsuarioEntrada(@NotBlank @Size(max = 120) String nome,
+                                 @Pattern(regexp = "[a-z0-9._-]{3,30}", message = "Use de 3 a 30 letras minúsculas, números, ponto, hífen ou _.") String login,
+                                 @NotNull Papel papel, boolean ativo, String senha) {
+    }
+
+    private static final String SENHA_CURTA = "A senha precisa ter pelo menos 8 caracteres.";
+
+    private final UsuarioRepository repo;
+    private final PasswordEncoder encoder;
+    private final String loginDoDono;
+
+    public EquipeController(UsuarioRepository repo, PasswordEncoder encoder, @Value("${app.painel.usuario}") String loginDoDono) {
+        this.repo = repo;
+        this.encoder = encoder;
+        this.loginDoDono = loginDoDono;
+    }
+
+    @GetMapping("/api/me")
+    public UsuarioDto eu(Authentication a) {
+        return repo.findByLogin(a.getName()).map(UsuarioDto::de)
+                .orElse(new UsuarioDto(0L, "Dono da loja", a.getName(), Papel.DONO, true));
+    }
+
+    @GetMapping("/api/usuarios")
+    public List<UsuarioDto> listar() {
+        return repo.findAll(Sort.by("nome")).stream().map(UsuarioDto::de).toList();
+    }
+
+    @PostMapping("/api/usuarios")
+    @ResponseStatus(HttpStatus.CREATED)
+    public UsuarioDto criar(@Valid @RequestBody UsuarioEntrada d) {
+        if (d.senha() == null || d.senha().length() < 8) throw new Erros.Validacao(Map.of("senha", SENHA_CURTA));
+        if (d.login().equals(loginDoDono) || repo.findByLogin(d.login()).isPresent()) {
+            throw new Erros.Conflito("Esse login já está em uso.");
+        }
+        Usuario u = new Usuario();
+        u.setLogin(d.login());
+        u.setSenhaHash(encoder.encode(d.senha()));
+        aplicar(u, d);
+        return UsuarioDto.de(repo.save(u));
+    }
+
+    /** O login não muda. Senha em branco mantém a atual. */
+    @PutMapping("/api/usuarios/{id}")
+    public UsuarioDto editar(@PathVariable Long id, @Valid @RequestBody UsuarioEntrada d) {
+        Usuario u = repo.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Usuário não encontrado."));
+        if (d.senha() != null && !d.senha().isEmpty()) {
+            if (d.senha().length() < 8) throw new Erros.Validacao(Map.of("senha", SENHA_CURTA));
+            u.setSenhaHash(encoder.encode(d.senha()));
+        }
+        aplicar(u, d);
+        return UsuarioDto.de(repo.save(u));
+    }
+
+    private static void aplicar(Usuario u, UsuarioEntrada d) {
+        u.setNome(d.nome().trim());
+        u.setPapel(d.papel());
+        u.setAtivo(d.ativo());
+    }
+}

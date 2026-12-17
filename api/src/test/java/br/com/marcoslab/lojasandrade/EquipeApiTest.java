@@ -1,0 +1,111 @@
+package br.com.marcoslab.lojasandrade;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class EquipeApiTest {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    ObjectMapper json;
+
+    private JsonNode novoUsuario(String login, String papel) throws Exception {
+        String corpo = "{\"nome\":\"Fulano " + login + "\",\"login\":\"" + login + "\",\"papel\":\"" + papel + "\",\"ativo\":true,\"senha\":\"senha-12345\"}";
+        String r = mvc.perform(post("/api/usuarios").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return json.readTree(r);
+    }
+
+    @Test
+    void tecnicoVeOrdensMasNaoDinheiroNemEquipeNemCampanhas() throws Exception {
+        novoUsuario("tec1", "TECNICO");
+        var tec = httpBasic("tec1", "senha-12345");
+        mvc.perform(get("/api/ordens").with(tec)).andExpect(status().isOk());
+        mvc.perform(get("/api/clientes").with(tec)).andExpect(status().isOk());
+        mvc.perform(get("/api/financeiro/resumo").param("mes", "2026-12").with(tec)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/usuarios").with(tec)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/campanhas").with(tec)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/produtos").with(tec)).andExpect(status().isForbidden());
+        String eu = mvc.perform(get("/api/me").with(tec)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals("TECNICO", json.readTree(eu).get("papel").asText());
+    }
+
+    @Test
+    void atendenteVendeEFazCampanhaMasNaoVeDinheiro() throws Exception {
+        novoUsuario("atd1", "ATENDENTE");
+        var atd = httpBasic("atd1", "senha-12345");
+        mvc.perform(get("/api/produtos").with(atd)).andExpect(status().isOk());
+        mvc.perform(get("/api/campanhas").with(atd)).andExpect(status().isOk());
+        mvc.perform(get("/api/financeiro/resumo").param("mes", "2026-12").with(atd)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/loja").with(atd).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void donoDoApplicationYmlContinuaComTudo() throws Exception {
+        var dono = httpBasic("loja", "senha-teste");
+        mvc.perform(get("/api/usuarios").with(dono)).andExpect(status().isOk());
+        String eu = mvc.perform(get("/api/me").with(dono)).andReturn().getResponse().getContentAsString();
+        assertEquals("DONO", json.readTree(eu).get("papel").asText());
+    }
+
+    @Test
+    void loginRepetidoOuDoDonoDa409ESenhaCurtaDa400() throws Exception {
+        novoUsuario("repetido", "TECNICO");
+        String corpo = "{\"nome\":\"Outro\",\"login\":\"%s\",\"papel\":\"TECNICO\",\"ativo\":true,\"senha\":\"%s\"}";
+        mvc.perform(post("/api/usuarios").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo.formatted("repetido", "senha-12345"))).andExpect(status().isConflict());
+        mvc.perform(post("/api/usuarios").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo.formatted("loja", "senha-12345"))).andExpect(status().isConflict());
+        mvc.perform(post("/api/usuarios").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo.formatted("curta", "123"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void usuarioDesativadoNaoEntraMais() throws Exception {
+        JsonNode u = novoUsuario("saiu", "TECNICO");
+        mvc.perform(get("/api/ordens").with(httpBasic("saiu", "senha-12345"))).andExpect(status().isOk());
+        String corpo = "{\"nome\":\"Fulano saiu\",\"login\":\"saiu\",\"papel\":\"TECNICO\",\"ativo\":false}";
+        mvc.perform(put("/api/usuarios/" + u.get("id").asLong()).with(httpBasic("loja", "senha-teste"))
+                .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isOk());
+        mvc.perform(get("/api/ordens").with(httpBasic("saiu", "senha-12345"))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void campanhaConsideraSoClienteComWhatsappEConsentimento() throws Exception {
+        var dono = httpBasic("loja", "senha-teste");
+        int antes = json.readTree(mvc.perform(get("/api/campanhas/publico").with(dono)).andReturn().getResponse().getContentAsString()).size();
+        mvc.perform(post("/api/clientes").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Aceitou\",\"whatsapp\":\"89988887777\",\"consentimento\":true}")).andExpect(status().isCreated());
+        mvc.perform(post("/api/clientes").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Recusou\",\"whatsapp\":\"89988886666\",\"consentimento\":false}")).andExpect(status().isCreated());
+        mvc.perform(post("/api/clientes").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"SemZap\",\"consentimento\":true}")).andExpect(status().isCreated());
+        int depois = json.readTree(mvc.perform(get("/api/campanhas/publico").with(dono)).andReturn().getResponse().getContentAsString()).size();
+        assertEquals(antes + 1, depois);
+
+        String r = mvc.perform(post("/api/campanhas").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Promo\",\"texto\":\"Película em dobro\"}")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(depois, json.readTree(r).get("destinatarios").asInt());
+        assertTrue(json.readTree(mvc.perform(get("/api/campanhas").with(dono)).andReturn().getResponse().getContentAsString()).size() >= 1);
+        mvc.perform(post("/api/campanhas").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"\",\"texto\":\"x\"}")).andExpect(status().isBadRequest());
+    }
+}

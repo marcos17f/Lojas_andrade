@@ -1,5 +1,7 @@
 package br.com.marcoslab.lojasandrade.config;
 
+import br.com.marcoslab.lojasandrade.equipe.EquipeController.UsuarioRepository;
+import br.com.marcoslab.lojasandrade.equipe.Usuario;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -9,10 +11,11 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -23,7 +26,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
 
-/** Login do painel (HTTP Basic, sem sessão): um usuário da loja, definido em application.yml / variáveis de ambiente. */
+/** Login do painel (HTTP Basic, sem sessão): o dono vem do application.yml / variáveis de ambiente, a equipe vem do banco. */
 @Configuration
 public class SegurancaConfig {
 
@@ -39,6 +42,13 @@ public class SegurancaConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/publico/**", "/api/saude", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/publico/garantia").permitAll()
+                        // dono: dinheiro, equipe e configurações; atendente: balcão (venda, produtos, campanhas);
+                        // técnico: só o que sobra (ordens, clientes, garantias, lembretes, leitura de categorias e da loja)
+                        .requestMatchers("/api/usuarios/**", "/api/financeiro/**").hasRole("DONO")
+                        .requestMatchers(HttpMethod.PUT, "/api/loja").hasRole("DONO")
+                        .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
+                        .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
+                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/campanhas/**").hasAnyRole("DONO", "ATENDENTE")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 // 401 sem WWW-Authenticate, para o navegador não abrir a janela nativa de login
@@ -59,10 +69,17 @@ public class SegurancaConfig {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
     }
 
+    /** O dono vem do application.yml (sempre existe); técnicos e atendentes vêm do banco, só os ativos. */
     @Bean
     public UserDetailsService usuarios(@Value("${app.painel.usuario}") String usuario,
-                                       @Value("${app.painel.senha}") String senha) {
-        return new InMemoryUserDetailsManager(User.withUsername(usuario).password(senha).roles("DONO").build());
+                                       @Value("${app.painel.senha}") String senha, UsuarioRepository repo) {
+        return login -> {
+            // objeto novo a cada consulta: o Spring apaga a senha do UserDetails depois do login
+            if (login.equals(usuario)) return User.withUsername(usuario).password(senha).roles("DONO").build();
+            return repo.findByLogin(login).filter(Usuario::isAtivo)
+                    .<UserDetails>map(u -> User.withUsername(u.getLogin()).password(u.getSenhaHash()).roles(u.getPapel().name()).build())
+                    .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado."));
+        };
     }
 
     @Bean
