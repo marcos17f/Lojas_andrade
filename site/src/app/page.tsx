@@ -1,32 +1,35 @@
-import { Cabecalho } from "@/components/Cabecalho";
 import { Catalogo } from "@/components/Catalogo";
-import { Hero } from "@/components/Hero";
-import { Rodape } from "@/components/Rodape";
-import { Servicos } from "@/components/Servicos";
+import { Estimador, Garantias } from "@/components/azul/Interativos";
+import { Movimento } from "@/components/azul/Movimento";
+import { Revelar } from "@/components/azul/Revelar";
+import { CenaCelular, Claras, FaixaSemEnrolacao, Faq, Fim, Heroi, Marcas, Servicos } from "@/components/azul/Secoes";
+import { Topo } from "@/components/azul/Topo";
+import { Bancada, Vitrine } from "@/components/Vitrine";
 
 export default function Home() {
   return (
-    <>
-      <Cabecalho />
+    <Movimento>
+      <Topo />
       <main>
-        <Hero />
+        <Heroi />
+        <FaixaSemEnrolacao />
+        <Claras />
+        <Marcas />
         <Servicos />
-        <Catalogo />
-        <section className="faixa-garantia py-16 sm:py-20">
-          <div className="wrap flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-[clamp(26px,3.6vw,44px)] font-extrabold leading-tight tracking-[-0.03em]">
-                Tem uma garantia da Lojas Andrade?
-              </h2>
-              <p className="mt-2 max-w-[48ch] text-[#c9dafc]">Veja se ainda está valendo com o código do comprovante e os 4 últimos dígitos do seu telefone.</p>
-            </div>
-            <a className="btn btn-amber shrink-0" href="/consulta">
-              Consultar garantia
-            </a>
-          </div>
-        </section>
+        <CenaCelular />
+        <div className="sec-preta pt-4">
+          <Bancada />
+          <Vitrine />
+        </div>
+        <Garantias />
+        <Estimador />
+        <div className="catalogo-claro">
+          <Catalogo />
+        </div>
+        <Faq />
       </main>
-      <Rodape />
-    </>
+      <Fim />
+      <Revelar />
+    </Movimento>
   );
 }

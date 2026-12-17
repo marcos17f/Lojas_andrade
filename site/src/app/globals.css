@@ -315,9 +315,33 @@ select {
   color: #eef4ff;
 }
 
+/* Faixa de fotos que rola sozinha; a lista aparece duas vezes, então -50% fecha o laço sem pulo */
+.marquee {
+  overflow: hidden;
+}
+.marquee-trilho {
+  display: flex;
+  width: max-content;
+  animation: rolar 50s linear infinite;
+}
+.marquee:hover .marquee-trilho {
+  animation-play-state: paused;
+}
+@keyframes rolar {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .marquee {
+    overflow-x: auto;
+  }
+  .marquee-trilho {
+    animation: none;
   }
   .btn {
     transition: none;
@@ -346,4 +370,347 @@ select {
     height: 92px;
     font-size: 12px;
   }
+}
+
+/* ---------- Tema da página inicial: preto e azul elétrico, títulos gigantes ---------- */
+.tema-azul {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --azul: #3538ff;
+  --azul-claro: #6d70ff;
+  --preto: #06060a;
+  background: var(--preto);
+  color: #fff;
+  font-family: var(--font-outfit), system-ui, sans-serif;
+}
+.tema-azul .font-display {
+  font-family: var(--font-unbounded), var(--font-sora), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+}
+/* Cada seção redefine as cores-base, então os componentes antigos (card, eyebrow, text-ink) se adaptam sozinhos */
+.sec-preta,
+.sec-azul {
+  --color-ink: #fff;
+  --color-line: rgba(255, 255, 255, 0.16);
+  --color-brand: var(--azul-claro);
+  --color-sky: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.sec-preta {
+  background: var(--preto);
+}
+.sec-azul {
+  background: var(--azul);
+  --color-brand: #fff;
+}
+.sec-preta .card,
+.sec-azul .card {
+  background: #101018;
+  border-color: rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+}
+.titulo-g {
+  font-size: clamp(32px, 6.4vw, 92px);
+  line-height: 0.98;
+}
+.realce {
+  color: var(--azul-claro);
+}
+.sec-azul .realce {
+  color: #06060a;
+}
+
+/* Entrada ao rolar: só opacity e transform; sem JS a página aparece normal */
+@media (scripting: enabled) {
+  .rv {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 520ms var(--ease-out),
+      transform 520ms var(--ease-out);
+    transition-delay: calc(var(--i, 0) * 60ms);
+  }
+  .rv.on {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Entrada do herói ao carregar (acontece uma vez, é a primeira impressão) */
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+.entra {
+  animation: entra 700ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes flutua {
+  50% {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+.flutua {
+  animation: flutua 4.2s ease-in-out infinite;
+}
+@keyframes cai {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+/* Topo fixo com a faixa "chama no zap" pendurada */
+.topo {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  mix-blend-mode: normal;
+}
+.fita {
+  position: absolute;
+  right: 76px;
+  top: 0;
+  padding: 14px 14px 26px;
+  background: #fff;
+  color: var(--azul);
+  font-family: var(--font-unbounded), sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+  animation: cai 640ms var(--ease-out) 300ms both;
+}
+.hamb {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 22px;
+  transition: transform 160ms var(--ease-out);
+}
+.hamb:active {
+  transform: scale(0.95);
+}
+.menu-topo {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 0 28px;
+  background: var(--preto);
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+.menu-topo.on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.menu-topo a {
+  padding: 10px 0;
+  font-family: var(--font-unbounded), sans-serif;
+  font-size: clamp(28px, 7vw, 56px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+}
+
+/* Botões do tema */
+.btn-branco {
+  background: #fff;
+  color: #06060a;
+}
+.btn-contorno {
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+.btn-azul {
+  background: var(--azul);
+  color: #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-branco:hover {
+    background: var(--azul-claro);
+    color: #fff;
+  }
+  .btn-contorno:hover {
+    border-color: #fff;
+  }
+}
+
+/* Chips do seletor de orçamento */
+.chip {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms var(--ease-out);
+}
+.chip:active {
+  transform: scale(0.96);
+}
+.chip[aria-pressed="true"] {
+  background: var(--azul);
+  border-color: var(--azul);
+}
+
+/* Perguntas frequentes (details nativo, sem JS) */
+.faq details {
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.faq summary {
+  display: flex;
+  min-height: 64px;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 22px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: "+";
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  transition: transform 200ms var(--ease-out);
+}
+.faq details[open] summary::after {
+  transform: rotate(45deg);
+}
+.faq details[open] .resposta {
+  animation: entra 260ms var(--ease-out);
+}
+
+/* Nome gigante cortado no pé da página */
+.nome-gigante {
+  font-family: var(--font-unbounded), sans-serif;
+  font-weight: 900;
+  font-size: 22.5vw;
+  letter-spacing: -0.06em;
+  line-height: 0.78;
+  color: #fff;
+  white-space: nowrap;
+  margin-bottom: -0.1em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv {
+    transform: none;
+    transition: opacity 300ms ease;
+  }
+  .entra {
+    animation-name: none;
+  }
+  .flutua,
+  .fita {
+    animation: none;
+  }
+  .menu-topo {
+    transform: none;
+  }
+}
+
+/* Cena fixa estilo Apple (a versão animada só liga no desktop, via classe .cena-ativa) */
+.cena-texto {
+  display: grid;
+  gap: 32px;
+}
+.cena-caixa {
+  width: min(62vw, 320px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #000;
+  box-shadow: 0 30px 80px -30px rgba(53, 56, 255, 0.6);
+}
+@media (min-width: 900px) {
+  .cena-caixa {
+    width: auto;
+    height: min(72svh, 600px);
+  }
+  .cena-ativa .cena-texto {
+    position: relative;
+    display: block;
+    min-height: 280px;
+  }
+  .cena-ativa .cena-t {
+    position: absolute;
+    inset: 0 auto auto 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.catalogo-claro {
+  color: var(--color-ink);
+}
+.mx-mini {
+  display: none;
+}
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .mx-mini {
+    position: fixed;
+    top: 0;
+    right: 8px;
+    z-index: 40;
+    display: block;
+    width: 26px;
+    pointer-events: none;
+  }
+}
+.titulo-hero {
+  font-size: clamp(26px, 7.4vw, 84px);
+  line-height: 1;
+}
+@media (min-width: 1024px) {
+  .titulo-hero {
+    font-size: clamp(38px, 4.2vw, 72px);
+  }
+}
+.faixa-marcas {
+  overflow: hidden;
+}
+
+/* Plaquinha branca da logo: a logo é vermelha sobre branco, então ela precisa do próprio fundo no tema escuro */
+.logo-chip {
+  border-radius: 14px;
+  background: #fff;
+  padding: 3px 8px;
+  line-height: 0;
+  overflow: hidden;
+}
+.logo-chip img {
+  mix-blend-mode: multiply;
 }
