@@ -275,6 +275,7 @@ export function Rodape() {
             © {new Date().getFullYear()} {LOJA_NOME}. Todos os direitos reservados.
           </span>
           <span>Assistência técnica com garantia · Pedido pelo WhatsApp</span>
+          <span>Desenvolvido por <b className="font-semibold text-white/80">MarcosLab</b></span>
           <a href="/painel" className="inline-flex min-h-10 items-center opacity-70">
             Área da loja
           </a>
