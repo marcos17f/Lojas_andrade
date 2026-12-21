@@ -160,3 +160,4 @@ export type ArtigoLoja = { id?: number; tipoAparelho: string; defeito: string; t
 export type FinalidadeMidia = "PROVA_SOCIAL" | "FACHADA" | "MAPA";
 export type MidiaLoja = { id?: number; unidadeId: number | null; finalidade: FinalidadeMidia; url: string; legenda: string | null };
 export type EstoqueLinha = { produtoId: number; unidadeId: number; quantidade: number };
+export type ModeloMeta = { chave: string; descricao: string; corpo: string; botoes: string | null; nomeMeta: string | null; aprovado: boolean };

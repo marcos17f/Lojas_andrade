@@ -19,6 +19,7 @@ import {
   type ConfigAgente,
   type EstoqueLinha,
   type MidiaLoja,
+  type ModeloMeta,
   type PrecoLoja,
   type RegraVagaLoja,
   type UnidadeLoja,
@@ -297,6 +298,13 @@ const artigosDemo: ArtigoLoja[] = [
   { id: 501, tipoAparelho: "Celular", defeito: "Tela com líquido", titulo: "Líquido na tela", texto: "Líquido na tela costuma exigir troca completa. Uma avaliação rápida evita que o defeito piore." },
 ];
 const midiasDemo: MidiaLoja[] = [];
+const modelosDemo: ModeloMeta[] = [
+  { chave: "reengajamento", descricao: "Cliente parou de responder", corpo: "Oi {{1}}! Ainda posso te ajudar com o seu aparelho? É só responder por aqui 😊", botoes: null, nomeMeta: null, aprovado: false },
+  { chave: "lembrete_dia_anterior", descricao: "Lembrete na véspera do diagnóstico", corpo: "Oi {{1}}! Amanhã às {{2}} temos o seu diagnóstico na {{3}}. Está tudo certo?", botoes: "Confirmado|Preciso remarcar", nomeMeta: null, aprovado: false },
+  { chave: "lembrete_proximo", descricao: "Lembrete perto do horário", corpo: "Oi {{1}}! Seu diagnóstico na {{2}} é hoje às {{3}}. Te esperamos!", botoes: null, nomeMeta: null, aprovado: false },
+  { chave: "no_show", descricao: "Cliente não apareceu", corpo: "Oi {{1}}, aconteceu algo? Quer reagendar o seu diagnóstico?", botoes: "Reagendar|Desistir", nomeMeta: null, aprovado: false },
+  { chave: "pos_venda", descricao: "Depois da retirada do aparelho", corpo: "Oi {{1}}! Tudo certo com o seu aparelho? Se puder, conta pra gente como foi: {{2}}", botoes: null, nomeMeta: null, aprovado: false },
+];
 const estoqueDemo: EstoqueLinha[] = [{ produtoId: 1, unidadeId: 301, quantidade: 12 }];
 
 // a conversa da Maria já tem respostas da agente esperando aprovação (modo sombra)
@@ -668,6 +676,14 @@ export const demo: Dados = {
   async removerMidia(id) {
     const i = midiasDemo.findIndex((m) => m.id === id);
     if (i >= 0) midiasDemo.splice(i, 1);
+  },
+  modelosMeta: () => espera(modelosDemo),
+  async aprovarModelo(chave, nomeMeta) {
+    const mod = modelosDemo.find((x) => x.chave === chave);
+    if (!mod) throw new ErroApi(404, "Modelo não encontrado.");
+    mod.nomeMeta = nomeMeta.trim() || null;
+    mod.aprovado = mod.nomeMeta !== null;
+    return { ...mod };
   },
   estoque: () => espera(estoqueDemo),
   async definirEstoque(e) {

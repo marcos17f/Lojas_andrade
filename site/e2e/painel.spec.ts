@@ -7,10 +7,11 @@ async function entrar(page: Page) {
   await page.getByRole("button", { name: "Entrar" }).click();
 }
 
-const aba = (page: Page, nome: string) => page.getByRole("navigation", { name: "Seções do painel" }).getByRole("button", { name: nome });
+const aba = (page: Page, nome: string) => page.getByRole("navigation", { name: "Menu do painel" }).getByRole("button", { name: nome });
 
 test("login entra e o início mostra as garantias vencendo", async ({ page }) => {
   await entrar(page);
+  await aba(page, "Início").click();
   await expect(page.getByText("Garantias vencendo")).toBeVisible();
   await expect(page.getByText("DEMO")).toBeVisible();
 });

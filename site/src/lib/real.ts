@@ -120,6 +120,8 @@ export const real: Dados = {
   async removerMidia(id) {
     await del(`/api/midias/${id}`);
   },
+  modelosMeta: () => get("/api/agente/modelos"),
+  aprovarModelo: (chave, nomeMeta) => put(`/api/agente/modelos/${chave}`, { nomeMeta }),
   estoque: () => get("/api/estoque"),
   definirEstoque: (e) => put("/api/estoque", e),
 };

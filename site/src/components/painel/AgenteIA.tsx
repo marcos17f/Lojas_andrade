@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { formatarTelefone } from "@/lib/datas";
-import type { CardKanban, ConfigAgente, Metricas, ModoAgente, RunAgente } from "@/lib/tipos";
+import type { CardKanban, ConfigAgente, Metricas, ModeloMeta, ModoAgente, RunAgente } from "@/lib/tipos";
 import { Aviso, Campo, Carregando, Kpi, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
 
 const MODOS: { id: ModoAgente; nome: string; texto: string }[] = [
@@ -190,6 +190,60 @@ function Replay() {
   );
 }
 
+function LinhaModelo({ m, salvou }: { m: ModeloMeta; salvou: () => void }) {
+  const [nome, setNome] = useState(m.nomeMeta ?? "");
+  const [erro, setErro] = useState("");
+  const [ok, setOk] = useState("");
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro("");
+    setOk("");
+    try {
+      await api.aprovarModelo(m.chave, nome);
+      setOk(nome.trim() ? "Modelo marcado como aprovado." : "Aprovação removida.");
+      salvou();
+    } catch (x) {
+      setErro(msgErro(x));
+    }
+  }
+  return (
+    <li className="rounded-xl border border-line p-3 text-sm">
+      <p className="flex flex-wrap items-center gap-2 font-bold">
+        {m.descricao}
+        <span className={`rounded-full px-2 py-0.5 text-[11px] ${m.aprovado ? "bg-emerald-100 text-emerald-900" : "bg-amber/30 text-[#5b3d00]"}`}>{m.aprovado ? "aprovado" : "falta aprovar na Meta"}</span>
+      </p>
+      <p className="mt-1 whitespace-pre-wrap text-ink/70">{m.corpo}</p>
+      {m.botoes && <p className="text-xs text-ink/60">Botões: {m.botoes.split("|").join(" · ")}</p>}
+      <form onSubmit={salvar} className="mt-2 flex flex-wrap items-end gap-2">
+        <Campo rotulo="Nome do modelo aprovado na Meta">
+          <input className={inputCls} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex.: lembrete_dia_anterior_v1" />
+        </Campo>
+        <button className="btn btn-line !min-h-12">Salvar</button>
+      </form>
+      <Aviso texto={erro} />
+      <Aviso tipo="ok" texto={ok} />
+    </li>
+  );
+}
+
+/** Modelos de mensagem: fora da janela de 24 h do WhatsApp só saem modelos aprovados pela Meta. */
+function ModelosMeta() {
+  const carregar = useCallback(() => api.modelosMeta(), []);
+  const { dados, erro, recarregar } = useCarregar(carregar);
+  if (!dados) return <Carregando erro={erro} />;
+  return (
+    <Painel titulo="Modelos de mensagem (follow-up)">
+      <p className="text-sm text-ink/70">
+        Lembretes, reengajamento, falta e pós-venda chegam ao cliente fora da janela de 24 h do WhatsApp, e nesse caso só podem ir por modelos aprovados pela Meta.
+        Crie cada modelo no WhatsApp Manager com o texto abaixo, espere a aprovação e anote aqui o nome exato. Sem isso, o envio falha e a equipe é avisada na conversa.
+      </p>
+      <ul className="grid gap-2">
+        {dados.map((m) => <LinhaModelo key={m.chave} m={m} salvou={recarregar} />)}
+      </ul>
+    </Painel>
+  );
+}
+
 /** Configuração, indicadores e replay da agente de IA. Só o dono. */
 export function AgenteIA() {
   const carregar = useCallback(() => api.configAgente(), []);
@@ -205,6 +259,7 @@ export function AgenteIA() {
       )}
       <Configuracao inicial={dados} salvou={recarregar} />
       <Indicadores />
+      <ModelosMeta />
       <Replay />
     </div>
   );

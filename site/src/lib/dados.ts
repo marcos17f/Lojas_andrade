@@ -21,6 +21,7 @@ import type {
   EstoqueLinha,
   FinalidadeMidia,
   MidiaLoja,
+  ModeloMeta,
   Metricas,
   PrecoLoja,
   RegraVagaLoja,
@@ -108,6 +109,8 @@ export interface Dados {
   midiasLoja(): Promise<MidiaLoja[]>;
   criarMidia(m: MidiaLoja): Promise<MidiaLoja>;
   removerMidia(id: number): Promise<void>;
+  modelosMeta(): Promise<ModeloMeta[]>;
+  aprovarModelo(chave: string, nomeMeta: string): Promise<ModeloMeta>;
   estoque(): Promise<EstoqueLinha[]>;
   definirEstoque(e: EstoqueLinha): Promise<EstoqueLinha>;
 }

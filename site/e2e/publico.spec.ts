@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test";
 
 test("home mostra a loja e o botão de WhatsApp com o número certo", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Seu celular de volta");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Tudo para o seu celular");
   const cta = page.getByRole("link", { name: "Pedir orçamento no WhatsApp" });
   await expect(cta).toHaveAttribute("href", /wa\.me\/5589981379610/);
 });
 
 test("catálogo lista películas e o pedido leva o nome do produto", async ({ page }) => {
   await page.goto("/");
-  const pedir = page.getByRole("link", { name: "Pedir no WhatsApp" }).first();
+  const pedir = page.getByRole("link", { name: /Pedir no zap/ }).first();
   await expect(pedir).toBeVisible();
   const href = (await pedir.getAttribute("href")) ?? "";
   expect(href).toContain("wa.me/5589981379610");

@@ -46,6 +46,18 @@ test("o dono liga a agente, escolhe o modo e vê os indicadores e o replay", asy
   await expect(page.getByText(/tokens de entrada/)).toBeVisible();
 });
 
+test("o dono registra o nome do modelo aprovado na Meta para os follow-ups", async ({ page }) => {
+  await entrar(page);
+  await irPara(page, /Agente de IA/);
+  await expect(page.getByText("Modelos de mensagem (follow-up)")).toBeVisible();
+  const bloco = page.getByRole("listitem").filter({ hasText: "Lembrete na véspera do diagnóstico" });
+  await expect(bloco.getByText("falta aprovar na Meta")).toBeVisible();
+  await bloco.getByLabel("Nome do modelo aprovado na Meta").fill("lembrete_dia_anterior_v1");
+  await bloco.getByRole("button", { name: "Salvar" }).click();
+  await expect(bloco.getByText("Modelo marcado como aprovado.")).toBeVisible();
+  await expect(bloco.getByText("aprovado", { exact: true })).toBeVisible();
+});
+
 test("o dono cadastra horário, preço, mídia e estoque", async ({ page }) => {
   await entrar(page);
   await irPara(page, /Cadastros do atendimento/);
