@@ -1,0 +1,208 @@
+package br.com.marcoslab.lojasandrade.crm;
+
+import br.com.marcoslab.lojasandrade.cliente.ClienteController;
+import br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.CardRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.CardTagRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.ColunaRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.ConversaRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.FunilRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.MensagemRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.TagRepository;
+import br.com.marcoslab.lojasandrade.crm.Mensagem.Autor;
+import br.com.marcoslab.lojasandrade.crm.Mensagem.Direcao;
+import br.com.marcoslab.lojasandrade.crm.Mensagem.Tipo;
+import br.com.marcoslab.lojasandrade.erro.Erros;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Map;
+
+/** Regras do CRM: registrar mensagens sem duplicar, mover cards, aplicar tags e passar para atendimento humano. */
+@Service
+public class CrmService {
+
+    /** Depois de 24 h da última mensagem do cliente, só template aprovado pela Meta. */
+    static final Duration JANELA = Duration.ofHours(24);
+    static final String TAG_IA_PAUSADA = "IA Pausada";
+
+    /** Mensagem que chegou do cliente (o webhook da E4 monta isto). */
+    public record Entrada(String whatsapp, String nome, String wamid, Tipo tipo, String texto, String midiaUrl,
+                          String contextoWamid, String referral) {
+    }
+
+    /** {@code nova = false} quando o wamid já tinha sido registrado. */
+    public record Registro(Conversa conversa, Mensagem mensagem, boolean nova) {
+    }
+
+    private final ConversaRepository conversas;
+    private final MensagemRepository mensagens;
+    private final FunilRepository funis;
+    private final ColunaRepository colunas;
+    private final CardRepository cards;
+    private final TagRepository tags;
+    private final CardTagRepository cardTags;
+    private final ClienteRepository clientes;
+    private final Clock clock;
+
+    public CrmService(ConversaRepository conversas, MensagemRepository mensagens, FunilRepository funis, ColunaRepository colunas,
+                      CardRepository cards, TagRepository tags, CardTagRepository cardTags, ClienteRepository clientes, Clock clock) {
+        this.conversas = conversas;
+        this.mensagens = mensagens;
+        this.funis = funis;
+        this.colunas = colunas;
+        this.cards = cards;
+        this.tags = tags;
+        this.cardTags = cardTags;
+        this.clientes = clientes;
+        this.clock = clock;
+    }
+
+    public Funil funilPadrao() {
+        return funis.findFirstByOrderByIdAsc().orElseThrow(() -> new Erros.NaoEncontrado("Funil não configurado."));
+    }
+
+    /** A conversa do número, criando conversa + card em "Novo lead" (com evento) se for a primeira vez. */
+    @Transactional
+    public Conversa obterConversa(String whatsapp, String nome, String referral) {
+        String digitos = ClienteController.normalizarTelefone(whatsapp);
+        if (digitos == null) throw new Erros.Validacao(Map.of("whatsapp", "Informe o telefone com DDD."));
+        var existente = conversas.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(digitos));
+        if (existente.isPresent()) {
+            Conversa c = existente.get();
+            if (c.getNome() == null && nome != null && !nome.isBlank()) c.setNome(nome.trim());
+            return c;
+        }
+        Conversa nova = new Conversa();
+        nova.setWhatsapp(digitos);
+        nova.setNome(nome == null || nome.isBlank() ? null : nome.trim());
+        nova.setReferral(referral);
+        clientes.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(digitos)).ifPresent(cl -> nova.setClienteId(cl.getId()));
+        Conversa c = conversas.save(nova);
+
+        Coluna primeira = colunas.findByFunilIdOrderByPosicao(funilPadrao().getId()).stream().findFirst()
+                .orElseThrow(() -> new Erros.NaoEncontrado("O funil não tem colunas."));
+        Card card = new Card();
+        card.setConversaId(c.getId());
+        card.setColunaId(primeira.getId());
+        cards.save(card);
+        evento(c.getId(), "Lead criado");
+        return c;
+    }
+
+    /** Guarda a mensagem do cliente uma só vez por wamid e renova a janela de 24 h. */
+    @Transactional
+    public Registro registrarEntrada(Entrada e) {
+        if (e.wamid() != null) {
+            var ja = mensagens.findByWamid(e.wamid());
+            if (ja.isPresent()) return new Registro(conversas.findById(ja.get().getConversaId()).orElseThrow(), ja.get(), false);
+        }
+        Conversa c = obterConversa(e.whatsapp(), e.nome(), e.referral());
+        Mensagem m = new Mensagem();
+        m.setConversaId(c.getId());
+        m.setWamid(e.wamid());
+        m.setDirecao(Direcao.ENTRADA);
+        m.setAutor(Autor.CLIENTE);
+        m.setTipo(e.tipo() == null ? Tipo.TEXTO : e.tipo());
+        m.setTexto(e.texto());
+        m.setMidiaUrl(e.midiaUrl());
+        m.setContextoWamid(e.contextoWamid());
+        m.setCriadaEm(agora());
+        m = mensagens.save(m);
+
+        c.setUltimaMensagemEm(m.getCriadaEm());
+        c.setJanelaExpiraEm(m.getCriadaEm().plus(JANELA));
+        conversas.save(c);
+        tocar(c.getId());
+        return new Registro(c, m, true);
+    }
+
+    /** Resposta da equipe. Só fica gravada; o envio ao WhatsApp é da E4. Responder pausa a IA. */
+    @Transactional
+    public Mensagem registrarSaidaEquipe(Conversa c, String texto, String quem) {
+        Mensagem m = new Mensagem();
+        m.setConversaId(c.getId());
+        m.setDirecao(Direcao.SAIDA);
+        m.setAutor(Autor.EQUIPE);
+        m.setTipo(Tipo.TEXTO);
+        m.setTexto(texto);
+        m.setCriadaEm(agora());
+        m = mensagens.save(m);
+        c.setUltimaMensagemEm(m.getCriadaEm());
+        if (!c.isIaPausada()) pausarIa(c, quem + " respondeu a conversa");
+        conversas.save(c);
+        tocar(c.getId());
+        return m;
+    }
+
+    @Transactional
+    public Mensagem evento(Long conversaId, String texto) {
+        Mensagem m = new Mensagem();
+        m.setConversaId(conversaId);
+        m.setDirecao(Direcao.SISTEMA);
+        m.setAutor(Autor.SISTEMA);
+        m.setTipo(Tipo.EVENTO);
+        m.setTexto(texto);
+        m.setCriadaEm(agora());
+        return mensagens.save(m);
+    }
+
+    @Transactional
+    public Card mover(Card card, Coluna destino, String quem) {
+        Coluna atual = colunas.findById(card.getColunaId()).orElseThrow();
+        if (!atual.getFunilId().equals(destino.getFunilId())) throw new Erros.Conflito("Essa coluna é de outro funil.");
+        if (!atual.getId().equals(destino.getId())) {
+            card.setColunaId(destino.getId());
+            card.setAtualizadoEm(agora());
+            cards.save(card);
+            evento(card.getConversaId(), "Movido para a etapa " + destino.getNome() + (quem == null ? "" : " por " + quem));
+        }
+        return card;
+    }
+
+    @Transactional
+    public void aplicarTag(Card card, Tag tag) {
+        if (cardTags.findByCardIdAndTagId(card.getId(), tag.getId()).isEmpty()) cardTags.save(new CardTag(card.getId(), tag.getId()));
+        tocar(card.getConversaId());
+    }
+
+    @Transactional
+    public void removerTag(Card card, Tag tag) {
+        cardTags.findByCardIdAndTagId(card.getId(), tag.getId()).ifPresent(cardTags::delete);
+        tocar(card.getConversaId());
+    }
+
+    /** Passagem para humano: a IA não responde mais nessa conversa até alguém retomar. */
+    @Transactional
+    public void pausarIa(Conversa c, String motivo) {
+        c.setIaPausada(true);
+        c.setAguardandoHumano(false);
+        conversas.save(c);
+        cards.findByConversaId(c.getId()).ifPresent(card ->
+                tags.findByNome(TAG_IA_PAUSADA).ifPresent(t -> aplicarTag(card, t)));
+        evento(c.getId(), "IA pausada: " + motivo);
+    }
+
+    @Transactional
+    public void retomarIa(Conversa c, String quem) {
+        c.setIaPausada(false);
+        conversas.save(c);
+        cards.findByConversaId(c.getId()).ifPresent(card ->
+                tags.findByNome(TAG_IA_PAUSADA).ifPresent(t -> removerTag(card, t)));
+        evento(c.getId(), "IA retomada por " + quem);
+    }
+
+    private void tocar(Long conversaId) {
+        cards.findByConversaId(conversaId).ifPresent(card -> {
+            card.setAtualizadoEm(agora());
+            cards.save(card);
+        });
+    }
+
+    private LocalDateTime agora() {
+        return LocalDateTime.now(clock);
+    }
+}

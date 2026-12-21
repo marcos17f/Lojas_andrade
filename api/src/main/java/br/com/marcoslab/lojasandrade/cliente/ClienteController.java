@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @RestController
 public class ClienteController {
@@ -62,6 +63,12 @@ public class ClienteController {
         if (telefone == null) return null;
         String d = telefone.replaceAll("\\D", "");
         return d.isEmpty() ? null : d;
+    }
+
+    /** O mesmo número com ou sem o 55 do Brasil é o mesmo telefone. */
+    public static Set<String> variantesDoTelefone(String digitos) {
+        String outra = digitos.startsWith("55") && digitos.length() >= 12 ? digitos.substring(2) : "55" + digitos;
+        return Set.of(digitos, outra);
     }
 
     @PostMapping("/api/clientes")

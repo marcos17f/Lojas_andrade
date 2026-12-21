@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Vagas livres e agendamentos de diagnóstico. Agendar reserva a vaga e já abre o rascunho da OS. */
@@ -95,12 +94,6 @@ public class AgendamentoController {
         return agendamentos.findByEstadoOrderByInicio(Estado.AGENDADO.name()).stream().map(this::dto).toList();
     }
 
-    /** O mesmo número com ou sem o 55 do Brasil é o mesmo cliente. */
-    private static Set<String> variantes(String digitos) {
-        String outra = digitos.startsWith("55") && digitos.length() >= 12 ? digitos.substring(2) : "55" + digitos;
-        return Set.of(digitos, outra);
-    }
-
     /** Trava a unidade e confere a vaga; sem vaga, recusa já dizendo quais as próximas. */
     private void reservar(Long unidadeId, LocalDateTime inicio) {
         var unidade = unidades.travar(unidadeId).orElseThrow(() -> new Erros.NaoEncontrado("Unidade não encontrada."));
@@ -119,7 +112,7 @@ public class AgendamentoController {
         if (digitos == null) throw new Erros.Validacao(java.util.Map.of("whatsapp", "Informe o telefone com DDD."));
         reservar(d.unidadeId(), d.inicio());
 
-        Cliente cliente = clientes.findFirstByWhatsappIn(variantes(digitos)).orElseGet(() -> {
+        Cliente cliente = clientes.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(digitos)).orElseGet(() -> {
             Cliente novo = new Cliente();
             novo.setNome(d.nome().trim());
             novo.setWhatsapp(digitos);

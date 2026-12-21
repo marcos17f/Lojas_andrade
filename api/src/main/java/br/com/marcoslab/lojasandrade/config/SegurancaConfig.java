@@ -52,6 +52,9 @@ public class SegurancaConfig {
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
                         .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/campanhas/**").hasAnyRole("DONO", "ATENDENTE")
+                        // CRM: conversas e funil de vendas
+                        .requestMatchers("/api/conversas/**", "/api/cards/**", "/api/funis/**", "/api/colunas/**", "/api/tags/**")
+                        .hasAnyRole("DONO", "ATENDENTE")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 // 401 sem WWW-Authenticate, para o navegador não abrir a janela nativa de login
