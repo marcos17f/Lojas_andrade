@@ -40,6 +40,8 @@ Follow-ups só rodam com a agente ligada e fora do modo sombra.
 | `WHATSAPP_API_BASE` | Versão da Graph API | `https://graph.facebook.com/v21.0` |
 | `ANTHROPIC_API_KEY` | IA (Claude) | Modelo simulado (palavras-chave e textos padrão) |
 | `AGENTE_MODELO` | Modelo do Claude | `claude-haiku-5-5` |
+| `AGENTE_PROVEDOR` | `claude` ou `gemini` | `claude` |
+| `GEMINI_API_KEY`, `AGENTE_GEMINI_MODELO` | IA (Gemini), só com `AGENTE_PROVEDOR=gemini`. Plano pago em produção: a camada gratuita pode usar o conteúdo para treino | Modelo simulado; modelo `gemini-3.5-flash-lite` |
 | `AGENTE_DEBOUNCE_MS`, `AGENTE_ATRASO_BALAO_MS` | Espera antes de responder e pausa entre balões | 5000 e 900 |
 | `AGENTE_TRANSCRICAO_API_KEY`, `AGENTE_TRANSCRICAO_URL`, `AGENTE_TRANSCRICAO_MODELO` | Transcrever áudio (API compatível com a da OpenAI) | Áudio vai para a equipe |
 | `AGENTE_LINK_AVALIACAO` | Link do Google para o pós-venda | Pós-venda falha com aviso |

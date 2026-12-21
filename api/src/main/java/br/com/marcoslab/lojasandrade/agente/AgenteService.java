@@ -321,11 +321,23 @@ public class AgenteService {
 
     private static final Pattern NUMEROS = Pattern.compile("\\d+");
 
-    /** Mesmo número de balões e exatamente os mesmos números (horários, valores, endereços) e links. */
+    /** Palavras que afirmam algo já concluído: a reescrita não pode acrescentar nenhuma que o texto-base não tenha. */
+    private static final Pattern CONCLUIDO = Pattern.compile("\\b(feit[ao]s?|confirmad[ao]s?|agendad[ao]s?|reservad[ao]s?|garantid[ao]s?|marcad[ao]s?)\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Mesmo número de balões, exatamente os mesmos números (horários, valores, endereços) e links, e nenhuma promessa de algo já feito que o texto-base não diga. */
     static boolean conferem(List<String> base, List<String> novo) {
         if (novo == null || novo.size() != base.size() || novo.stream().anyMatch(t -> t == null || t.isBlank())) return false;
-        return numeros(String.join(" ", base)).equals(numeros(String.join(" ", novo)))
-                && contar(String.join(" ", base), "http") == contar(String.join(" ", novo), "http");
+        String antes = String.join(" ", base);
+        String depois = String.join(" ", novo);
+        return numeros(antes).equals(numeros(depois)) && contar(antes, "http") == contar(depois, "http")
+                && concluidos(antes).containsAll(concluidos(depois));
+    }
+
+    private static Set<String> concluidos(String t) {
+        Set<String> r = new HashSet<>();
+        Matcher m = CONCLUIDO.matcher(t);
+        while (m.find()) r.add(m.group().toLowerCase());
+        return r;
     }
 
     private static Set<String> numeros(String t) {
