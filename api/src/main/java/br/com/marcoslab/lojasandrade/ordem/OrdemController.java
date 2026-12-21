@@ -50,7 +50,8 @@ public class OrdemController {
                            @Min(0) Integer diasGarantia) {
     }
 
-    public record OrdemDto(Long id, Long clienteId, Long aparelhoId, String defeito, Status status, BigDecimal total, LocalDate entregueEm) {
+    public record OrdemDto(Long id, String numero, boolean rascunho, Long clienteId, Long aparelhoId, String defeito, Status status,
+                           BigDecimal total, LocalDate entregueEm) {
     }
 
     private final OrdemRepository ordens;
@@ -77,7 +78,8 @@ public class OrdemController {
 
     private OrdemDto dto(OrdemServico o) {
         BigDecimal total = itens.findByOrdemId(o.getId()).stream().map(ItemOrdem::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new OrdemDto(o.getId(), o.getClienteId(), o.getAparelhoId(), o.getDefeito(), o.getStatus(), total, o.getEntregueEm());
+        return new OrdemDto(o.getId(), o.getNumero(), o.isRascunho(), o.getClienteId(), o.getAparelhoId(), o.getDefeito(), o.getStatus(),
+                total, o.getEntregueEm());
     }
 
     private OrdemServico buscar(Long id) {

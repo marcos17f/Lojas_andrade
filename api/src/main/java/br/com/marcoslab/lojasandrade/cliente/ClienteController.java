@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 public class ClienteController {
@@ -24,6 +26,8 @@ public class ClienteController {
         @Query("select c from Cliente c where lower(c.nome) like lower(concat('%', :q, '%')) "
                 + "or (:d <> '' and c.whatsapp like concat('%', :d, '%')) order by c.nome")
         List<Cliente> buscar(@Param("q") String q, @Param("d") String digitos);
+
+        Optional<Cliente> findFirstByWhatsappIn(Collection<String> whatsapps);
 
         /** Público das campanhas: tem WhatsApp e aceitou receber. */
         List<Cliente> findByConsentimentoTrueAndWhatsappIsNotNullOrderByNome();

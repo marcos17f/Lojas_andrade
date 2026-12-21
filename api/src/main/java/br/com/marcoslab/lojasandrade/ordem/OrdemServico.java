@@ -32,6 +32,22 @@ public class OrdemServico {
     private LocalDateTime abertaEm = LocalDateTime.now();
     @Column(name = "entregue_em")
     private LocalDate entregueEm;
+    /** Criada por um agendamento: a equipe completa na loja. */
+    @Column(nullable = false)
+    private boolean rascunho;
+    @Column(nullable = false)
+    private String origem = "BALCAO";
+    @Column(name = "prazo_garantia_dias")
+    private Integer prazoGarantiaDias;
+
+    /** Número que o cliente e a equipe veem: OS-00042. */
+    public String getNumero() { return String.format("OS-%05d", id); }
+    public boolean isRascunho() { return rascunho; }
+    public void setRascunho(boolean v) { rascunho = v; }
+    public String getOrigem() { return origem; }
+    public void setOrigem(String v) { origem = v; }
+    public Integer getPrazoGarantiaDias() { return prazoGarantiaDias; }
+    public void setPrazoGarantiaDias(Integer v) { prazoGarantiaDias = v; }
 
     public Long getId() { return id; }
     public Long getClienteId() { return clienteId; }

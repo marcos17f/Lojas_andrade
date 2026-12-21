@@ -46,6 +46,9 @@ public class SegurancaConfig {
                         // técnico: só o que sobra (ordens, clientes, garantias, lembretes, leitura de categorias e da loja)
                         .requestMatchers("/api/usuarios/**", "/api/financeiro/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/loja").hasRole("DONO")
+                        // o que o agente consulta (unidades, vagas, preços, artigos, mídias): todos leem, só o dono escreve
+                        .requestMatchers(r -> !HttpMethod.GET.matches(r.getMethod()) && r.getRequestURI().matches("/api/(unidades|precos|artigos|midias)(/.*)?"))
+                        .hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
                         .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/campanhas/**").hasAnyRole("DONO", "ATENDENTE")
