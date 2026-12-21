@@ -20,7 +20,7 @@ public class MetaEnviador implements EnviadorWhatsApp {
     private final RestClient http;
     private final String phoneNumberId;
 
-    public MetaEnviador(@Value("${app.whatsapp.api-base}") String base, @Value("${app.whatsapp.access-token}") String token,
+    public MetaEnviador(@Value("${app.whatsapp.api-base:https://graph.facebook.com/v21.0}") String base, @Value("${app.whatsapp.access-token}") String token,
                         @Value("${app.whatsapp.phone-number-id:}") String phoneNumberId) {
         this.http = RestClient.builder().baseUrl(base).defaultHeader("Authorization", "Bearer " + token).build();
         this.phoneNumberId = phoneNumberId;

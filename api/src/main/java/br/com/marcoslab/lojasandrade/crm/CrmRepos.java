@@ -20,6 +20,8 @@ public final class CrmRepos {
         Optional<Mensagem> findByWamid(String wamid);
 
         List<Mensagem> findByConversaIdOrderByCriadaEmAscIdAsc(Long conversaId);
+
+        List<Mensagem> findByCriadaEmAfter(java.time.LocalDateTime desde);
     }
 
     public interface FunilRepository extends JpaRepository<Funil, Long> {

@@ -46,9 +46,19 @@ site/              abas Atendimento (config + replay + indicadores) e aprovaçã
 ## Fases e tarefas
 
 - [x] E4 Webhook assinado + envio + janela de 24 h + testes
-- [ ] E5 Orquestrador: debounce, lock, roteiro, Llm, execuções
-- [ ] E6 Ferramentas (vagas, agendar, orçar, KB, mídia, local, handoff, não qualificado, temperatura, card)
-- [ ] E7 Guardrails e handoff (dois erros, irritado, desconto, pagamento, fora de assunto, fora do horário)
-- [ ] E8 Áudio, imagem e mensagem citada
-- [ ] E9 Replay e indicadores (API + painel)
-- [ ] E10 Modo sombra, configuração e bateria de ~30 conversas
+- [x] E5 Orquestrador: debounce, lock, roteiro, Llm, execuções
+- [x] E6 Ferramentas (vagas, agendar, orçar, KB, mídia, local, handoff, não qualificado, temperatura, card)
+- [x] E7 Guardrails e handoff (dois erros, irritado, desconto, pagamento, fora de assunto, fora do horário)
+- [x] E8 Áudio, imagem e mensagem citada
+- [x] E9 Replay e indicadores (API); tela no painel pendente
+- [x] 1b Estoque por unidade (V9, EstoqueService, API) e agente consulta antes de afirmar disponibilidade
+- [x] E10 Modo sombra, configuração e bateria de ~30 conversas
+
+## Notas da implementação
+
+- O SDK Java da Anthropic não pôde ser baixado neste ambiente (erro de certificado TLS no Maven Central); a chamada ao Claude usa o
+  `HttpClient` do JDK, isolada em `LlmClaude` atrás da interface `Llm`. Trocar pelo SDK é uma mudança contida.
+- `LlmClaude` e a transcrição de áudio **não foram exercitados contra a API real** (sem chave): só o modelo simulado foi testado.
+- Modo sombra: as ações internas (agendar, mover card, tags) acontecem; só as mensagens ao cliente ficam como rascunho.
+- Modo piloto: responde sozinha só fora do horário (ou sempre, se `pilotoForaDoHorario` desligado); em horário comercial vira rascunho.
+- Reserva de produto: a agente apresenta o item com estoque e passa para a equipe fechar; não baixa o estoque.

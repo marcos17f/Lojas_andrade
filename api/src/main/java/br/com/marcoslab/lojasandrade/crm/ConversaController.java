@@ -32,10 +32,10 @@ public class ConversaController {
     }
 
     public record ItemDto(Long id, Tipo tipo, Direcao direcao, Autor autor, String texto, String midiaUrl, String contextoWamid,
-                          LocalDateTime criadaEm) {
+                          LocalDateTime criadaEm, Mensagem.Status status) {
         static ItemDto de(Mensagem m) {
             return new ItemDto(m.getId(), m.getTipo(), m.getDirecao(), m.getAutor(), m.getTexto(), m.getMidiaUrl(), m.getContextoWamid(),
-                    m.getCriadaEm());
+                    m.getCriadaEm(), m.getStatus());
         }
     }
 
@@ -92,5 +92,32 @@ public class ConversaController {
         Conversa c = buscar(id);
         crm.retomarIa(c, auth.getName());
         return dto(c);
+    }
+
+    /** Respostas da agente no modo sombra, esperando aprovação. */
+    @GetMapping("/api/conversas/{id}/rascunhos")
+    public List<ItemDto> rascunhos(@PathVariable Long id) {
+        buscar(id);
+        return crm.rascunhos(id).stream().map(ItemDto::de).toList();
+    }
+
+    @PostMapping("/api/conversas/{id}/rascunhos/aprovar")
+    public int aprovarTodos(@PathVariable Long id) {
+        buscar(id);
+        List<Mensagem> r = crm.rascunhos(id);
+        r.forEach(m -> crm.aprovarRascunho(m.getId()));
+        return r.size();
+    }
+
+    @PostMapping("/api/conversas/{id}/rascunhos/{mensagemId}/aprovar")
+    public ItemDto aprovar(@PathVariable Long id, @PathVariable Long mensagemId) {
+        buscar(id);
+        return ItemDto.de(crm.aprovarRascunho(mensagemId));
+    }
+
+    @PostMapping("/api/conversas/{id}/rascunhos/descartar")
+    public int descartar(@PathVariable Long id) {
+        buscar(id);
+        return crm.descartarRascunhos(id);
     }
 }

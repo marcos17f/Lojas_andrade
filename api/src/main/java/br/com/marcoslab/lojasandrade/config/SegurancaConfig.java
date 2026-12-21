@@ -53,7 +53,9 @@ public class SegurancaConfig {
                         .hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
-                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/campanhas/**").hasAnyRole("DONO", "ATENDENTE")
+                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**").hasAnyRole("DONO", "ATENDENTE")
+                        // agente de atendimento: configuração, execuções e indicadores só do dono
+                        .requestMatchers("/api/agente/**").hasRole("DONO")
                         // CRM: conversas e funil de vendas
                         .requestMatchers("/api/conversas/**", "/api/cards/**", "/api/funis/**", "/api/colunas/**", "/api/tags/**")
                         .hasAnyRole("DONO", "ATENDENTE")

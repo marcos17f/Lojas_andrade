@@ -11,6 +11,7 @@ import br.com.marcoslab.lojasandrade.crm.CrmRepos.MensagemRepository;
 import br.com.marcoslab.lojasandrade.crm.CrmRepos.TagRepository;
 import br.com.marcoslab.lojasandrade.crm.Mensagem.Autor;
 import br.com.marcoslab.lojasandrade.crm.Mensagem.Direcao;
+import br.com.marcoslab.lojasandrade.crm.Mensagem.Status;
 import br.com.marcoslab.lojasandrade.crm.Mensagem.Tipo;
 import br.com.marcoslab.lojasandrade.erro.Erros;
 import br.com.marcoslab.lojasandrade.whatsapp.EnviadorWhatsApp;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /** Regras do CRM: registrar mensagens sem duplicar, mover cards, aplicar tags e passar para atendimento humano. */
@@ -164,18 +166,85 @@ public class CrmService {
         m.setMidiaUrl(midiaUrl);
         m.setCriadaEm(agora());
         m = mensagens.save(m);
+        Conversa fresca = conversas.findById(c.getId()).orElse(c);
+        fresca.setUltimaMensagemEm(m.getCriadaEm());
+        conversas.save(fresca);
+        tocar(c.getId());
+        return m;
+    }
+
+    /** O roteiro terminou: a conversa fica marcada como aguardando uma pessoa (a IA não pausa). */
+    @Transactional
+    public void aguardarEquipe(Long conversaId, String texto) {
+        Conversa fresca = conversas.findById(conversaId).orElseThrow();
+        fresca.setAguardandoHumano(true);
+        conversas.save(fresca);
+        evento(conversaId, texto);
+    }
+
+    /** Resposta da equipe: sai pelo WhatsApp e pausa a IA. */
+    @Transactional
+    public Mensagem registrarSaidaEquipe(Conversa c, String texto, String quem) {
+        descartarRascunhos(c.getId());
+        Mensagem m = enviarTexto(c, Autor.EQUIPE, texto);
+        if (!c.isIaPausada()) pausarIa(c, quem + " respondeu a conversa");
+        return m;
+    }
+
+    /** Resposta da agente no modo sombra: fica guardada, sem sair, até alguém aprovar. */
+    @Transactional
+    public Mensagem criarRascunho(Conversa c, Tipo tipo, String texto, String midiaUrl) {
+        Mensagem m = new Mensagem();
+        m.setConversaId(c.getId());
+        m.setDirecao(Direcao.SAIDA);
+        m.setAutor(Autor.IA);
+        m.setTipo(tipo);
+        m.setTexto(texto);
+        m.setMidiaUrl(midiaUrl);
+        m.setStatus(Status.RASCUNHO);
+        m.setCriadaEm(agora());
+        return mensagens.save(m);
+    }
+
+    public List<Mensagem> rascunhos(Long conversaId) {
+        return mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream().filter(m -> m.getStatus() == Status.RASCUNHO).toList();
+    }
+
+    /** Aprovar: o rascunho sai pelo WhatsApp (só dentro da janela de 24 h). */
+    @Transactional
+    public Mensagem aprovarRascunho(Long mensagemId) {
+        Mensagem m = mensagens.findById(mensagemId).orElseThrow(() -> new Erros.NaoEncontrado("Mensagem não encontrada."));
+        if (m.getStatus() != Status.RASCUNHO) throw new Erros.Conflito("Essa mensagem não é mais um rascunho.");
+        Conversa c = conversas.findById(m.getConversaId()).orElseThrow();
+        exigirJanela(c);
+        String wamid = m.getTipo() == Tipo.IMAGEM ? enviador.enviarImagem(c.getWhatsapp(), m.getMidiaUrl(), m.getTexto())
+                : enviador.enviarTexto(c.getWhatsapp(), m.getTexto());
+        m.setWamid(wamid);
+        m.setStatus(Status.ENVIADA);
+        m.setCriadaEm(agora());
+        m = mensagens.save(m);
         c.setUltimaMensagemEm(m.getCriadaEm());
         conversas.save(c);
         tocar(c.getId());
         return m;
     }
 
-    /** Resposta da equipe: sai pelo WhatsApp e pausa a IA. */
     @Transactional
-    public Mensagem registrarSaidaEquipe(Conversa c, String texto, String quem) {
-        Mensagem m = enviarTexto(c, Autor.EQUIPE, texto);
-        if (!c.isIaPausada()) pausarIa(c, quem + " respondeu a conversa");
-        return m;
+    public int descartarRascunhos(Long conversaId) {
+        List<Mensagem> r = rascunhos(conversaId);
+        r.forEach(m -> {
+            m.setStatus(Status.DESCARTADA);
+            mensagens.save(m);
+        });
+        return r.size();
+    }
+
+    /** A agente passou o atendimento para a equipe: IA pausada e conversa marcada como aguardando uma pessoa. */
+    @Transactional
+    public void passarParaEquipe(Conversa c, String motivo) {
+        pausarIa(c, motivo);
+        c.setAguardandoHumano(true);
+        conversas.save(c);
     }
 
     @Transactional

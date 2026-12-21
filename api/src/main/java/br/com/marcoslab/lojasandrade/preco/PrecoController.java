@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -41,9 +40,11 @@ public class PrecoController {
     }
 
     private final PrecoRepository precos;
+    private final PrecoService servico;
 
-    public PrecoController(PrecoRepository precos) {
+    public PrecoController(PrecoRepository precos, PrecoService servico) {
         this.precos = precos;
+        this.servico = servico;
     }
 
     private PrecoServico aplicar(PrecoServico p, PrecoDto d) {
@@ -79,9 +80,7 @@ public class PrecoController {
     /** A linha da unidade pedida vence a linha geral (sem unidade). */
     @GetMapping("/api/precos/consulta")
     public Orcamento consultar(@RequestParam String servico, @RequestParam String modelo, @RequestParam(required = false) Long unidadeId) {
-        return precos.findByServicoIgnoreCaseAndModeloIgnoreCase(servico.trim(), modelo.trim()).stream()
-                .filter(p -> p.getUnidadeId() == null || p.getUnidadeId().equals(unidadeId))
-                .max(Comparator.comparing(p -> p.getUnidadeId() != null))
+        return this.servico.consultar(servico, modelo, unidadeId)
                 .map(p -> new Orcamento(true, PrecoDto.de(p)))
                 .orElse(new Orcamento(false, null));
     }

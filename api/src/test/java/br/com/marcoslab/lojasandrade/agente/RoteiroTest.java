@@ -1,0 +1,499 @@
+package br.com.marcoslab.lojasandrade.agente;
+
+import br.com.marcoslab.lojasandrade.agente.Llm.PedidoExtracao;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.AgendadoInfo;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.Config;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.Decisao;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.Estado;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.MidiaInfo;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.OrcamentoInfo;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.Passo;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.ProdutoInfo;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.UnidadeInfo;
+import br.com.marcoslab.lojasandrade.erro.Erros;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Bateria de conversas do roteiro (spec 004): cada teste conversa com a agente usando o modelo simulado, ferramentas de mentira e
+ * relógio fixo (segunda, 21/12/2026, 09:30). Nenhum Spring, nenhum banco.
+ */
+class RoteiroTest {
+
+    static final LocalDateTime AGORA = LocalDateTime.of(2026, 12, 21, 9, 30);
+    static final LocalDateTime U1_A = LocalDateTime.of(2026, 12, 22, 10, 0);
+    static final LocalDateTime U1_B = LocalDateTime.of(2026, 12, 22, 11, 0);
+    static final LocalDateTime U2_A = LocalDateTime.of(2026, 12, 22, 15, 0);
+    static final LocalDateTime U2_B = LocalDateTime.of(2026, 12, 22, 16, 0);
+    static final LocalDateTime EXTRA_VALIDA = LocalDateTime.of(2026, 12, 22, 14, 0);
+
+    /** Ferramentas de mentira: duas lojas, vagas fixas, tudo configurável pelo teste. */
+    static class Fake implements Roteiro.Ferramentas {
+        List<UnidadeInfo> unidades = List.of(
+                new UnidadeInfo(1L, "Loja Centro", "Praça 7 de Setembro, 100", "ao lado da clínica", "estacionamento na rua", "https://maps.exemplo/centro"),
+                new UnidadeInfo(2L, "Loja Norte", "Rua Eloi Ferreira, 50", null, null, null));
+        boolean aberto = true;
+        boolean semVagas;
+        Optional<String> kb = Optional.empty();
+        List<ProdutoInfo> produtos = List.of();
+        List<OrcamentoInfo> orcamentos = List.of();
+        List<MidiaInfo> prova = List.of(new MidiaInfo("https://exemplo.test/aval1.jpg", null));
+        List<MidiaInfo> fachada = List.of(new MidiaInfo("https://exemplo.test/fachada.jpg", null));
+        final List<LocalDateTime> agendados = new ArrayList<>();
+
+        @Override
+        public List<UnidadeInfo> unidades() {
+            return unidades;
+        }
+
+        @Override
+        public List<LocalDateTime> vagas(Long id, int n) {
+            if (semVagas) return List.of();
+            return id == 1L ? List.of(U1_A, U1_B) : List.of(U2_A, U2_B);
+        }
+
+        @Override
+        public boolean temVaga(Long id, LocalDateTime t) {
+            if (semVagas) return false;
+            return vagas(id, 2).contains(t) || t.equals(EXTRA_VALIDA);
+        }
+
+        @Override
+        public AgendadoInfo agendar(Long id, String nome, String whatsapp, String marca, String modelo, String defeito, LocalDateTime inicio) {
+            if (!temVaga(id, inicio)) throw new Erros.Conflito("sem vaga");
+            agendados.add(inicio);
+            return new AgendadoInfo(77L, "OS-00077");
+        }
+
+        @Override
+        public Optional<OrcamentoInfo> orcar(String servico, String modelo, Long id) {
+            return orcamentos.stream().filter(o -> o.servico().equalsIgnoreCase(servico) && o.observacao() != null && modelo.toLowerCase().contains(o.observacao().toLowerCase())).findFirst();
+        }
+
+        @Override
+        public Optional<String> conhecimento(String defeito) {
+            return kb;
+        }
+
+        @Override
+        public List<MidiaInfo> provaSocial(Long id) {
+            return prova;
+        }
+
+        @Override
+        public List<MidiaInfo> fachada(Long id) {
+            return fachada;
+        }
+
+        @Override
+        public List<MidiaInfo> mapa(Long id) {
+            return List.of();
+        }
+
+        @Override
+        public boolean abertoAgora() {
+            return aberto;
+        }
+
+        @Override
+        public List<ProdutoInfo> produtos(String consulta) {
+            return produtos;
+        }
+
+        @Override
+        public LocalDateTime agora() {
+            return AGORA;
+        }
+    }
+
+    /** Uma conversa: cada {@code diz} é uma mensagem do cliente. */
+    static class Sim {
+        final Estado e = new Estado();
+        final Fake f;
+        final Config cfg;
+        final LlmSimulado llm = new LlmSimulado();
+        final List<String> textos = new ArrayList<>();
+        Decisao ultima;
+
+        Sim(Fake f, Config cfg) {
+            this.f = f;
+            this.cfg = cfg;
+        }
+
+        Decisao diz(String msg) {
+            List<String> lojas = f.unidades().stream().map(UnidadeInfo::nome).toList();
+            var x = llm.extrair(new PedidoExtracao(msg, e.passo.name(), lojas, e.horarios, List.of())).extracao();
+            ultima = Roteiro.decidir(e, x, "5589999990000", cfg, f);
+            ultima.saidas().stream().filter(s -> !s.ehImagem()).forEach(s -> textos.add(s.texto()));
+            return ultima;
+        }
+
+        String texto() {
+            return ultima.saidas().stream().filter(s -> !s.ehImagem()).map(Roteiro.Saida::texto).collect(Collectors.joining("\n"));
+        }
+
+        boolean fez(String tipo, String a) {
+            return ultima.acoes().stream().anyMatch(x -> x.tipo().equals(tipo) && a.equals(x.a()));
+        }
+
+        /** Leva a conversa até o passo dos horários, para os testes que começam dali. */
+        Sim ateOsHorarios() {
+            diz("Oi, quebrei a tela do meu iPhone 11");
+            diz("a primeira");
+            diz("tem uma linha na tela");
+            diz("sim, faz sentido");
+            diz("Maria");
+            assertEquals(Passo.HORARIOS, e.passo);
+            return this;
+        }
+    }
+
+    static Sim nova() {
+        return new Sim(new Fake(), new Config("Assistente da Lojas Andrade", true, false));
+    }
+
+    // ---------- o caminho feliz ----------
+
+    @Test
+    void telaQuebradaVaiAteOAgendamentoComTudoDoCadastro() {
+        Sim s = nova();
+        s.diz("Oi, quebrei a tela do meu iPhone 11");
+        assertEquals(Passo.UNIDADE, s.e.passo);
+        assertTrue(s.texto().contains("Entendi") && s.texto().contains("1) Loja Centro") && s.texto().contains("2) Loja Norte"));
+        assertTrue(s.fez("MOVER_SE_NOVO", "Em atendimento (IA)"));
+        assertTrue(s.fez("TEMPERATURA", "Lead Morno"));
+
+        s.diz("a primeira");
+        assertEquals(Passo.TRIAGEM, s.e.passo);
+        assertTrue(s.texto().contains("linha, mancha"));
+
+        s.diz("funciona normal, só tem uma linha");
+        assertEquals(Passo.NECESSIDADE, s.e.passo);
+        assertTrue(s.texto().contains("diagnóstico gratuito"));
+        assertFalse(s.texto().contains("R$"), "não fala preço antes do aceite");
+
+        s.diz("faz sentido sim");
+        assertEquals(Passo.RESERVA_NOME, s.e.passo);
+        assertTrue(s.texto().toLowerCase().contains("nome"));
+
+        s.diz("Maria");
+        assertEquals(Passo.HORARIOS, s.e.passo);
+        assertTrue(s.texto().contains("22/12") && s.texto().contains("10:00") && s.texto().contains("11:00"));
+
+        Decisao d = s.diz("o segundo");
+        assertEquals(Passo.HUMANO, s.e.passo);
+        assertEquals(List.of(U1_B), s.f.agendados);
+        assertTrue(s.texto().contains("OS-00077") && s.texto().contains("Loja Centro"));
+        assertTrue(s.texto().contains("Praça 7 de Setembro, 100") && s.texto().contains("https://maps.exemplo/centro"));
+        assertTrue(d.saidas().stream().anyMatch(o -> o.ehImagem() && o.imagemUrl().contains("aval1")), "prova social");
+        assertTrue(d.saidas().stream().anyMatch(o -> o.ehImagem() && o.imagemUrl().contains("fachada")), "foto da fachada");
+        assertTrue(s.fez("MOVER", "Agendado") && s.fez("TEMPERATURA", "Lead Quente"));
+        assertTrue(d.acoes().stream().anyMatch(a -> a.tipo().equals("CAMPO") && a.a().equals("Data de agendamento") && a.b().equals("22/12/2026 11:00")));
+        assertTrue(d.aguardandoHumano());
+        assertTrue(s.texto().trim().endsWith("Fica bom pra você?"), "sempre termina com pergunta");
+    }
+
+    @Test
+    void nenhumHorarioForaDasVagasApareceEmNenhumBalao() {
+        Sim s = nova().ateOsHorarios();
+        s.diz("o primeiro");
+        Set<String> permitidos = Set.of("10:00", "11:00");
+        Matcher m = Pattern.compile("\\b\\d{2}:\\d{2}\\b").matcher(String.join("\n", s.textos));
+        while (m.find()) assertTrue(permitidos.contains(m.group()), "horário inventado: " + m.group());
+    }
+
+    // ---------- tipos de defeito ----------
+
+    @Test
+    void telaComLiquidoUsaOConhecimentoDaLoja() {
+        Sim s = nova();
+        s.f.kb = Optional.of("Líquido na tela costuma exigir troca completa.");
+        s.diz("Meu celular caiu na água e a tela apagou");
+        assertEquals("tela com líquido", s.e.defeito);
+        s.diz("2");
+        assertTrue(s.texto().contains("molhou"));
+        s.diz("não liga mais a imagem");
+        assertTrue(s.texto().contains("Líquido na tela costuma exigir troca completa."));
+    }
+
+    @Test
+    void bateriaNaoLigaENaoCarregamTemTriagemPropria() {
+        Sim b = nova();
+        b.diz("meu Galaxy A54 a bateria dura pouco");
+        b.diz("1");
+        assertTrue(b.texto().contains("desliga sozinho"));
+
+        Sim n = nova();
+        n.diz("meu iPhone 12 não liga mais");
+        assertEquals("não liga", n.e.defeito);
+        n.diz("1");
+        assertTrue(n.texto().contains("sinal"));
+
+        Sim c = nova();
+        c.diz("meu Moto G54 não carrega");
+        assertEquals("não carrega", c.e.defeito);
+        c.diz("1");
+        assertTrue(c.texto().contains("sinal"));
+    }
+
+    // ---------- preço ----------
+
+    @Test
+    void precoSemContextoNaoDaValorEPedeOAparelho() {
+        Sim s = nova();
+        s.diz("quanto custa pra arrumar?");
+        assertEquals(Passo.ABORDAGEM, s.e.passo);
+        assertFalse(s.texto().contains("R$"));
+        assertTrue(s.texto().contains("gratuita") && s.texto().contains("Qual é o aparelho") || s.texto().contains("qual é o aparelho"));
+    }
+
+    @Test
+    void orcamentoDiretoSoSaiDaTabelaEOrcamentoDesligadoNaoDaPreco() {
+        Fake f = new Fake();
+        f.orcamentos = List.of(new OrcamentoInfo("Troca de tela", new BigDecimal("200.00"), new BigDecimal("300.00"), "iphone 11"));
+
+        Sim ligado = new Sim(f, new Config("Lia", true, true));
+        ligado.diz("quanto fica a tela do iphone 11?");
+        assertTrue(ligado.texto().contains("R$ 200,00") && ligado.texto().contains("300,00"), ligado.texto());
+        assertTrue(ligado.fez("MOVER", "Orçamento enviado"));
+
+        Sim semLinha = new Sim(f, new Config("Lia", true, true));
+        semLinha.diz("quanto fica a tela do iphone 15?");
+        assertFalse(semLinha.texto().contains("R$"));
+        assertTrue(semLinha.texto().contains("técnico confirma"));
+
+        Sim desligado = new Sim(f, new Config("Lia", true, false));
+        desligado.diz("quanto fica a tela do iphone 11?");
+        assertFalse(desligado.texto().contains("R$"));
+    }
+
+    // ---------- varejo ----------
+
+    @Test
+    void produtoComEstoqueMostraEPassaParaAEquipeFechar() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("Película 3D Premium", new BigDecimal("25.00"), 5));
+        Decisao d = s.diz("tem película pro iPhone 11?");
+        assertTrue(s.texto().contains("Película 3D Premium") && s.texto().contains("25,00"));
+        assertEquals("venda de varejo: reserva", d.handoff());
+    }
+
+    @Test
+    void produtoSemEstoqueNaoAfirmaQueTem() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("Película 3D Premium", new BigDecimal("25.00"), 0));
+        Decisao d = s.diz("tem película pro iPhone 11?");
+        assertEquals("produto sem estoque confirmado", d.handoff());
+        assertFalse(s.texto().contains("Temos sim"));
+        assertTrue(s.texto().contains("confirmar a disponibilidade"));
+    }
+
+    // ---------- comportamento do cliente ----------
+
+    @Test
+    void clienteMudaDeLojaNosHorariosERecebeAsVagasDaOutra() {
+        Sim s = nova().ateOsHorarios();
+        s.diz("na verdade prefiro a loja 2");
+        assertEquals(2L, s.e.unidadeId);
+        assertEquals(Passo.HORARIOS, s.e.passo);
+        assertTrue(s.texto().contains("Loja Norte") && s.texto().contains("15:00"));
+        s.diz("o primeiro");
+        assertEquals(List.of(U2_A), s.f.agendados);
+    }
+
+    @Test
+    void clienteRespondeForaDeOrdemENaoRepeteAPergunta() {
+        Sim s = nova();
+        s.diz("Oi, sou a Ana, meu Samsung A54 está com a tela quebrada");
+        assertEquals("Ana", s.e.nome);
+        s.diz("2");
+        s.diz("tela está preta");
+        s.diz("sim, quero");
+        assertEquals(Passo.HORARIOS, s.e.passo, "o nome já era conhecido: vai direto aos horários");
+        assertTrue(s.texto().contains("Prazer, Ana"));
+    }
+
+    @Test
+    void horarioForaDaListaSoValeSeExistirVagaDeVerdade() {
+        Sim s = nova().ateOsHorarios();
+        s.diz("pode ser às 15:00?");
+        assertEquals(Passo.HORARIOS, s.e.passo);
+        assertTrue(s.f.agendados.isEmpty());
+        assertTrue(s.texto().contains("Tenho estes horários"));
+
+        Sim v = nova().ateOsHorarios();
+        v.diz("pode ser às 14:00?");
+        assertEquals(List.of(EXTRA_VALIDA), v.f.agendados, "14:00 existe como vaga livre");
+    }
+
+    @Test
+    void recusarDuasVezesEncerraSemInsistirEVoltaSeOClienteVoltar() {
+        Sim s = nova();
+        s.diz("meu celular não liga");
+        s.diz("1");
+        s.diz("não ligou nada");
+        assertEquals(Passo.NECESSIDADE, s.e.passo);
+        s.diz("não, agora não");
+        assertEquals(Passo.NECESSIDADE, s.e.passo);
+        assertTrue(s.texto().contains("sem compromisso"));
+        s.diz("não");
+        assertEquals(Passo.FIM_NAO, s.e.passo);
+        assertTrue(s.fez("MOVER", "Não fechado") && s.fez("TAG", "Não fechado") && s.fez("TEMPERATURA", "Lead Frio"));
+        s.diz("oi de novo");
+        assertEquals(Passo.NECESSIDADE, s.e.passo);
+        assertTrue(s.texto().contains("diagnóstico gratuito"));
+    }
+
+    @Test
+    void semVagasPassaParaAEquipe() {
+        Sim s = nova();
+        s.f.semVagas = true;
+        s.diz("meu celular não liga");
+        s.diz("1");
+        s.diz("não acende");
+        s.diz("sim");
+        Decisao d = s.diz("Pedro");
+        assertEquals("sem vagas livres para agendar", d.handoff());
+        assertTrue(s.f.agendados.isEmpty());
+    }
+
+    @Test
+    void comUmaLojaSoAPerguntaDeUnidadeEhPulada() {
+        Fake f = new Fake();
+        f.unidades = List.of(f.unidades.get(0));
+        Sim s = new Sim(f, new Config("Lia", false, false));
+        s.diz("meu iPhone 11 está com a tela quebrada");
+        assertEquals(Passo.TRIAGEM, s.e.passo);
+        assertFalse(s.texto().contains("Temos 1 lojas"));
+    }
+
+    @Test
+    void mensagensSemSentidoEsgotamAsTentativasEPassamParaAEquipe() {
+        Sim s = nova();
+        Decisao d = null;
+        for (int i = 0; i < 4; i++) d = s.diz("...");
+        assertNotNull(d.handoff());
+    }
+
+    @Test
+    void depoisDeConcluirAAgenteNaoResponde() {
+        Sim s = nova().ateOsHorarios();
+        s.diz("o primeiro");
+        Decisao d = s.diz("ok obrigado");
+        assertTrue(d.saidas().isEmpty() && d.aguardandoHumano());
+    }
+
+    // ---------- passagens para a equipe ----------
+
+    @Test
+    void situacoesQueExigemPessoaPassamParaAEquipe() {
+        assertEquals("cliente irritado", nova().diz("isso é um absurdo, péssimo atendimento").handoff());
+        assertEquals("pedido de desconto", nova().diz("faz mais barato?").handoff());
+        assertEquals("assunto de pagamento", nova().diz("aceita pix?").handoff());
+        assertEquals("pergunta sobre aparelho que já está na loja", nova().diz("já ficou pronto meu celular?").handoff());
+        assertEquals("pergunta de garantia", nova().diz("meu celular está na garantia?").handoff());
+        assertEquals("assunto jurídico ou reclamação formal", nova().diz("vou no procon").handoff());
+        assertEquals("pedido de remarcar ou cancelar", nova().diz("preciso remarcar").handoff());
+        assertEquals("pedido de remarcar ou cancelar", nova().diz("quero cancelar").handoff());
+        assertEquals("pedido de remarcar ou cancelar", nova().diz("dá pra antecipar meu horário?").handoff());
+    }
+
+    @Test
+    void passagemNuncaAplicaPrecoEAvisaOClienteQueUmaPessoaVem() {
+        Sim s = nova();
+        Decisao d = s.diz("faz mais barato?");
+        assertFalse(s.texto().contains("R$"));
+        assertTrue(s.texto().contains("equipe"));
+        assertTrue(d.acoes().isEmpty(), "a tag e a pausa são aplicadas pelo serviço, não duplicadas aqui");
+    }
+
+    // ---------- escopo e horário ----------
+
+    @Test
+    void assuntoForaDaLojaEhRecusadoEAPerguntaVolta() {
+        Sim s = nova();
+        s.diz("meu celular não liga");
+        assertEquals(Passo.UNIDADE, s.e.passo);
+        s.diz("vocês vão à igreja?");
+        assertEquals(Passo.UNIDADE, s.e.passo, "o passo não muda");
+        assertTrue(s.texto().contains("só de assuntos da Lojas Andrade") || s.texto().contains("cuido só de assuntos"));
+        assertTrue(s.texto().contains("Qual fica mais perto"));
+    }
+
+    @Test
+    void foraDoHorarioAvisaEContinuaAAgendarParaOProximoDia() {
+        Sim s = nova();
+        s.f.aberto = false;
+        s.diz("meu celular não liga");
+        assertTrue(s.texto().contains("fora do horário"));
+        assertEquals(Passo.UNIDADE, s.e.passo);
+        s.diz("1");
+        assertFalse(s.texto().contains("fora do horário"), "avisa uma vez só");
+    }
+
+    // ---------- tom e identificação ----------
+
+    @Test
+    void saudacaoRespeitaNomeEAvisoDeAssistenteVirtual() {
+        Sim lia = new Sim(new Fake(), new Config("Lia", true, false));
+        lia.diz("oi, meu celular não liga");
+        assertTrue(lia.textos.get(0).contains("Aqui é a Lia, da Lojas Andrade") && lia.textos.get(0).contains("assistente virtual"));
+
+        Sim sem = new Sim(new Fake(), new Config("Lia", false, false));
+        sem.diz("oi, meu celular não liga");
+        assertFalse(sem.textos.get(0).contains("assistente virtual"));
+
+        Sim padrao = nova();
+        padrao.diz("oi, meu celular não liga");
+        assertFalse(padrao.textos.get(0).contains("Lojas Andrade, da Lojas Andrade"));
+    }
+
+    // ---------- auxiliares ----------
+
+    @Test
+    void resolverUnidadePorNumeroOrdinalNomeEAmbiguidade() {
+        List<UnidadeInfo> us = new Fake().unidades();
+        assertEquals(2L, Roteiro.resolverUnidade("a 2", us));
+        assertEquals(1L, Roteiro.resolverUnidade("a primeira", us));
+        assertEquals(2L, Roteiro.resolverUnidade("a da rua Eloi Ferreira", us));
+        assertEquals(1L, Roteiro.resolverUnidade("a do centro mesmo", us));
+        assertNull(Roteiro.resolverUnidade("qualquer uma", us));
+    }
+
+    @Test
+    void redacaoDoModeloSoValeSeNaoMudarNumerosNemLinks() {
+        List<String> base = List.of("Na Loja Centro tenho 2 horários: 10:00 e 11:00.", "Qual fica melhor?");
+        assertTrue(AgenteService.conferem(base, List.of("Tenho 2 horários na Loja Centro: 10:00 e 11:00 😊", "Qual prefere?")));
+        assertFalse(AgenteService.conferem(base, List.of("Tenho 2 horários: 10:00 e 12:00", "Qual prefere?")), "horário inventado");
+        assertFalse(AgenteService.conferem(base, List.of("Tenho 2 horários: 10:00 e 11:00")), "balões a menos");
+        assertFalse(AgenteService.conferem(base, List.of("", "Qual prefere?")), "balão vazio");
+        assertFalse(AgenteService.conferem(List.of("Veja https://a.com"), List.of("Veja https://a.com e https://b.com")), "link novo");
+    }
+
+    @Test
+    void servicoDoDefeitoSoReconheceOQueExisteNaTabela() {
+        assertEquals("Troca de tela", Roteiro.servicoDoDefeito("tela quebrada"));
+        assertEquals("Troca de bateria", Roteiro.servicoDoDefeito("bateria"));
+        assertEquals("Conector de carga", Roteiro.servicoDoDefeito("não carrega"));
+        assertNull(Roteiro.servicoDoDefeito("câmera"));
+        assertNull(Roteiro.servicoDoDefeito(null));
+        Set<String> vistos = new HashSet<>();
+        assertTrue(vistos.add("ok"));
+    }
+}

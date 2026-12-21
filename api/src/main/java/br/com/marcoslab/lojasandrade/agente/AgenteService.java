@@ -1,0 +1,390 @@
+package br.com.marcoslab.lojasandrade.agente;
+
+import br.com.marcoslab.lojasandrade.agente.AgenteRepos.ConfigRepository;
+import br.com.marcoslab.lojasandrade.agente.AgenteRepos.RunRepository;
+import br.com.marcoslab.lojasandrade.agente.ConfigAgente.Modo;
+import br.com.marcoslab.lojasandrade.agente.Llm.Extracao;
+import br.com.marcoslab.lojasandrade.agente.Llm.PedidoExtracao;
+import br.com.marcoslab.lojasandrade.agente.Llm.PedidoRedacao;
+import br.com.marcoslab.lojasandrade.agente.Llm.ResultadoExtracao;
+import br.com.marcoslab.lojasandrade.agente.Llm.ResultadoRedacao;
+import br.com.marcoslab.lojasandrade.agente.Llm.Turno;
+import br.com.marcoslab.lojasandrade.agente.Llm.Uso;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.Acao;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.Decisao;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.Estado;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.Saida;
+import br.com.marcoslab.lojasandrade.crm.Card;
+import br.com.marcoslab.lojasandrade.crm.CampoCard;
+import br.com.marcoslab.lojasandrade.crm.Coluna;
+import br.com.marcoslab.lojasandrade.crm.Conversa;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.CampoRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.CardRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.ColunaRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.ConversaRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.MensagemRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmRepos.TagRepository;
+import br.com.marcoslab.lojasandrade.crm.CrmService;
+import br.com.marcoslab.lojasandrade.crm.Mensagem;
+import br.com.marcoslab.lojasandrade.crm.Mensagem.Autor;
+import br.com.marcoslab.lojasandrade.crm.Mensagem.Direcao;
+import br.com.marcoslab.lojasandrade.crm.Mensagem.Status;
+import br.com.marcoslab.lojasandrade.crm.Mensagem.Tipo;
+import br.com.marcoslab.lojasandrade.crm.MensagemRecebida;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Orquestra o atendimento: espera o cliente terminar de escrever (debounce), roda uma execução por vez por conversa,
+ * entende a mensagem, deixa o {@link Roteiro} decidir, aplica os efeitos no CRM e responde (ou deixa o rascunho, no modo sombra).
+ * Cada execução fica registrada para o replay.
+ */
+@Service
+public class AgenteService {
+
+    private static final Logger log = LoggerFactory.getLogger(AgenteService.class);
+    private static final List<String> TAGS_TEMPERATURA = List.of("Lead Quente", "Lead Morno", "Lead Frio");
+
+    private final ConfigRepository config;
+    private final RunRepository runs;
+    private final ConversaRepository conversas;
+    private final MensagemRepository mensagens;
+    private final CardRepository cards;
+    private final ColunaRepository colunas;
+    private final TagRepository tags;
+    private final CampoRepository campos;
+    private final CrmService crm;
+    private final Llm llm;
+    private final FerramentasLoja ferramentas;
+    private final ProcessadorDeMidia midia;
+    private final ObjectMapper json;
+    private final long debounceMs;
+    private final long atrasoBalaoMs;
+
+    private final ScheduledExecutorService exec = Executors.newScheduledThreadPool(2, r -> {
+        Thread t = new Thread(r, "agente");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Map<Long, ScheduledFuture<?>> agendados = new ConcurrentHashMap<>();
+    private final Map<Long, ReentrantLock> travas = new ConcurrentHashMap<>();
+    private final Set<Long> pendentes = ConcurrentHashMap.newKeySet();
+    private final AtomicInteger emAndamento = new AtomicInteger();
+
+    public AgenteService(ConfigRepository config, RunRepository runs, ConversaRepository conversas, MensagemRepository mensagens, CardRepository cards,
+                         ColunaRepository colunas, TagRepository tags, CampoRepository campos, CrmService crm, Llm llm, FerramentasLoja ferramentas,
+                         ProcessadorDeMidia midia, ObjectMapper json, @Value("${app.agente.debounce-ms:5000}") long debounceMs,
+                         @Value("${app.agente.atraso-balao-ms:900}") long atrasoBalaoMs) {
+        this.config = config;
+        this.runs = runs;
+        this.conversas = conversas;
+        this.mensagens = mensagens;
+        this.cards = cards;
+        this.colunas = colunas;
+        this.tags = tags;
+        this.campos = campos;
+        this.crm = crm;
+        this.llm = llm;
+        this.ferramentas = ferramentas;
+        this.midia = midia;
+        this.json = json;
+        this.debounceMs = debounceMs;
+        this.atrasoBalaoMs = atrasoBalaoMs;
+    }
+
+    @PreDestroy
+    void parar() {
+        exec.shutdownNow();
+    }
+
+    // ---------- debounce e trava ----------
+
+    /** Depois de gravada a mensagem, espera o cliente parar de escrever e só então roda. Mensagens seguidas viram uma execução. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void aoReceber(MensagemRecebida e) {
+        agendar(e.conversaId());
+    }
+
+    void agendar(Long conversaId) {
+        ScheduledFuture<?> novo = exec.schedule(() -> {
+            agendados.remove(conversaId);
+            processar(conversaId);
+        }, debounceMs, TimeUnit.MILLISECONDS);
+        ScheduledFuture<?> antigo = agendados.put(conversaId, novo);
+        if (antigo != null) antigo.cancel(false);
+    }
+
+    /** Uma execução por vez por conversa: se já há uma rodando, esta fica pendente e roda logo depois. */
+    public void processar(Long conversaId) {
+        ReentrantLock trava = travas.computeIfAbsent(conversaId, k -> new ReentrantLock());
+        if (!trava.tryLock()) {
+            pendentes.add(conversaId);
+            return;
+        }
+        emAndamento.incrementAndGet();
+        try {
+            do {
+                pendentes.remove(conversaId);
+                try {
+                    processarUma(conversaId);
+                } catch (RuntimeException e) {
+                    log.warn("Falha inesperada na agente ({})", e.getClass().getSimpleName());
+                }
+            } while (pendentes.contains(conversaId));
+        } finally {
+            emAndamento.decrementAndGet();
+            trava.unlock();
+        }
+    }
+
+    /** Só para testes: espera acabar tudo que está agendado ou rodando. */
+    public boolean aguardarOcioso(Duration limite) {
+        long fim = System.nanoTime() + limite.toNanos();
+        while (System.nanoTime() < fim) {
+            if (agendados.isEmpty() && emAndamento.get() == 0 && pendentes.isEmpty()) return true;
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    // ---------- a execução ----------
+
+    private boolean automatico(ConfigAgente cfg) {
+        return switch (cfg.getModo()) {
+            case AUTOMATICO -> true;
+            case PILOTO -> !cfg.isPilotoForaDoHorario() || !ferramentas.abertoAgora();
+            case SOMBRA -> false;
+        };
+    }
+
+    private Estado lerEstado(Conversa c) {
+        if (c.getEstadoIa() == null || c.getEstadoIa().isBlank()) return new Estado();
+        try {
+            return json.readValue(c.getEstadoIa(), Estado.class);
+        } catch (JsonProcessingException e) {
+            return new Estado();
+        }
+    }
+
+    private void gravarEstado(Long conversaId, Estado e) {
+        Conversa fresca = conversas.findById(conversaId).orElseThrow();
+        try {
+            fresca.setEstadoIa(json.writeValueAsString(e));
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException(ex);
+        }
+        conversas.save(fresca);
+    }
+
+    private List<Turno> historico(Long conversaId, long ate) {
+        List<Mensagem> todas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream()
+                .filter(m -> m.getId() <= ate && m.getTipo() != Tipo.EVENTO && m.getStatus() == Status.ENVIADA && m.getTexto() != null).toList();
+        return todas.subList(Math.max(0, todas.size() - 8), todas.size()).stream().map(m -> new Turno(m.getAutor() == Autor.CLIENTE, m.getTexto())).toList();
+    }
+
+    private void processarUma(Long conversaId) {
+        ConfigAgente cfg = config.findById(1L).orElseGet(ConfigAgente::new);
+        if (!cfg.isAtiva()) return;
+        Conversa c = conversas.findById(conversaId).orElse(null);
+        if (c == null || c.isIaPausada()) return;
+
+        long ultimo = runs.findFirstByConversaIdAndMensagemIdIsNotNullOrderByIdDesc(conversaId).map(AgenteRun::getMensagemId).orElse(0L);
+        List<Mensagem> novas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream()
+                .filter(m -> m.getId() > ultimo && m.getDirecao() == Direcao.ENTRADA && m.getStatus() == Status.ENVIADA).toList();
+        if (novas.isEmpty()) return;
+
+        long inicio = System.nanoTime();
+        AgenteRun run = new AgenteRun();
+        run.setConversaId(conversaId);
+        run.setModo(cfg.getModo().name());
+        Estado estado = lerEstado(c);
+        run.setPassoAntes(estado.passo.name());
+        Uso[] uso = {Uso.ZERO};
+        Decisao decisao = null;
+        List<String> enviados = new ArrayList<>();
+        try {
+            List<String> textos = new ArrayList<>();
+            for (Mensagem m : novas) midia.textoDe(m).ifPresent(textos::add);
+            String entrada = String.join("\n", textos);
+            run.setEntrada(entrada);
+
+            Extracao x = Extracao.vazia();
+            if (textos.isEmpty()) {
+                decisao = new Decisao(List.of(Saida.texto("Não consegui entender a sua mensagem direitinho 😅 Vou chamar alguém da equipe para te ajudar!", true)),
+                        List.of(), "mensagem ininteligível (áudio, foto ou arquivo)", false);
+            } else {
+                List<String> lojas = ferramentas.unidades().stream().map(u -> u.nome() + " — " + u.endereco()).toList();
+                ResultadoExtracao rx = llm.extrair(new PedidoExtracao(entrada, estado.passo.name(), lojas, estado.horarios, historico(conversaId, ultimo)));
+                x = rx.extracao();
+                uso[0] = uso[0].mais(rx.uso());
+                decisao = Roteiro.decidir(estado, x, c.getWhatsapp(), new Roteiro.Config(cfg.getNomeAgente(), cfg.isAvisaAssistenteVirtual(), cfg.isOrcamentoDireto()), ferramentas);
+            }
+            run.setExtraido(json.writeValueAsString(x));
+            run.setAcoes(json.writeValueAsString(decisao.acoes()));
+
+            List<Saida> finais = reescrever(cfg, decisao.saidas(), historico(conversaId, novas.get(novas.size() - 1).getId()), uso);
+            aplicarAcoes(c, decisao.acoes(), cfg.getNomeAgente());
+            enviar(conversaId, finais, automatico(cfg), enviados);
+
+            estado.erros = 0;
+            gravarEstado(conversaId, estado);
+            if (decisao.handoff() != null) {
+                crm.passarParaEquipe(conversas.findById(conversaId).orElseThrow(), decisao.handoff());
+                run.setHandoff(true);
+            } else if (decisao.aguardandoHumano()) {
+                crm.aguardarEquipe(conversaId, "A agente concluiu o atendimento: aguardando a equipe");
+            }
+            run.setMensagemId(novas.get(novas.size() - 1).getId());
+        } catch (Exception e) {
+            run.setErro(e.getClass().getSimpleName() + ": " + e.getMessage());
+            estado.erros++;
+            gravarEstado(conversaId, estado);
+            if (estado.erros >= 2) {
+                crm.passarParaEquipe(conversas.findById(conversaId).orElseThrow(), "duas falhas seguidas da agente: a equipe foi avisada");
+                run.setHandoff(true);
+            }
+        }
+        run.setPassoDepois(estado.passo.name());
+        try {
+            run.setBaloes(json.writeValueAsString(enviados));
+        } catch (JsonProcessingException ignora) {
+            run.setBaloes(null);
+        }
+        run.setTokensIn(uso[0].entrada());
+        run.setTokensOut(uso[0].saida());
+        run.setCustoUsd(uso[0].custoUsd());
+        run.setLatenciaMs((System.nanoTime() - inicio) / 1_000_000);
+        runs.save(run);
+    }
+
+    // ---------- redação, envio e efeitos ----------
+
+    /** O modelo só muda o tom dos balões marcados; se mudar algum número, endereço ou a quantidade de balões, vale o texto padrão. */
+    private List<Saida> reescrever(ConfigAgente cfg, List<Saida> saidas, List<Turno> hist, Uso[] uso) {
+        List<Integer> alvos = new ArrayList<>();
+        for (int i = 0; i < saidas.size(); i++) if (!saidas.get(i).ehImagem() && saidas.get(i).reescrever()) alvos.add(i);
+        if (alvos.isEmpty()) return saidas;
+        List<String> base = alvos.stream().map(i -> saidas.get(i).texto()).toList();
+        try {
+            ResultadoRedacao r = llm.redigir(new PedidoRedacao(cfg.getNomeAgente(), base, List.of(), hist));
+            uso[0] = uso[0].mais(r.uso());
+            if (!conferem(base, r.baloes())) return saidas;
+            List<Saida> novas = new ArrayList<>(saidas);
+            for (int k = 0; k < alvos.size(); k++) novas.set(alvos.get(k), Saida.texto(r.baloes().get(k), false));
+            return novas;
+        } catch (RuntimeException e) {
+            return saidas; // falha na redação não derruba o atendimento: segue com o texto padrão
+        }
+    }
+
+    private static final Pattern NUMEROS = Pattern.compile("\\d+");
+
+    /** Mesmo número de balões e exatamente os mesmos números (horários, valores, endereços) e links. */
+    static boolean conferem(List<String> base, List<String> novo) {
+        if (novo == null || novo.size() != base.size() || novo.stream().anyMatch(t -> t == null || t.isBlank())) return false;
+        return numeros(String.join(" ", base)).equals(numeros(String.join(" ", novo)))
+                && contar(String.join(" ", base), "http") == contar(String.join(" ", novo), "http");
+    }
+
+    private static Set<String> numeros(String t) {
+        Set<String> r = new HashSet<>();
+        Matcher m = NUMEROS.matcher(t);
+        while (m.find()) r.add(m.group());
+        return r;
+    }
+
+    private static int contar(String t, String trecho) {
+        int n = 0;
+        for (int i = t.indexOf(trecho); i >= 0; i = t.indexOf(trecho, i + 1)) n++;
+        return n;
+    }
+
+    private void enviar(Long conversaId, List<Saida> saidas, boolean automatico, List<String> registro) {
+        boolean primeiro = true;
+        for (Saida s : saidas) {
+            Conversa c = conversas.findById(conversaId).orElseThrow();
+            if (c.isIaPausada() && automatico) return; // alguém da equipe assumiu no meio do envio: o resto não sai
+            if (!primeiro && automatico && atrasoBalaoMs > 0) {
+                try {
+                    Thread.sleep(atrasoBalaoMs);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+            primeiro = false;
+            if (s.ehImagem()) {
+                if (automatico) crm.enviarImagem(c, Autor.IA, s.imagemUrl(), s.legenda());
+                else crm.criarRascunho(c, Tipo.IMAGEM, s.legenda(), s.imagemUrl());
+                registro.add("[imagem] " + s.imagemUrl());
+            } else {
+                if (automatico) crm.enviarTexto(c, Autor.IA, s.texto());
+                else crm.criarRascunho(c, Tipo.TEXTO, s.texto(), null);
+                registro.add(s.texto());
+            }
+        }
+    }
+
+    private Optional<Coluna> coluna(String nome) {
+        return colunas.findByFunilIdOrderByPosicao(crm.funilPadrao().getId()).stream().filter(c -> c.getNome().equals(nome)).findFirst();
+    }
+
+    private void aplicarAcoes(Conversa c, List<Acao> acoes, String quem) {
+        Optional<Card> achado = cards.findByConversaId(c.getId());
+        if (achado.isEmpty()) return;
+        Card card = achado.get();
+        for (Acao a : acoes) {
+            switch (a.tipo()) {
+                case "MOVER_SE_NOVO" -> {
+                    List<Coluna> todas = colunas.findByFunilIdOrderByPosicao(crm.funilPadrao().getId());
+                    if (!todas.isEmpty() && todas.get(0).getId().equals(card.getColunaId())) coluna(a.a()).ifPresent(col -> crm.mover(card, col, quem));
+                }
+                case "MOVER" -> coluna(a.a()).ifPresent(col -> crm.mover(card, col, quem));
+                case "TAG" -> tags.findByNome(a.a()).ifPresent(t -> crm.aplicarTag(card, t));
+                case "TEMPERATURA" -> TAGS_TEMPERATURA.forEach(nome -> tags.findByNome(nome).ifPresent(t -> {
+                    if (nome.equals(a.a())) crm.aplicarTag(card, t);
+                    else crm.removerTag(card, t);
+                }));
+                case "CAMPO" -> {
+                    CampoCard campo = campos.findByCardIdAndChave(card.getId(), a.a()).orElseGet(() -> new CampoCard(card.getId(), a.a(), null));
+                    campo.setValor(a.b());
+                    campos.save(campo);
+                }
+                case "RESUMO" -> cards.findByConversaId(c.getId()).ifPresent(fresco -> {
+                    fresco.setResumo(a.a());
+                    cards.save(fresco);
+                });
+                default -> { }
+            }
+        }
+    }
+}

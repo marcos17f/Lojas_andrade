@@ -20,3 +20,6 @@ app:
   whatsapp:
     verify-token: token-teste
     app-secret: segredo-teste
+  agente:
+    debounce-ms: 200
+    atraso-balao-ms: 0

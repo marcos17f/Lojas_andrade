@@ -20,6 +20,9 @@ public class Mensagem {
 
     public enum Tipo { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, EVENTO }
 
+    /** RASCUNHO: resposta da agente no modo sombra, esperando aprovação. */
+    public enum Status { ENVIADA, RASCUNHO, DESCARTADA }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -41,6 +44,8 @@ public class Mensagem {
     private String contextoWamid;
     @Column(name = "criada_em", nullable = false)
     private LocalDateTime criadaEm = LocalDateTime.now();
+    @Column(nullable = false)
+    private String status = Status.ENVIADA.name();
 
     public Long getId() { return id; }
     public Long getConversaId() { return conversaId; }
@@ -59,6 +64,8 @@ public class Mensagem {
     public void setMidiaUrl(String v) { midiaUrl = v; }
     public String getContextoWamid() { return contextoWamid; }
     public void setContextoWamid(String v) { contextoWamid = v; }
+    public Status getStatus() { return Status.valueOf(status); }
+    public void setStatus(Status v) { status = v.name(); }
     public LocalDateTime getCriadaEm() { return criadaEm; }
     public void setCriadaEm(LocalDateTime v) { criadaEm = v; }
 }
