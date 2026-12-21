@@ -79,3 +79,41 @@ export class ErroApi extends Error {
 export type Papel = "DONO" | "TECNICO" | "ATENDENTE";
 export type Usuario = { id: number; nome: string; login: string; papel: Papel; ativo: boolean };
 export type Campanha = { id: number; titulo: string; texto: string; data: string; destinatarios: number };
+
+// ---- Atendimentos (CRM Kanban) ----
+export type TagKanban = { id: number; nome: string; cor: string };
+export type CardKanban = {
+  id: number;
+  ticket: number;
+  conversaId: number;
+  nome: string;
+  whatsapp: string;
+  valor: number | null;
+  resumo: string | null;
+  atualizadoEm: string;
+  iaPausada: boolean;
+  aguardandoHumano: boolean;
+  tags: TagKanban[];
+  campos: Record<string, string>;
+};
+export type ColunaKanban = { id: number; nome: string; info: string | null; posicao: number; total: number; quantidade: number; cards: CardKanban[] };
+export type Quadro = { funilId: number; funil: string; colunas: ColunaKanban[] };
+export type ItemTimeline = {
+  id: number;
+  tipo: "TEXTO" | "IMAGEM" | "AUDIO" | "VIDEO" | "DOCUMENTO" | "EVENTO";
+  direcao: "ENTRADA" | "SAIDA" | "SISTEMA";
+  autor: "CLIENTE" | "IA" | "EQUIPE" | "SISTEMA";
+  texto: string | null;
+  midiaUrl: string | null;
+  contextoWamid: string | null;
+  criadaEm: string;
+};
+export type ConversaKanban = {
+  id: number;
+  nome: string | null;
+  whatsapp: string;
+  iaPausada: boolean;
+  aguardandoHumano: boolean;
+  janelaExpiraEm: string | null;
+  janelaAberta: boolean;
+};

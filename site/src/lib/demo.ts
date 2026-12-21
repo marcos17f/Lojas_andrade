@@ -1,5 +1,5 @@
 import type { Dados } from "./dados";
-import { diasAte, hojeISO, somarDias } from "./datas";
+import { diasAte, hojeISO, iso, somarDias } from "./datas";
 import {
   ErroApi,
   STATUS_ORDEM,
@@ -14,6 +14,10 @@ import {
   type StatusGarantia,
   type Usuario,
   type Campanha,
+  type CardKanban,
+  type ConversaKanban,
+  type ItemTimeline,
+  type TagKanban,
 } from "./tipos";
 
 /** Dados de exemplo em memória: o painel funciona sem API (modo demonstração). Recarregar a página reinicia tudo. */
@@ -113,6 +117,163 @@ const camps: Campanha[] = [];
 let atual = equipeDemo[0];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
+
+// ---- Atendimentos (CRM Kanban) em demonstração: clientes e conversas fictícios ----
+const dois = (n: number) => String(n).padStart(2, "0");
+/** Data e hora local no formato da API (AAAA-MM-DDTHH:MM:SS). */
+const localISO = (d: Date) => `${iso(d)}T${dois(d.getHours())}:${dois(d.getMinutes())}:${dois(d.getSeconds())}`;
+const agoraISO = (minutosAtras = 0) => localISO(new Date(Date.now() - minutosAtras * 60_000));
+
+const colunasK = [
+  "Novo lead",
+  "Em atendimento (IA)",
+  "Orçamento enviado",
+  "Agendado",
+  "Na loja / em análise",
+  "Pronto para retirada",
+  "Retirado / venda fechada",
+  "Pós-venda",
+  "Garantia",
+  "Suporte",
+  "Não qualificado",
+  "Não fechado",
+].map((nome, i) => ({ id: 200 + i, nome, info: null as string | null, posicao: i + 1 }));
+const tagsK: TagKanban[] = [
+  { id: 1, nome: "Oficial", cor: "#2563eb" },
+  { id: 2, nome: "Lead Quente", cor: "#dc2626" },
+  { id: 3, nome: "Lead Morno", cor: "#f59e0b" },
+  { id: 4, nome: "Lead Frio", cor: "#0ea5e9" },
+  { id: 5, nome: "IA Pausada", cor: "#7c3aed" },
+  { id: 6, nome: "Não qualificado", cor: "#6b7280" },
+  { id: 7, nome: "Não fechado", cor: "#374151" },
+];
+const TAG_IA_PAUSADA = 5;
+
+type ConversaDemo = { id: number; nome: string; whatsapp: string; iaPausada: boolean; aguardandoHumano: boolean; itens: ItemTimeline[] };
+type CardDemo = { id: number; conversaId: number; colunaId: number; valor: number | null; resumo: string | null; atualizadoEm: string; tags: number[]; campos: Record<string, string> };
+const convsK: ConversaDemo[] = [];
+const cardsK: CardDemo[] = [];
+
+function itemK(conv: ConversaDemo, autor: ItemTimeline["autor"], texto: string, minutosAtras = 0) {
+  conv.itens.push({
+    id: novoId(),
+    tipo: autor === "SISTEMA" ? "EVENTO" : "TEXTO",
+    direcao: autor === "CLIENTE" ? "ENTRADA" : autor === "SISTEMA" ? "SISTEMA" : "SAIDA",
+    autor,
+    texto,
+    midiaUrl: null,
+    contextoWamid: null,
+    criadaEm: agoraISO(minutosAtras),
+  });
+}
+
+function leadK(nome: string, whatsapp: string, coluna: number, o: { valor?: number; resumo?: string; tags?: number[]; campos?: Record<string, string>; iaPausada?: boolean; conversa: [ItemTimeline["autor"], string, number][] }) {
+  const conv: ConversaDemo = { id: novoId(), nome, whatsapp, iaPausada: o.iaPausada ?? false, aguardandoHumano: false, itens: [] };
+  itemK(conv, "SISTEMA", "Lead criado", (o.conversa[0]?.[2] ?? 0) + 1);
+  o.conversa.forEach(([autor, texto, min]) => itemK(conv, autor, texto, min));
+  convsK.push(conv);
+  const ultima = conv.itens[conv.itens.length - 1];
+  cardsK.push({ id: novoId(), conversaId: conv.id, colunaId: colunasK[coluna].id, valor: o.valor ?? null, resumo: o.resumo ?? null, atualizadoEm: ultima.criadaEm, tags: o.tags ?? [], campos: o.campos ?? {} });
+}
+
+leadK("Pedro Lima", "89990000001", 0, { conversa: [["CLIENTE", "Bom dia, tem película pro iPhone 11?", 3]] });
+leadK("Maria Souza", "89990000002", 1, {
+  resumo: "Tela do Samsung A54 quebrou. A agente confirmou o problema e vai perguntar qual loja fica mais perto.",
+  campos: { "Tipo de equipamento": "Celular" },
+  tags: [4],
+  conversa: [
+    ["CLIENTE", "Oi! Quebrei a tela do meu Samsung A54, vocês consertam?", 9],
+    ["IA", "Oi, Maria! Consertamos sim 😊 Entendi: a tela do A54 quebrou, certo?", 8],
+    ["CLIENTE", "Isso mesmo, caiu no chão", 6],
+  ],
+});
+leadK("João Pereira", "89990000003", 3, {
+  resumo: "Moto G54 não carrega. Aceitou o diagnóstico gratuito e agendou na loja.",
+  campos: { "Tipo de equipamento": "Celular", "Data de agendamento": "amanhã às 10:00" },
+  tags: [2],
+  conversa: [
+    ["CLIENTE", "Meu Moto G54 parou de carregar", 120],
+    ["IA", "Entendi, João! O G54 não carrega, certo?", 119],
+    ["CLIENTE", "Isso", 118],
+    ["IA", "Se você pudesse ter um diagnóstico gratuito com técnico experiente, faria sentido pra você?", 117],
+    ["CLIENTE", "Faz sim", 115],
+    ["IA", "Tenho 2 vagas: amanhã às 10:00 ou às 11:00. Qual fica melhor?", 114],
+    ["CLIENTE", "10:00", 110],
+    ["IA", "Pronto, João! Agendado para amanhã às 10:00. Vou te lembrar antes 😉", 109],
+  ],
+});
+leadK("Ana Lima", "89990000004", 2, {
+  valor: 180,
+  resumo: "Troca de bateria do iPhone XR. Orçamento enviado, aguardando resposta.",
+  campos: { "Tipo de equipamento": "Celular" },
+  tags: [3],
+  conversa: [
+    ["CLIENTE", "Quanto fica a bateria do iPhone XR?", 300],
+    ["IA", "Pela tabela da loja a troca de bateria do XR fica em R$ 180,00 😊", 299],
+  ],
+});
+leadK("Carlos Mendes", "89990000005", 9, {
+  iaPausada: true,
+  resumo: "Voltou com o aparelho dando problema depois do conserto.",
+  tags: [TAG_IA_PAUSADA],
+  conversa: [
+    ["CLIENTE", "O aparelho voltou a dar problema", 40],
+    ["SISTEMA", "IA pausada: Ana (balcão) assumiu o atendimento", 39],
+    ["EQUIPE", "Oi Carlos, já vou ver isso pra você.", 38],
+  ],
+});
+leadK("Paula Rocha", "89990000006", 6, {
+  valor: 250,
+  resumo: "Troca de tela do Redmi 13C entregue.",
+  conversa: [
+    ["CLIENTE", "Já posso buscar meu celular?", 1500],
+    ["EQUIPE", "Pode sim, Paula! Está pronto.", 1490],
+  ],
+});
+
+const cardK = (c: CardDemo): CardKanban => {
+  const v = convsK.find((x) => x.id === c.conversaId)!;
+  return {
+    id: c.id,
+    ticket: c.id,
+    conversaId: v.id,
+    nome: v.nome,
+    whatsapp: v.whatsapp,
+    valor: c.valor,
+    resumo: c.resumo,
+    atualizadoEm: c.atualizadoEm,
+    iaPausada: v.iaPausada,
+    aguardandoHumano: v.aguardandoHumano,
+    tags: c.tags.map((id) => tagsK.find((t) => t.id === id)!),
+    campos: { ...c.campos },
+  };
+};
+const buscarCardK = (id: number) => {
+  const c = cardsK.find((x) => x.id === id);
+  if (!c) throw new ErroApi(404, "Card não encontrado.");
+  return c;
+};
+const buscarConvK = (id: number) => {
+  const c = convsK.find((x) => x.id === id);
+  if (!c) throw new ErroApi(404, "Conversa não encontrada.");
+  return c;
+};
+const ultimaK = (conv: ConversaDemo) => conv.itens[conv.itens.length - 1]?.criadaEm ?? "";
+const conversaK = (v: ConversaDemo): ConversaKanban => {
+  const ultimaDoCliente = [...v.itens].reverse().find((i) => i.autor === "CLIENTE");
+  const expira = ultimaDoCliente ? localISO(new Date(new Date(ultimaDoCliente.criadaEm).getTime() + 24 * 3_600_000)) : null;
+  return { id: v.id, nome: v.nome, whatsapp: v.whatsapp, iaPausada: v.iaPausada, aguardandoHumano: v.aguardandoHumano, janelaExpiraEm: expira, janelaAberta: !!expira && expira > agoraISO() };
+};
+const tocarK = (c: CardDemo) => {
+  c.atualizadoEm = agoraISO();
+};
+function pausarK(conv: ConversaDemo, motivo: string) {
+  conv.iaPausada = true;
+  conv.aguardandoHumano = false;
+  const card = cardsK.find((c) => c.conversaId === conv.id);
+  if (card && !card.tags.includes(TAG_IA_PAUSADA)) card.tags.push(TAG_IA_PAUSADA);
+  itemK(conv, "SISTEMA", `IA pausada: ${motivo}`);
+}
 
 export const demo: Dados = {
   modoDemo: true,
@@ -286,5 +447,84 @@ export const demo: Dados = {
     const nova: Campanha = { id: novoId(), ...c, data: hoje, destinatarios: n };
     camps.push(nova);
     return { ...nova };
+  },
+  async quadro() {
+    const colunas = colunasK.map((col) => {
+      const cards = cardsK
+        .filter((c) => c.colunaId === col.id)
+        .sort((a, b) => ultimaK(convsK.find((v) => v.id === b.conversaId)!).localeCompare(ultimaK(convsK.find((v) => v.id === a.conversaId)!)))
+        .map(cardK);
+      return { ...col, total: cards.reduce((s, c) => s + (c.valor ?? 0), 0), quantidade: cards.length, cards };
+    });
+    return structuredClone({ funilId: 1, funil: "Atendimento", colunas });
+  },
+  async novoCard({ nome, whatsapp }) {
+    const digitos = whatsapp.replace(/\D/g, "");
+    if (digitos.length < 10) throw new ErroApi(400, "Informe o telefone com DDD.");
+    const existente = convsK.find((v) => v.whatsapp === digitos);
+    if (existente) return cardK(cardsK.find((c) => c.conversaId === existente.id)!);
+    leadK(nome.trim(), digitos, 0, { conversa: [] });
+    return cardK(cardsK[cardsK.length - 1]);
+  },
+  async moverCard(id, colunaId) {
+    const c = buscarCardK(id);
+    const destino = colunasK.find((x) => x.id === colunaId);
+    if (!destino) throw new ErroApi(404, "Coluna não encontrada.");
+    if (c.colunaId !== colunaId) {
+      c.colunaId = colunaId;
+      tocarK(c);
+      itemK(buscarConvK(c.conversaId), "SISTEMA", `Movido para a etapa ${destino.nome} por ${atual.login}`);
+    }
+    return cardK(c);
+  },
+  async editarCard(id, d) {
+    if (d.valor !== null && d.valor < 0) throw new ErroApi(400, "O valor não pode ser negativo.");
+    const c = buscarCardK(id);
+    c.valor = d.valor;
+    c.resumo = d.resumo.trim() || null;
+    tocarK(c);
+    return cardK(c);
+  },
+  tagsKanban: () => espera(tagsK),
+  async alternarTag(cardId, tagId, aplicar) {
+    const c = buscarCardK(cardId);
+    c.tags = c.tags.filter((t) => t !== tagId);
+    if (aplicar) c.tags.push(tagId);
+    return cardK(c);
+  },
+  async gravarCampos(cardId, campos) {
+    const c = buscarCardK(cardId);
+    for (const [k, v] of Object.entries(campos)) {
+      if (v.trim()) c.campos[k.trim()] = v.trim();
+      else delete c.campos[k.trim()];
+    }
+    return cardK(c);
+  },
+  async novaColuna({ nome, info }) {
+    colunasK.push({ id: novoId(), nome: nome.trim(), info: info?.trim() || null, posicao: colunasK.length + 1 });
+  },
+  async conversa(id) {
+    return conversaK(buscarConvK(id));
+  },
+  timeline: (id) => espera(buscarConvK(id).itens),
+  async responder(id, texto) {
+    const v = buscarConvK(id);
+    itemK(v, "EQUIPE", texto.trim());
+    if (!v.iaPausada) pausarK(v, `${atual.login} respondeu a conversa`);
+    const card = cardsK.find((c) => c.conversaId === id);
+    if (card) tocarK(card);
+  },
+  async aceitarConversa(id) {
+    const v = buscarConvK(id);
+    pausarK(v, `${atual.login} assumiu o atendimento`);
+    return conversaK(v);
+  },
+  async retomarIa(id) {
+    const v = buscarConvK(id);
+    v.iaPausada = false;
+    const card = cardsK.find((c) => c.conversaId === id);
+    if (card) card.tags = card.tags.filter((t) => t !== TAG_IA_PAUSADA);
+    itemK(v, "SISTEMA", `IA retomada por ${atual.login}`);
+    return conversaK(v);
   },
 };

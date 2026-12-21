@@ -28,6 +28,7 @@ async function req<T>(metodo: string, caminho: string, corpo?: unknown, comLogin
 const get = <T>(c: string) => req<T>("GET", c);
 const post = <T>(c: string, b: unknown) => req<T>("POST", c, b);
 const put = <T>(c: string, b: unknown) => req<T>("PUT", c, b);
+const del = <T>(c: string) => req<T>("DELETE", c);
 
 export const real: Dados = {
   modoDemo: false,
@@ -76,4 +77,21 @@ export const real: Dados = {
   publicoCampanha: () => get("/api/campanhas/publico"),
   campanhas: () => get("/api/campanhas"),
   criarCampanha: (c) => post("/api/campanhas", c),
+  quadro: () => get("/api/funis/padrao/quadro"),
+  novoCard: (c) => post("/api/cards", c),
+  moverCard: (id, colunaId) => put(`/api/cards/${id}/mover`, { colunaId }),
+  editarCard: (id, d) => put(`/api/cards/${id}`, d),
+  tagsKanban: () => get("/api/tags"),
+  alternarTag: (cardId, tagId, aplicar) => (aplicar ? post(`/api/cards/${cardId}/tags/${tagId}`, undefined) : del(`/api/cards/${cardId}/tags/${tagId}`)),
+  gravarCampos: (cardId, campos) => put(`/api/cards/${cardId}/campos`, campos),
+  async novaColuna(c) {
+    await post("/api/colunas", c);
+  },
+  conversa: (id) => get(`/api/conversas/${id}`),
+  timeline: (id) => get(`/api/conversas/${id}/timeline`),
+  async responder(id, texto) {
+    await post(`/api/conversas/${id}/mensagens`, { texto });
+  },
+  aceitarConversa: (id) => put(`/api/conversas/${id}/aceitar`, undefined),
+  retomarIa: (id) => put(`/api/conversas/${id}/retomar-ia`, undefined),
 };

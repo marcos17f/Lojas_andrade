@@ -15,6 +15,11 @@ import type {
   Resumo,
   StatusOrdem,
   Campanha,
+  CardKanban,
+  ConversaKanban,
+  ItemTimeline,
+  Quadro,
+  TagKanban,
   Usuario,
   VendaResposta,
 } from "./tipos";
@@ -58,6 +63,20 @@ export interface Dados {
   publicoCampanha(): Promise<Cliente[]>;
   campanhas(): Promise<Campanha[]>;
   criarCampanha(c: { titulo: string; texto: string }): Promise<Campanha>;
+  // Atendimentos (CRM Kanban)
+  quadro(): Promise<Quadro>;
+  novoCard(c: { nome: string; whatsapp: string }): Promise<CardKanban>;
+  moverCard(id: number, colunaId: number): Promise<CardKanban>;
+  editarCard(id: number, d: { valor: number | null; resumo: string }): Promise<CardKanban>;
+  tagsKanban(): Promise<TagKanban[]>;
+  alternarTag(cardId: number, tagId: number, aplicar: boolean): Promise<CardKanban>;
+  gravarCampos(cardId: number, campos: Record<string, string>): Promise<CardKanban>;
+  novaColuna(c: { nome: string; info?: string }): Promise<void>;
+  conversa(id: number): Promise<ConversaKanban>;
+  timeline(id: number): Promise<ItemTimeline[]>;
+  responder(id: number, texto: string): Promise<void>;
+  aceitarConversa(id: number): Promise<ConversaKanban>;
+  retomarIa(id: number): Promise<ConversaKanban>;
 }
 
 /** Sem NEXT_PUBLIC_API_URL o site roda em modo demonstração (é assim que se mostra para o cliente). */
