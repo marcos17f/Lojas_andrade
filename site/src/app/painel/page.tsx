@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AgenteIA } from "@/components/painel/AgenteIA";
 import { Atendimentos } from "@/components/painel/Atendimentos";
+import { Cadastros } from "@/components/painel/Cadastros";
 import { Campanhas } from "@/components/painel/Campanhas";
 import { Clientes } from "@/components/painel/Clientes";
 import { Configuracoes } from "@/components/painel/Configuracoes";
@@ -19,6 +21,8 @@ import type { Papel, Usuario } from "@/lib/tipos";
 const ABAS: { id: string; nome: string; icone: string }[] = [
   { id: "ordens", nome: "Ordens & Kanban", icone: "🔧" },
   { id: "atendimentos", nome: "Atendimentos", icone: "💬" },
+  { id: "agente", nome: "Agente de IA", icone: "🤖" },
+  { id: "cadastros", nome: "Cadastros do atendimento", icone: "🗂️" },
   { id: "inicio", nome: "Início", icone: "🏠" },
   { id: "venda", nome: "Venda rápida", icone: "🛒" },
   { id: "clientes", nome: "Clientes", icone: "👥" },
@@ -245,6 +249,8 @@ export default function PaginaPainel() {
         {aba === "venda" && <VendaRapida />}
         {aba === "ordens" && <Ordens />}
         {aba === "atendimentos" && <Atendimentos />}
+        {aba === "agente" && <AgenteIA />}
+        {aba === "cadastros" && <Cadastros />}
         {aba === "clientes" && <Clientes />}
         {aba === "produtos" && <Produtos />}
         {aba === "lembretes" && <Lembretes />}

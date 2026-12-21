@@ -107,6 +107,7 @@ export type ItemTimeline = {
   midiaUrl: string | null;
   contextoWamid: string | null;
   criadaEm: string;
+  status?: "ENVIADA" | "RASCUNHO" | "DESCARTADA";
 };
 export type ConversaKanban = {
   id: number;
@@ -117,3 +118,45 @@ export type ConversaKanban = {
   janelaExpiraEm: string | null;
   janelaAberta: boolean;
 };
+
+// ---- Agente de IA e cadastros do atendimento ----
+export type ModoAgente = "SOMBRA" | "PILOTO" | "AUTOMATICO";
+export type ConfigAgente = { ativa: boolean; modo: ModoAgente; nomeAgente: string; avisaAssistenteVirtual: boolean; orcamentoDireto: boolean; pilotoForaDoHorario: boolean };
+export type RunAgente = {
+  id: number;
+  criadoEm: string;
+  modo: string;
+  passoAntes: string | null;
+  passoDepois: string | null;
+  entrada: string | null;
+  extraido: string | null;
+  acoes: string | null;
+  baloes: string | null;
+  handoff: boolean;
+  tokensIn: number;
+  tokensOut: number;
+  custoUsd: number;
+  latenciaMs: number;
+  erro: string | null;
+};
+export type Metricas = {
+  dias: number;
+  conversas: number;
+  respondidas: number;
+  tempoMedioPrimeiraRespostaSeg: number;
+  agendamentos: number;
+  percentualAgendamento: number;
+  custoTotalUsd: number;
+  custoPorConversaUsd: number;
+  passagensParaEquipe: number;
+  taxaPassagem: number;
+  execucoes: number;
+  execucoesComErro: number;
+};
+export type UnidadeLoja = { id?: number; nome: string; endereco: string; referencia: string | null; estacionamento: string | null; mapaUrl: string | null; ativa: boolean };
+export type RegraVagaLoja = { id?: number; diaSemana: number; inicio: string; fim: string; duracaoMin: number; vagas: number };
+export type PrecoLoja = { id?: number; servico: string; modelo: string; unidadeId: number | null; valorMin: number; valorMax: number; observacao: string | null };
+export type ArtigoLoja = { id?: number; tipoAparelho: string; defeito: string; titulo: string; texto: string };
+export type FinalidadeMidia = "PROVA_SOCIAL" | "FACHADA" | "MAPA";
+export type MidiaLoja = { id?: number; unidadeId: number | null; finalidade: FinalidadeMidia; url: string; legenda: string | null };
+export type EstoqueLinha = { produtoId: number; unidadeId: number; quantidade: number };

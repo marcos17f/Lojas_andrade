@@ -1,5 +1,5 @@
 import type { Dados } from "./dados";
-import { ErroApi } from "./tipos";
+import { ErroApi, type MidiaLoja } from "./tipos";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 const CHAVE = "la_auth";
@@ -94,4 +94,32 @@ export const real: Dados = {
   },
   aceitarConversa: (id) => put(`/api/conversas/${id}/aceitar`, undefined),
   retomarIa: (id) => put(`/api/conversas/${id}/retomar-ia`, undefined),
+  rascunhos: (id) => get(`/api/conversas/${id}/rascunhos`),
+  aprovarRascunhos: (id) => post(`/api/conversas/${id}/rascunhos/aprovar`, undefined),
+  descartarRascunhos: (id) => post(`/api/conversas/${id}/rascunhos/descartar`, undefined),
+  configAgente: () => get("/api/agente/config"),
+  salvarConfigAgente: (c) => put("/api/agente/config", c),
+  runsAgente: (id) => get(`/api/agente/runs?conversaId=${id}`),
+  metricas: (dias) => get(`/api/agente/metricas?dias=${dias}`),
+  unidades: () => get("/api/unidades"),
+  salvarUnidade: (u) => (u.id ? put(`/api/unidades/${u.id}`, u) : post("/api/unidades", u)),
+  regras: (id) => get(`/api/unidades/${id}/regras`),
+  criarRegra: (id, r) => post(`/api/unidades/${id}/regras`, r),
+  async removerRegra(id, regraId) {
+    await del(`/api/unidades/${id}/regras/${regraId}`);
+  },
+  precos: () => get("/api/precos"),
+  salvarPreco: (p) => (p.id ? put(`/api/precos/${p.id}`, p) : post("/api/precos", p)),
+  artigos: () => get("/api/artigos"),
+  salvarArtigo: (a) => (a.id ? put(`/api/artigos/${a.id}`, a) : post("/api/artigos", a)),
+  async midiasLoja() {
+    const todas = await Promise.all((["PROVA_SOCIAL", "FACHADA", "MAPA"] as const).map((f) => get<MidiaLoja[]>(`/api/midias?finalidade=${f}`)));
+    return todas.flat();
+  },
+  criarMidia: (m) => post("/api/midias", m),
+  async removerMidia(id) {
+    await del(`/api/midias/${id}`);
+  },
+  estoque: () => get("/api/estoque"),
+  definirEstoque: (e) => put("/api/estoque", e),
 };

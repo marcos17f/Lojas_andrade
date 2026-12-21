@@ -172,12 +172,13 @@ function Balao({ item }: { item: ItemTimeline }) {
     return <li className="text-center text-xs text-ink/55">{item.texto} · {hora(item.criadaEm)}</li>;
   }
   const meu = item.direcao === "SAIDA";
+  const rascunho = item.status === "RASCUNHO";
   const autor = item.autor === "IA" ? "Agente (IA)" : item.autor === "EQUIPE" ? "Equipe" : "Cliente";
   const conteudo = item.texto ?? (item.midiaUrl ? null : `[${item.tipo.toLowerCase()}]`);
   return (
     <li className={`flex ${meu ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${item.autor === "IA" ? "bg-emerald-100" : item.autor === "EQUIPE" ? "bg-amber/30" : "bg-black/5"}`}>
-        <p className="text-[11px] font-bold text-ink/60">{autor} · {hora(item.criadaEm)}</p>
+      <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${item.autor === "IA" ? "bg-emerald-100" : item.autor === "EQUIPE" ? "bg-amber/30" : "bg-black/5"} ${rascunho ? "border-2 border-dashed border-emerald-700/60" : ""}`}>
+        <p className="text-[11px] font-bold text-ink/60">{autor} · {rascunho ? "rascunho, aguardando aprovação" : hora(item.criadaEm)}</p>
         {conteudo && <p className="whitespace-pre-wrap">{conteudo}</p>}
         {item.midiaUrl && <a className="font-bold underline" href={item.midiaUrl} target="_blank" rel="noreferrer">Abrir {item.tipo.toLowerCase()}</a>}
       </div>
@@ -251,6 +252,7 @@ function Conversa({ card, quadro, tags, fechar, mudou }: { card: CardKanban; qua
     }, "Dados salvos.");
   }
 
+  const rascunhos = itens.filter((i) => i.status === "RASCUNHO");
   const colunaAtual = quadro.colunas.find((c) => c.cards.some((x) => x.id === card.id));
   const pausada = conversa?.iaPausada ?? card.iaPausada;
 
@@ -308,12 +310,21 @@ function Conversa({ card, quadro, tags, fechar, mudou }: { card: CardKanban; qua
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           <ul className="grid gap-2">
-            {itens.map((i) => <Balao key={i.id} item={i} />)}
+            {itens.filter((i) => i.status !== "DESCARTADA").map((i) => <Balao key={i.id} item={i} />)}
           </ul>
           <div ref={fim} />
         </div>
 
         <div className="grid gap-2 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {rascunhos.length > 0 && (
+            <div className="grid gap-2 rounded-xl bg-emerald-50 p-3 text-sm ring-1 ring-emerald-200">
+              <p><b>A agente preparou {rascunhos.length} resposta(s)</b> (modo sombra). Elas só saem para o cliente depois da sua aprovação.</p>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-blue !min-h-11" onClick={() => acao(() => api.aprovarRascunhos(card.conversaId), "Respostas enviadas ao cliente.")}>Aprovar e enviar</button>
+                <button className="btn btn-line !min-h-11" onClick={() => acao(() => api.descartarRascunhos(card.conversaId), "Rascunhos descartados.")}>Descartar</button>
+              </div>
+            </div>
+          )}
           {conversa && !conversa.janelaAberta && <Aviso texto="A janela de 24 h do WhatsApp está fechada: só modelos de mensagem aprovados podem ser enviados." />}
           <Aviso texto={erro} />
           <Aviso tipo="ok" texto={ok} />

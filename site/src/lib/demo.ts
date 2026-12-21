@@ -14,7 +14,14 @@ import {
   type StatusGarantia,
   type Usuario,
   type Campanha,
+  type ArtigoLoja,
   type CardKanban,
+  type ConfigAgente,
+  type EstoqueLinha,
+  type MidiaLoja,
+  type PrecoLoja,
+  type RegraVagaLoja,
+  type UnidadeLoja,
   type ConversaKanban,
   type ItemTimeline,
   type TagKanban,
@@ -275,6 +282,45 @@ function pausarK(conv: ConversaDemo, motivo: string) {
   itemK(conv, "SISTEMA", `IA pausada: ${motivo}`);
 }
 
+// ---- Agente de IA e cadastros do atendimento em demonstração: tudo de exemplo ----
+const configDemo: ConfigAgente = { ativa: false, modo: "SOMBRA", nomeAgente: "Assistente da Lojas Andrade", avisaAssistenteVirtual: true, orcamentoDireto: false, pilotoForaDoHorario: true };
+const unidadesDemo: UnidadeLoja[] = [
+  { id: 301, nome: "Loja 1 (exemplo)", endereco: "Endereço de exemplo, 100", referencia: "ponto de referência de exemplo", estacionamento: null, mapaUrl: null, ativa: true },
+  { id: 302, nome: "Loja 2 (exemplo)", endereco: "Outro endereço de exemplo, 50", referencia: null, estacionamento: null, mapaUrl: null, ativa: true },
+];
+const regrasDemo: Record<number, RegraVagaLoja[]> = {
+  301: [1, 2, 3, 4, 5].map((dia) => ({ id: novoId(), diaSemana: dia, inicio: "08:00", fim: "18:00", duracaoMin: 30, vagas: 1 })),
+  302: [1, 2, 3, 4, 5].map((dia) => ({ id: novoId(), diaSemana: dia, inicio: "08:00", fim: "18:00", duracaoMin: 30, vagas: 1 })),
+};
+const precosDemo: PrecoLoja[] = [{ id: 401, servico: "Troca de tela", modelo: "Modelo de exemplo", unidadeId: null, valorMin: 150, valorMax: 250, observacao: "confirmado na bancada" }];
+const artigosDemo: ArtigoLoja[] = [
+  { id: 501, tipoAparelho: "Celular", defeito: "Tela com líquido", titulo: "Líquido na tela", texto: "Líquido na tela costuma exigir troca completa. Uma avaliação rápida evita que o defeito piore." },
+];
+const midiasDemo: MidiaLoja[] = [];
+const estoqueDemo: EstoqueLinha[] = [{ produtoId: 1, unidadeId: 301, quantidade: 12 }];
+
+// a conversa da Maria já tem respostas da agente esperando aprovação (modo sombra)
+{
+  const maria = convsK.find((v) => v.nome === "Maria Souza");
+  if (maria) {
+    itemK(maria, "IA", "Temos 2 lojas: 1) Loja 1 (exemplo) 2) Loja 2 (exemplo). Qual fica mais perto de você?", 0);
+    maria.itens[maria.itens.length - 1].status = "RASCUNHO";
+  }
+}
+
+const mudarRascunhos = (conversaId: number, para: "ENVIADA" | "DESCARTADA") => {
+  const v = buscarConvK(conversaId);
+  let n = 0;
+  for (const i of v.itens) {
+    if (i.status === "RASCUNHO") {
+      i.status = para;
+      if (para === "ENVIADA") i.criadaEm = agoraISO();
+      n++;
+    }
+  }
+  return n;
+};
+
 export const demo: Dados = {
   modoDemo: true,
   async entrar() {
@@ -526,5 +572,109 @@ export const demo: Dados = {
     if (card) card.tags = card.tags.filter((t) => t !== TAG_IA_PAUSADA);
     itemK(v, "SISTEMA", `IA retomada por ${atual.login}`);
     return conversaK(v);
+  },
+  async rascunhos(id) {
+    return structuredClone(buscarConvK(id).itens.filter((i) => i.status === "RASCUNHO"));
+  },
+  async aprovarRascunhos(id) {
+    return mudarRascunhos(id, "ENVIADA");
+  },
+  async descartarRascunhos(id) {
+    return mudarRascunhos(id, "DESCARTADA");
+  },
+  configAgente: () => espera(configDemo),
+  async salvarConfigAgente(c) {
+    if (!c.nomeAgente.trim()) throw new ErroApi(400, "Confira os campos destacados.");
+    Object.assign(configDemo, c);
+    return structuredClone(configDemo);
+  },
+  async runsAgente(conversaId) {
+    buscarConvK(conversaId);
+    return [
+      {
+        id: novoId(),
+        criadoEm: agoraISO(5),
+        modo: configDemo.modo,
+        passoAntes: "ABORDAGEM",
+        passoDepois: "UNIDADE",
+        entrada: "Oi! Quebrei a tela do meu Samsung A54, vocês consertam?",
+        extraido: '{"intencao":"ATENDIMENTO","aparelho":"celular","modelo":"Samsung A54","defeito":"tela quebrada"}',
+        acoes: '[{"tipo":"TEMPERATURA","a":"Lead Morno"},{"tipo":"MOVER_SE_NOVO","a":"Em atendimento (IA)"}]',
+        baloes: '["Oi! Aqui é a Assistente da Lojas Andrade 😊","Entendi! Seu celular Samsung A54: tela quebrada, certo?","Temos 2 lojas…"]',
+        handoff: false,
+        tokensIn: 412,
+        tokensOut: 96,
+        custoUsd: 0.000089,
+        latenciaMs: 640,
+        erro: null,
+      },
+    ];
+  },
+  async metricas(dias) {
+    return { dias, conversas: 6, respondidas: 5, tempoMedioPrimeiraRespostaSeg: 42, agendamentos: 1, percentualAgendamento: 16.7, custoTotalUsd: 0.0021, custoPorConversaUsd: 0.00042, passagensParaEquipe: 1, taxaPassagem: 20, execucoes: 14, execucoesComErro: 0 };
+  },
+  unidades: () => espera(unidadesDemo),
+  async salvarUnidade(u) {
+    if (!u.nome.trim() || !u.endereco.trim()) throw new ErroApi(400, "Confira os campos destacados.");
+    const ex = u.id ? unidadesDemo.find((x) => x.id === u.id) : undefined;
+    if (ex) {
+      Object.assign(ex, u);
+      return { ...ex };
+    }
+    const nova: UnidadeLoja = { ...u, id: novoId() };
+    unidadesDemo.push(nova);
+    regrasDemo[nova.id!] = [];
+    return { ...nova };
+  },
+  regras: (id) => espera(regrasDemo[id] ?? []),
+  async criarRegra(id, r) {
+    if (r.fim <= r.inicio) throw new ErroApi(400, "O fim precisa ser depois do início.");
+    const nova = { ...r, id: novoId() };
+    (regrasDemo[id] ??= []).push(nova);
+    return { ...nova };
+  },
+  async removerRegra(id, regraId) {
+    regrasDemo[id] = (regrasDemo[id] ?? []).filter((r) => r.id !== regraId);
+  },
+  precos: () => espera(precosDemo),
+  async salvarPreco(p) {
+    if (p.valorMax < p.valorMin) throw new ErroApi(400, "O valor máximo não pode ser menor que o mínimo.");
+    const ex = p.id ? precosDemo.find((x) => x.id === p.id) : undefined;
+    if (ex) {
+      Object.assign(ex, p);
+      return { ...ex };
+    }
+    const novo = { ...p, id: novoId() };
+    precosDemo.push(novo);
+    return { ...novo };
+  },
+  artigos: () => espera(artigosDemo),
+  async salvarArtigo(a) {
+    const ex = a.id ? artigosDemo.find((x) => x.id === a.id) : undefined;
+    if (ex) {
+      Object.assign(ex, a);
+      return { ...ex };
+    }
+    const novo = { ...a, id: novoId() };
+    artigosDemo.push(novo);
+    return { ...novo };
+  },
+  midiasLoja: () => espera(midiasDemo),
+  async criarMidia(m) {
+    const nova = { ...m, id: novoId() };
+    midiasDemo.push(nova);
+    return { ...nova };
+  },
+  async removerMidia(id) {
+    const i = midiasDemo.findIndex((m) => m.id === id);
+    if (i >= 0) midiasDemo.splice(i, 1);
+  },
+  estoque: () => espera(estoqueDemo),
+  async definirEstoque(e) {
+    if (e.quantidade < 0) throw new ErroApi(400, "A quantidade não pode ser negativa.");
+    const ex = estoqueDemo.find((x) => x.produtoId === e.produtoId && x.unidadeId === e.unidadeId);
+    if (ex) ex.quantidade = e.quantidade;
+    else estoqueDemo.push({ ...e });
+    return { ...e };
   },
 };

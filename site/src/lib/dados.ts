@@ -15,7 +15,17 @@ import type {
   Resumo,
   StatusOrdem,
   Campanha,
+  ArtigoLoja,
   CardKanban,
+  ConfigAgente,
+  EstoqueLinha,
+  FinalidadeMidia,
+  MidiaLoja,
+  Metricas,
+  PrecoLoja,
+  RegraVagaLoja,
+  RunAgente,
+  UnidadeLoja,
   ConversaKanban,
   ItemTimeline,
   Quadro,
@@ -77,6 +87,29 @@ export interface Dados {
   responder(id: number, texto: string): Promise<void>;
   aceitarConversa(id: number): Promise<ConversaKanban>;
   retomarIa(id: number): Promise<ConversaKanban>;
+  rascunhos(conversaId: number): Promise<ItemTimeline[]>;
+  aprovarRascunhos(conversaId: number): Promise<number>;
+  descartarRascunhos(conversaId: number): Promise<number>;
+  // Agente de IA (só o dono)
+  configAgente(): Promise<ConfigAgente>;
+  salvarConfigAgente(c: ConfigAgente): Promise<ConfigAgente>;
+  runsAgente(conversaId: number): Promise<RunAgente[]>;
+  metricas(dias: number): Promise<Metricas>;
+  // Cadastros do atendimento (só o dono)
+  unidades(): Promise<UnidadeLoja[]>;
+  salvarUnidade(u: UnidadeLoja): Promise<UnidadeLoja>;
+  regras(unidadeId: number): Promise<RegraVagaLoja[]>;
+  criarRegra(unidadeId: number, r: RegraVagaLoja): Promise<RegraVagaLoja>;
+  removerRegra(unidadeId: number, regraId: number): Promise<void>;
+  precos(): Promise<PrecoLoja[]>;
+  salvarPreco(p: PrecoLoja): Promise<PrecoLoja>;
+  artigos(): Promise<ArtigoLoja[]>;
+  salvarArtigo(a: ArtigoLoja): Promise<ArtigoLoja>;
+  midiasLoja(): Promise<MidiaLoja[]>;
+  criarMidia(m: MidiaLoja): Promise<MidiaLoja>;
+  removerMidia(id: number): Promise<void>;
+  estoque(): Promise<EstoqueLinha[]>;
+  definirEstoque(e: EstoqueLinha): Promise<EstoqueLinha>;
 }
 
 /** Sem NEXT_PUBLIC_API_URL o site roda em modo demonstração (é assim que se mostra para o cliente). */
