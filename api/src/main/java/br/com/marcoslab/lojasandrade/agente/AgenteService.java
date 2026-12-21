@@ -134,8 +134,14 @@ public class AgenteService {
 
     void agendar(Long conversaId) {
         ScheduledFuture<?> novo = exec.schedule(() -> {
-            agendados.remove(conversaId);
-            processar(conversaId);
+            // conta como em andamento ANTES de sair da lista de agendados: sem isso há uma janela em que aguardarOcioso vê tudo vazio
+            emAndamento.incrementAndGet();
+            try {
+                agendados.remove(conversaId);
+                processar(conversaId);
+            } finally {
+                emAndamento.decrementAndGet();
+            }
         }, debounceMs, TimeUnit.MILLISECONDS);
         ScheduledFuture<?> antigo = agendados.put(conversaId, novo);
         if (antigo != null) antigo.cancel(false);
