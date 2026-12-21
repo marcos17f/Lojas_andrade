@@ -14,6 +14,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,11 +63,13 @@ public class OrdemController {
     private final GarantiaService garantias;
     private final Clock clock;
     private final FinanceiroService financeiro;
+    private final ApplicationEventPublisher eventos;
 
     public OrdemController(OrdemRepository ordens, ItemOrdemRepository itens, ClienteRepository clientes,
                            AparelhoRepository aparelhos, CategoriaRepository categorias, GarantiaService garantias, Clock clock,
-                           FinanceiroService financeiro) {
+                           FinanceiroService financeiro, ApplicationEventPublisher eventos) {
         this.financeiro = financeiro;
+        this.eventos = eventos;
         this.ordens = ordens;
         this.itens = itens;
         this.clientes = clientes;
@@ -135,6 +138,9 @@ public class OrdemController {
             }
             financeiro.registrarEntrada("Ordem de serviço #" + id, total, "ORDEM", id);
         }
-        return dto(ordens.save(o));
+        OrdemServico salva = ordens.save(o);
+        OrdemDto resposta = dto(salva);
+        eventos.publishEvent(new OrdemStatusMudou(id, o.getClienteId(), d.status().name(), resposta.total()));
+        return resposta;
     }
 }

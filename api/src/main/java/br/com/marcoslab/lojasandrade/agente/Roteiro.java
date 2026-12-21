@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  */
 public final class Roteiro {
 
-    public enum Passo { ABORDAGEM, UNIDADE, TRIAGEM, NECESSIDADE, RESERVA_NOME, HORARIOS, HUMANO, FIM_NAO }
+    public enum Passo { ABORDAGEM, UNIDADE, TRIAGEM, NECESSIDADE, RESERVA_NOME, HORARIOS, REMARCAR, HUMANO, FIM_NAO }
 
     /** O que já se sabe da conversa; vai e volta do banco como JSON em {@code conversa.estado_ia}. */
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -38,6 +38,8 @@ public final class Roteiro {
         public Boolean aceitou;
         public List<String> horarios = new ArrayList<>();
         public Long agendamentoId;
+        /** Horário do agendamento atual (ISO), para remarcar e antecipar. */
+        public String agendadoPara;
         public int tentativas;
         public int erros;
         public boolean saudou;
@@ -59,6 +61,9 @@ public final class Roteiro {
     public record AgendadoInfo(Long agendamentoId, String numeroOs) {
     }
 
+    public record GarantiaInfo(String descricao, LocalDate fim) {
+    }
+
     /** O que a agente pode consultar e fazer. A implementação real usa os serviços da loja. */
     public interface Ferramentas {
         List<UnidadeInfo> unidades();
@@ -68,6 +73,12 @@ public final class Roteiro {
         boolean temVaga(Long unidadeId, LocalDateTime inicio);
 
         AgendadoInfo agendar(Long unidadeId, String nome, String whatsapp, String marca, String modelo, String defeito, LocalDateTime inicio);
+
+        void cancelar(Long agendamentoId);
+
+        void remarcar(Long agendamentoId, LocalDateTime novoInicio);
+
+        List<GarantiaInfo> garantias(String whatsapp);
 
         Optional<OrcamentoInfo> orcar(String servico, String modelo, Long unidadeId);
 
@@ -229,8 +240,10 @@ public final class Roteiro {
             case DESCONTO -> { return passarParaEquipe(e, "pedido de desconto", "Sobre valores e condições, quem pode te ajudar é a nossa equipe. Já estou chamando alguém para falar com você!", out); }
             case PAGAMENTO -> { return passarParaEquipe(e, "assunto de pagamento", "Sobre pagamento, a nossa equipe te explica direitinho. Já estou chamando alguém para falar com você!", out); }
             case STATUS_APARELHO -> { return passarParaEquipe(e, "pergunta sobre aparelho que já está na loja", "Vou pedir para a equipe conferir o seu aparelho e já te respondem!", out); }
-            case GARANTIA -> { return passarParaEquipe(e, "pergunta de garantia", "Vou chamar alguém da equipe para verificar a sua garantia, só um instante!", out); }
-            case REMARCAR, CANCELAR -> { return passarParaEquipe(e, "pedido de remarcar ou cancelar", "Certo! Vou chamar alguém da equipe para ajustar o seu horário.", out); }
+            case GARANTIA -> { return garantia(e, whatsapp, f, out); }
+            case CONFIRMAR -> { if (e.agendamentoId != null) return confirmarPresenca(); }
+            case CANCELAR -> { return cancelarHorario(e, f, out); }
+            case REMARCAR -> { return remarcarHorario(e, x, f, unidades, out); }
             default -> { }
         }
 
@@ -305,6 +318,9 @@ public final class Roteiro {
             case HORARIOS -> {
                 return escolherHorario(e, x, whatsapp, f, unidades, out, acoes);
             }
+            case REMARCAR -> {
+                return escolherNovoHorario(e, x, f, unidades, out);
+            }
             case FIM_NAO -> {
                 e.passo = Passo.NECESSIDADE;
                 e.aceitou = null;
@@ -332,14 +348,15 @@ public final class Roteiro {
         out.add(Saida.texto(texto, true));
     }
 
-    private static String perguntaDoPasso(Estado e, List<UnidadeInfo> us) {
+    /** A pergunta que a agente está esperando o cliente responder neste passo. */
+    public static String perguntaDoPasso(Estado e, List<UnidadeInfo> us) {
         return switch (e.passo) {
             case ABORDAGEM -> "Qual é o aparelho (celular, tablet, notebook ou videogame) e o que está acontecendo com ele?";
             case UNIDADE -> perguntaUnidade(us);
             case TRIAGEM -> perguntaTriagem(e.defeito);
             case NECESSIDADE, FIM_NAO -> "Se você pudesse ter um diagnóstico gratuito feito por um técnico experiente, faria sentido pra você?";
             case RESERVA_NOME -> "Qual é o seu nome para eu deixar a ordem de serviço aberta?";
-            case HORARIOS -> "Qual dos horários fica melhor pra você?";
+            case HORARIOS, REMARCAR -> "Qual dos horários fica melhor pra você?";
             case HUMANO -> "";
         };
     }
@@ -505,6 +522,7 @@ public final class Roteiro {
         UnidadeInfo u = unidade(e, unidades);
         e.passo = Passo.HUMANO;
         e.agendamentoId = ag.agendamentoId();
+        e.agendadoPara = inicio.toString();
         String quando = quando(inicio, f.agora());
         out.add(Saida.texto("Agendado, " + e.nome + "! ✅ " + capitalizar(quando) + " na " + u.nome() + ". Sua ordem de serviço já está aberta: " + ag.numeroOs() + ".", false));
         out.add(Saida.texto("Vou te lembrar antes do horário, tá bom?", true));
@@ -523,6 +541,7 @@ public final class Roteiro {
         f.fachada(e.unidadeId).forEach(m -> out.add(Saida.imagem(m.url(), m.legenda() == null ? "Fachada da loja" : m.legenda())));
         out.add(Saida.texto("Fica bom pra você?", true));
 
+        acoes.add(new Acao("AGENDOU", String.valueOf(ag.agendamentoId()), inicio.toString()));
         acoes.add(new Acao("MOVER", "Agendado", null));
         acoes.add(new Acao("TEMPERATURA", "Lead Quente", null));
         if (e.aparelho != null) acoes.add(new Acao("CAMPO", "Tipo de equipamento", e.aparelho));
@@ -532,6 +551,106 @@ public final class Roteiro {
         acoes.add(new Acao("CAMPO", "Loja", u.nome()));
         acoes.add(new Acao("RESUMO", descricaoDoAparelho(e) + ": " + e.defeito + ". Diagnóstico gratuito agendado para " + quando + " na " + u.nome() + " (" + ag.numeroOs() + ").", null));
         return new Decisao(out, acoes, null, true);
+    }
+
+
+    // ---------- depois do agendamento ----------
+
+    private static final DateTimeFormatter DATA_CURTA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** Garantia: só informa o que está no cadastro da loja; quem acompanha o caso é a equipe. */
+    private static Decisao garantia(Estado e, String whatsapp, Ferramentas f, List<Saida> out) {
+        List<GarantiaInfo> gs = f.garantias(whatsapp);
+        if (gs.isEmpty()) return passarParaEquipe(e, "pergunta de garantia", "Vou chamar alguém da equipe para verificar a sua garantia, só um instante!", out);
+        LocalDate hoje = f.agora().toLocalDate();
+        StringBuilder b = new StringBuilder("Encontrei no seu cadastro:");
+        for (GarantiaInfo g : gs) {
+            b.append("\n• ").append(g.descricao()).append(" — garantia até ").append(DATA_CURTA.format(g.fim())).append(g.fim().isBefore(hoje) ? " (vencida)" : " (vigente)");
+        }
+        List<Saida> s = new ArrayList<>(out);
+        s.add(Saida.texto(b.toString(), false));
+        Decisao d = passarParaEquipe(e, "garantia localizada: a equipe acompanha", "Vou chamar alguém da equipe para te ajudar com isso, só um instante!", s);
+        return new Decisao(d.saidas(), List.of(new Acao("MOVER", "Garantia", null)), d.handoff(), false);
+    }
+
+    private static Decisao confirmarPresenca() {
+        return new Decisao(List.of(Saida.texto("Perfeito, te esperamos! 😊", true)), List.of(new Acao("CAMPO", "Presença confirmada", "sim")), null, false);
+    }
+
+    private static Decisao cancelarHorario(Estado e, Ferramentas f, List<Saida> out) {
+        if (e.agendamentoId == null) return passarParaEquipe(e, "pedido de remarcar ou cancelar", "Certo! Vou chamar alguém da equipe para ajustar o seu horário.", out);
+        Long id = e.agendamentoId;
+        f.cancelar(id);
+        e.agendamentoId = null;
+        e.agendadoPara = null;
+        e.passo = Passo.FIM_NAO;
+        e.tentativas = 0;
+        List<Saida> s = new ArrayList<>(out);
+        s.add(Saida.texto("Tudo bem, cancelei o seu horário. Se quiser reagendar, é só me chamar por aqui 😊", true));
+        return entregar(s, List.of(new Acao("CANCELOU", String.valueOf(id), null), new Acao("MOVER", "Não fechado", null), new Acao("TEMPERATURA", "Lead Frio", null)));
+    }
+
+    private static String listaDeHorarios(List<LocalDateTime> vagas, LocalDateTime agora) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < vagas.size(); i++) b.append(i == 0 ? "" : "\n").append(i + 1).append(") ").append(quando(vagas.get(i), agora));
+        return b.toString();
+    }
+
+    private static Decisao remarcarHorario(Estado e, Extracao x, Ferramentas f, List<UnidadeInfo> unidades, List<Saida> out) {
+        if (e.agendamentoId == null || e.unidadeId == null) {
+            return passarParaEquipe(e, "pedido de remarcar ou cancelar", "Certo! Vou chamar alguém da equipe para ajustar o seu horário.", out);
+        }
+        LocalDateTime atual = e.agendadoPara == null ? null : LocalDateTime.parse(e.agendadoPara);
+        List<LocalDateTime> vagas = f.vagas(e.unidadeId, 6).stream().filter(v -> !v.equals(atual)).toList();
+        List<Saida> s = new ArrayList<>(out);
+        if (Boolean.TRUE.equals(x.antecipar()) && atual != null) {
+            List<LocalDateTime> antes = vagas.stream().filter(v -> v.isBefore(atual)).toList();
+            if (antes.isEmpty()) {
+                s.add(Saida.texto("Não tenho horário livre antes do seu horário atual (" + quando(atual, f.agora()) + ").", false));
+                s.add(Saida.texto("Prefere manter ou escolher outro dia?", true));
+                return entregar(s, List.of());
+            }
+            vagas = antes;
+        }
+        vagas = vagas.stream().limit(2).toList();
+        if (vagas.isEmpty()) {
+            return passarParaEquipe(e, "sem vagas livres para remarcar", "No momento não encontrei outro horário livre; vou pedir para a equipe te ajudar!", out);
+        }
+        e.passo = Passo.REMARCAR;
+        e.tentativas = 0;
+        e.horarios = vagas.stream().map(LocalDateTime::toString).toList();
+        s.add(Saida.texto("Sem problema! Na " + unidade(e, unidades).nome() + " tenho estes horários livres:\n" + listaDeHorarios(vagas, f.agora()), false));
+        s.add(Saida.texto("Qual prefere?", true));
+        return entregar(s, List.of());
+    }
+
+    private static Decisao escolherNovoHorario(Estado e, Extracao x, Ferramentas f, List<UnidadeInfo> unidades, List<Saida> out) {
+        LocalDateTime escolhido = resolverHorario(x.escolhaHorario(), e, f);
+        List<Saida> s = new ArrayList<>(out);
+        if (escolhido != null) {
+            try {
+                f.remarcar(e.agendamentoId, escolhido);
+                e.agendadoPara = escolhido.toString();
+                e.passo = Passo.HUMANO;
+                e.horarios = List.of();
+                s.add(Saida.texto("Remarcado! ✅ " + capitalizar(quando(escolhido, f.agora())) + " na " + unidade(e, unidades).nome() + ".", false));
+                s.add(Saida.texto("Fica bom pra você?", true));
+                return entregar(s, List.of(new Acao("REMARCOU", String.valueOf(e.agendamentoId), escolhido.toString()),
+                        new Acao("CAMPO", "Data de agendamento", escolhido.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))), new Acao("MOVER", "Agendado", null)));
+            } catch (Erros.Conflito ocupado) {
+                s.add(Saida.texto("Esse horário acabou de ser ocupado 😅", true));
+            }
+        } else {
+            s.add(Saida.texto("Não consegui entender qual horário você escolheu 😅", true));
+        }
+        e.tentativas++;
+        if (e.tentativas > MAX_TENTATIVAS) return passarParaEquipe(e, "não conseguiu fechar o novo horário", "Vou pedir para a equipe te ajudar com o horário, só um instante!", List.of());
+        List<LocalDateTime> vagas = f.vagas(e.unidadeId, 3).stream().filter(v -> e.agendadoPara == null || !v.equals(LocalDateTime.parse(e.agendadoPara))).limit(2).toList();
+        if (vagas.isEmpty()) return passarParaEquipe(e, "sem vagas livres para remarcar", "No momento não encontrei outro horário livre; vou pedir para a equipe te ajudar!", s);
+        e.horarios = vagas.stream().map(LocalDateTime::toString).toList();
+        s.add(Saida.texto("Tenho estes horários livres:\n" + listaDeHorarios(vagas, f.agora()), false));
+        s.add(Saida.texto("Qual você prefere?", true));
+        return entregar(s, List.of());
     }
 
     private static String capitalizar(String s) {

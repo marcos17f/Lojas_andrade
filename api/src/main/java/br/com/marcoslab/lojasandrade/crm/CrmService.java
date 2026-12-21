@@ -155,6 +155,13 @@ public class CrmService {
         return gravarSaida(c, autor, Tipo.IMAGEM, legenda, url, wamid);
     }
 
+    /** Modelo aprovado pela Meta: único tipo de mensagem que pode sair com a janela de 24 h fechada. */
+    @Transactional
+    public Mensagem enviarModelo(Conversa c, String nomeMeta, java.util.List<String> parametros, String textoRenderizado) {
+        String wamid = enviador.enviarModelo(c.getWhatsapp(), nomeMeta, parametros);
+        return gravarSaida(c, Autor.IA, Tipo.TEXTO, textoRenderizado, null, wamid);
+    }
+
     private Mensagem gravarSaida(Conversa c, Autor autor, Tipo tipo, String texto, String midiaUrl, String wamid) {
         Mensagem m = new Mensagem();
         m.setConversaId(c.getId());

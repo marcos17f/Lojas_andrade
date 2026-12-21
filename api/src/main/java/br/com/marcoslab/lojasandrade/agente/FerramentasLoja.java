@@ -6,6 +6,10 @@ import br.com.marcoslab.lojasandrade.agenda.RegraVaga;
 import br.com.marcoslab.lojasandrade.agenda.UnidadeController.RegraVagaRepository;
 import br.com.marcoslab.lojasandrade.agenda.UnidadeController.UnidadeRepository;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.AgendadoInfo;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.GarantiaInfo;
+import br.com.marcoslab.lojasandrade.cliente.ClienteController;
+import br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository;
+import br.com.marcoslab.lojasandrade.garantia.GarantiaRepository;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.Ferramentas;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.MidiaInfo;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.OrcamentoInfo;
@@ -38,10 +42,13 @@ public class FerramentasLoja implements Ferramentas {
     private final ArtigoRepository artigos;
     private final MidiaRepository midias;
     private final EstoqueService estoque;
+    private final ClienteRepository clientes;
+    private final GarantiaRepository garantias;
     private final Clock clock;
 
     public FerramentasLoja(UnidadeRepository unidades, RegraVagaRepository regras, AgendaService agenda, AgendamentoService agendamentos,
-                           PrecoService precos, ArtigoRepository artigos, MidiaRepository midias, EstoqueService estoque, Clock clock) {
+                           PrecoService precos, ArtigoRepository artigos, MidiaRepository midias, EstoqueService estoque, ClienteRepository clientes,
+                           GarantiaRepository garantias, Clock clock) {
         this.unidades = unidades;
         this.regras = regras;
         this.agenda = agenda;
@@ -50,6 +57,8 @@ public class FerramentasLoja implements Ferramentas {
         this.artigos = artigos;
         this.midias = midias;
         this.estoque = estoque;
+        this.clientes = clientes;
+        this.garantias = garantias;
         this.clock = clock;
     }
 
@@ -73,6 +82,26 @@ public class FerramentasLoja implements Ferramentas {
     public AgendadoInfo agendar(Long unidadeId, String nome, String whatsapp, String marca, String modelo, String defeito, LocalDateTime inicio) {
         var r = agendamentos.agendar(unidadeId, nome, whatsapp, marca, modelo, defeito, inicio);
         return new AgendadoInfo(r.agendamento().getId(), r.numeroOs());
+    }
+
+    @Override
+    public void cancelar(Long agendamentoId) {
+        agendamentos.cancelar(agendamentoId);
+    }
+
+    @Override
+    public void remarcar(Long agendamentoId, LocalDateTime novoInicio) {
+        agendamentos.remarcar(agendamentoId, novoInicio);
+    }
+
+    /** As garantias do cliente com esse telefone, da mais recente para a mais antiga. */
+    @Override
+    public List<GarantiaInfo> garantias(String whatsapp) {
+        String digitos = ClienteController.normalizarTelefone(whatsapp);
+        if (digitos == null) return List.of();
+        return clientes.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(digitos))
+                .map(c -> garantias.findByClienteIdOrderByFimDesc(c.getId()).stream().map(g -> new GarantiaInfo(g.getDescricao(), g.getFim())).toList())
+                .orElse(List.of());
     }
 
     @Override

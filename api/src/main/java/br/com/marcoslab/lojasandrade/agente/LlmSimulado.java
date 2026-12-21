@@ -41,6 +41,7 @@ public class LlmSimulado implements Llm {
         else if (tem(t, "ja ficou pronto|ficou pronto|meu aparelho ja|como esta o meu|status do|ja consertaram|ja arrumaram|ja deu pra pegar")) intencao = Intencao.STATUS_APARELHO;
         else if (tem(t, "remarcar|trocar o horario|mudar o horario|outro horario|adiar|antecipar")) intencao = Intencao.REMARCAR;
         else if (tem(t, "cancelar|desmarcar")) intencao = Intencao.CANCELAR;
+        else if (tem(t, "(^|\\W)(confirmado|confirmo|estarei la|pode deixar|vou sim)(\\W|$)")) intencao = Intencao.CONFIRMAR;
         else if (tem(t, "igreja|religi|politic|futebol|bitcoin|namorad|piada|receita de|previsao do tempo|horoscopo|jogo do bicho|eleicao")) intencao = Intencao.FORA_ESCOPO;
         else if (tem(t, "quanto|valor|preco|custa|orcamento|sai por quanto")) intencao = Intencao.PRECO;
         else if (tem(t, "pelicula|capinha|capa |carregador|fone|caixa de som|cabo |comprar|comprar um|tem .*novo")
@@ -95,7 +96,8 @@ public class LlmSimulado implements Llm {
         }
 
         String produto = intencao == Intencao.PRODUTO ? p.mensagem().strip() : null;
-        return new ResultadoExtracao(new Extracao(intencao, aparelho, modelo, defeito, unidade, nome, aceitou, escolha, produto), Uso.ZERO);
+        Boolean antecipar = intencao == Intencao.REMARCAR && tem(t, "antecipar|mais cedo|adiantar") ? Boolean.TRUE : null;
+        return new ResultadoExtracao(new Extracao(intencao, aparelho, modelo, defeito, unidade, nome, aceitou, escolha, produto, antecipar), Uso.ZERO);
     }
 
     private static String capitalizar(String s) {

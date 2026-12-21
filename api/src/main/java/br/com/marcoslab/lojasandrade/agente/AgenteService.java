@@ -31,6 +31,7 @@ import br.com.marcoslab.lojasandrade.crm.Mensagem.Direcao;
 import br.com.marcoslab.lojasandrade.crm.Mensagem.Status;
 import br.com.marcoslab.lojasandrade.crm.Mensagem.Tipo;
 import br.com.marcoslab.lojasandrade.crm.MensagemRecebida;
+import br.com.marcoslab.lojasandrade.followup.FollowupService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
@@ -81,6 +82,7 @@ public class AgenteService {
     private final Llm llm;
     private final FerramentasLoja ferramentas;
     private final ProcessadorDeMidia midia;
+    private final FollowupService followups;
     private final ObjectMapper json;
     private final long debounceMs;
     private final long atrasoBalaoMs;
@@ -97,7 +99,7 @@ public class AgenteService {
 
     public AgenteService(ConfigRepository config, RunRepository runs, ConversaRepository conversas, MensagemRepository mensagens, CardRepository cards,
                          ColunaRepository colunas, TagRepository tags, CampoRepository campos, CrmService crm, Llm llm, FerramentasLoja ferramentas,
-                         ProcessadorDeMidia midia, ObjectMapper json, @Value("${app.agente.debounce-ms:5000}") long debounceMs,
+                         ProcessadorDeMidia midia, FollowupService followups, ObjectMapper json, @Value("${app.agente.debounce-ms:5000}") long debounceMs,
                          @Value("${app.agente.atraso-balao-ms:900}") long atrasoBalaoMs) {
         this.config = config;
         this.runs = runs;
@@ -111,6 +113,7 @@ public class AgenteService {
         this.llm = llm;
         this.ferramentas = ferramentas;
         this.midia = midia;
+        this.followups = followups;
         this.json = json;
         this.debounceMs = debounceMs;
         this.atrasoBalaoMs = atrasoBalaoMs;
@@ -264,6 +267,10 @@ public class AgenteService {
                 crm.aguardarEquipe(conversaId, "A agente concluiu o atendimento: aguardando a equipe");
             }
             run.setMensagemId(novas.get(novas.size() - 1).getId());
+            boolean esperaResposta = decisao.handoff() == null && !decisao.aguardandoHumano() && estado.passo != Roteiro.Passo.HUMANO && estado.passo != Roteiro.Passo.FIM_NAO
+                    && !decisao.saidas().isEmpty();
+            if (esperaResposta) followups.reengajar(conversaId);
+            else followups.cancelarReengajamento(conversaId);
         } catch (Exception e) {
             run.setErro(e.getClass().getSimpleName() + ": " + e.getMessage());
             estado.erros++;
@@ -369,6 +376,8 @@ public class AgenteService {
                     if (!todas.isEmpty() && todas.get(0).getId().equals(card.getColunaId())) coluna(a.a()).ifPresent(col -> crm.mover(card, col, quem));
                 }
                 case "MOVER" -> coluna(a.a()).ifPresent(col -> crm.mover(card, col, quem));
+                case "AGENDOU", "REMARCOU" -> followups.agendarLembretes(Long.valueOf(a.a()));
+                case "CANCELOU" -> followups.cancelarDoAgendamento(Long.valueOf(a.a()));
                 case "TAG" -> tags.findByNome(a.a()).ifPresent(t -> crm.aplicarTag(card, t));
                 case "TEMPERATURA" -> TAGS_TEMPERATURA.forEach(nome -> tags.findByNome(nome).ifPresent(t -> {
                     if (nome.equals(a.a())) crm.aplicarTag(card, t);

@@ -57,3 +57,9 @@ app:
     transcricao-url: ${AGENTE_TRANSCRICAO_URL:https://api.openai.com}
     transcricao-api-key: ${AGENTE_TRANSCRICAO_API_KEY:}
     transcricao-modelo: ${AGENTE_TRANSCRICAO_MODELO:whisper-1}
+    # Link do Google Meu Negócio para o pós-venda pedir avaliação.
+    link-avaliacao: ${AGENTE_LINK_AVALIACAO:}
+  followup:
+    # Lembretes, reengajamento, falta e pós-venda. Só rodam com a agente ligada e fora do modo sombra.
+    cron: ${FOLLOWUP_CRON:0/30 * * * * *}
+    pos-venda-dias: ${FOLLOWUP_POS_VENDA_DIAS:3}

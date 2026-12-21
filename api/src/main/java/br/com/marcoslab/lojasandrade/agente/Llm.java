@@ -9,7 +9,7 @@ import java.util.List;
  */
 public interface Llm {
 
-    enum Intencao { ATENDIMENTO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR }
+    enum Intencao { ATENDIMENTO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR }
 
     /** Um item da conversa recente (cliente = true, agente ou equipe = false). */
     record Turno(boolean cliente, String texto) {
@@ -20,9 +20,9 @@ public interface Llm {
 
     /** Tudo que o cliente informou nesta mensagem; {@code null} onde a mensagem não diz nada. */
     record Extracao(Intencao intencao, String aparelho, String modelo, String defeito, String unidade, String nome, Boolean aceitou,
-                    String escolhaHorario, String produto) {
+                    String escolhaHorario, String produto, Boolean antecipar) {
         public static Extracao vazia() {
-            return new Extracao(Intencao.ATENDIMENTO, null, null, null, null, null, null, null, null);
+            return new Extracao(Intencao.ATENDIMENTO, null, null, null, null, null, null, null, null, null);
         }
     }
 

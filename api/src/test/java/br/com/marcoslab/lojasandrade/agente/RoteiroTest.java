@@ -5,6 +5,7 @@ import br.com.marcoslab.lojasandrade.agente.Roteiro.AgendadoInfo;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.Config;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.Decisao;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.Estado;
+import br.com.marcoslab.lojasandrade.agente.Roteiro.GarantiaInfo;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.MidiaInfo;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.OrcamentoInfo;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.Passo;
@@ -14,6 +15,7 @@ import br.com.marcoslab.lojasandrade.erro.Erros;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -56,6 +58,9 @@ class RoteiroTest {
         List<MidiaInfo> prova = List.of(new MidiaInfo("https://exemplo.test/aval1.jpg", null));
         List<MidiaInfo> fachada = List.of(new MidiaInfo("https://exemplo.test/fachada.jpg", null));
         final List<LocalDateTime> agendados = new ArrayList<>();
+        final List<Long> cancelados = new ArrayList<>();
+        final List<LocalDateTime> remarcados = new ArrayList<>();
+        List<GarantiaInfo> garantias = List.of();
 
         @Override
         public List<UnidadeInfo> unidades() {
@@ -79,6 +84,21 @@ class RoteiroTest {
             if (!temVaga(id, inicio)) throw new Erros.Conflito("sem vaga");
             agendados.add(inicio);
             return new AgendadoInfo(77L, "OS-00077");
+        }
+
+        @Override
+        public void cancelar(Long agendamentoId) {
+            cancelados.add(agendamentoId);
+        }
+
+        @Override
+        public void remarcar(Long agendamentoId, LocalDateTime novo) {
+            remarcados.add(novo);
+        }
+
+        @Override
+        public List<GarantiaInfo> garantias(String whatsapp) {
+            return garantias;
         }
 
         @Override
@@ -150,6 +170,15 @@ class RoteiroTest {
 
         boolean fez(String tipo, String a) {
             return ultima.acoes().stream().anyMatch(x -> x.tipo().equals(tipo) && a.equals(x.a()));
+        }
+
+        /** Conversa completa até o agendamento no primeiro horário (10:00 do dia 22). */
+        Sim agendada() {
+            ateOsHorarios();
+            diz("o primeiro");
+            assertEquals(Passo.HUMANO, e.passo);
+            assertEquals(77L, e.agendamentoId);
+            return this;
         }
 
         /** Leva a conversa até o passo dos horários, para os testes que começam dali. */
@@ -421,6 +450,63 @@ class RoteiroTest {
         assertFalse(s.texto().contains("R$"));
         assertTrue(s.texto().contains("equipe"));
         assertTrue(d.acoes().isEmpty(), "a tag e a pausa são aplicadas pelo serviço, não duplicadas aqui");
+    }
+
+
+    // ---------- depois do agendamento ----------
+
+    @Test
+    void remarcarOferecePoucasVagasEOutroHorarioEntraNoLugar() {
+        Sim s = nova().agendada();
+        s.diz("preciso remarcar");
+        assertEquals(Passo.REMARCAR, s.e.passo);
+        assertTrue(s.texto().contains("11:00") && !s.texto().contains("10:00"), "não oferece o horário que ele já tem: " + s.texto());
+        s.diz("o primeiro");
+        assertEquals(List.of(U1_B), s.f.remarcados);
+        assertEquals(Passo.HUMANO, s.e.passo);
+        assertEquals(U1_B.toString(), s.e.agendadoPara);
+        assertTrue(s.ultima.acoes().stream().anyMatch(a -> a.tipo().equals("REMARCOU") && a.a().equals("77")));
+        assertTrue(s.texto().contains("Remarcado") && s.texto().trim().endsWith("Fica bom pra você?"));
+    }
+
+    @Test
+    void anteciparSemHorarioMaisCedoDizQueNaoHaEMantemOAgendamento() {
+        Sim s = nova().agendada();
+        s.diz("dá pra antecipar meu horário?");
+        assertTrue(s.texto().contains("Não tenho horário livre antes"), s.texto());
+        assertEquals(Passo.HUMANO, s.e.passo);
+        assertTrue(s.f.remarcados.isEmpty() && s.f.cancelados.isEmpty());
+    }
+
+    @Test
+    void cancelarLiberaOHorarioEMarcaOCardComoNaoFechado() {
+        Sim s = nova().agendada();
+        s.diz("quero cancelar");
+        assertEquals(List.of(77L), s.f.cancelados);
+        assertEquals(Passo.FIM_NAO, s.e.passo);
+        assertNull(s.e.agendamentoId);
+        assertTrue(s.ultima.acoes().stream().anyMatch(a -> a.tipo().equals("CANCELOU") && a.a().equals("77")));
+        assertTrue(s.fez("MOVER", "Não fechado"));
+    }
+
+    @Test
+    void confirmarPresencaAgradeceEGuardaNoCard() {
+        Sim s = nova().agendada();
+        s.diz("Confirmado");
+        assertTrue(s.texto().contains("te esperamos"));
+        assertTrue(s.ultima.acoes().stream().anyMatch(a -> a.tipo().equals("CAMPO") && a.a().equals("Presença confirmada")));
+        assertEquals(Passo.HUMANO, s.e.passo);
+    }
+
+    @Test
+    void garantiaLocalizadaInformaSomenteOQueEstaNoCadastroEPassaParaAEquipe() {
+        Sim s = nova();
+        s.f.garantias = List.of(new GarantiaInfo("Troca de tela", LocalDate.of(2027, 3, 1)), new GarantiaInfo("Bateria", LocalDate.of(2026, 1, 10)));
+        Decisao d = s.diz("meu celular ainda está na garantia?");
+        assertTrue(s.texto().contains("Troca de tela — garantia até 01/03/2027 (vigente)"), s.texto());
+        assertTrue(s.texto().contains("Bateria — garantia até 10/01/2026 (vencida)"));
+        assertEquals("garantia localizada: a equipe acompanha", d.handoff());
+        assertTrue(s.fez("MOVER", "Garantia"));
     }
 
     // ---------- escopo e horário ----------
