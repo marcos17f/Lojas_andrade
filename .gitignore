@@ -9,3 +9,7 @@ test-results/
 playwright-report/
 *.log
 *.tsbuildinfo
+
+# chave da IA para testes reais (nunca vai para o Git)
+.chave-anthropic.local
+*.local
