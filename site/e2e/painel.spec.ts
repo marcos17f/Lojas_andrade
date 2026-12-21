@@ -7,7 +7,14 @@ async function entrar(page: Page) {
   await page.getByRole("button", { name: "Entrar" }).click();
 }
 
-const aba = (page: Page, nome: string) => page.getByRole("navigation", { name: "Menu do painel" }).getByRole("button", { name: nome });
+const nomes: Record<string, string> = { "Início": "Dashboard", "Venda rápida": "Caixa", Financeiro: "Relatórios", Lembretes: "Tarefas" };
+const aba = (page: Page, nome: string) => ({
+  click: async () => {
+    const menu = page.getByRole("button", { name: "Abrir menu" });
+    if (await menu.isVisible()) await menu.click();
+    await page.getByRole("navigation", { name: "Menu do painel" }).getByRole("button", { name: nomes[nome] ?? nome, exact: false }).first().click();
+  },
+});
 
 test("login entra e o início mostra as garantias vencendo", async ({ page }) => {
   await entrar(page);

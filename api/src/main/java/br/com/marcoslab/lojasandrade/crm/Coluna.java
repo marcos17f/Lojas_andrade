@@ -21,6 +21,11 @@ public class Coluna {
     private String info;
     @Column(nullable = false)
     private int posicao;
+    /** Cor da barra no topo da coluna (#rrggbb). */
+    private String cor;
+    /** Coluna de uma unidade específica (ex.: "Retirado em loja – Centro"). */
+    @Column(name = "unidade_id")
+    private Long unidadeId;
 
     public Long getId() { return id; }
     public Long getFunilId() { return funilId; }
@@ -29,6 +34,10 @@ public class Coluna {
     public void setNome(String v) { nome = v; }
     public String getInfo() { return info; }
     public void setInfo(String v) { info = v; }
+    public String getCor() { return cor; }
+    public void setCor(String v) { cor = v; }
+    public Long getUnidadeId() { return unidadeId; }
+    public void setUnidadeId(Long v) { unidadeId = v; }
     public int getPosicao() { return posicao; }
     public void setPosicao(int v) { posicao = v; }
 }

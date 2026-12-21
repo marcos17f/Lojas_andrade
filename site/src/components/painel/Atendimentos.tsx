@@ -10,7 +10,7 @@ const ATUALIZA_MS = 15_000;
 const CAMPOS_PADRAO = ["Tipo de equipamento", "Data de agendamento"];
 
 /** "há 5 min", "há 3 h", "há 2 d". */
-function desde(iso: string): string {
+export function desde(iso: string): string {
   const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
   if (min < 1) return "agora";
   if (min < 60) return `há ${min} min`;
@@ -18,152 +18,38 @@ function desde(iso: string): string {
   return `há ${Math.round(min / 1440)} d`;
 }
 
-function hora(iso: string): string {
+export function hora(iso: string): string {
   const d = new Date(iso);
   const hoje = new Date().toDateString() === d.toDateString();
   const h = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   return hoje ? h : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${h}`;
 }
 
-function Etiqueta({ tag }: { tag: TagKanban }) {
+const PASTEL: Record<string, [string, string]> = {
+  Oficial: ["#e5e7eb", "#374151"],
+  Suporte: ["#f3e3c3", "#7a5a1e"],
+  Agendado: ["#e0e0fb", "#3730a3"],
+  "Não qualificado": ["#f6f3b0", "#6b5a00"],
+  "Não fechado": ["#fbd0d0", "#991b1b"],
+  "IA Pausada": ["#e9e3fb", "#5b21b6"],
+  "Lead Quente": ["#ddd9f7", "#3730a3"],
+  "Lead Morno": ["#ddd9f7", "#3730a3"],
+  "Lead Frio": ["#ddd9f7", "#3730a3"],
+};
+
+/** Cores da pílula: as da referência para as etiquetas conhecidas; as outras derivam da cor cadastrada. */
+export function estiloTag(nome: string, cor: string): { backgroundColor: string; color: string } {
+  if (nome.startsWith("Retirado em loja")) return { backgroundColor: "#d5efb4", color: "#3f6212" };
+  const p = PASTEL[nome];
+  if (p) return { backgroundColor: p[0], color: p[1] };
+  return { backgroundColor: `color-mix(in srgb, ${cor} 22%, white)`, color: `color-mix(in srgb, ${cor} 85%, black)` };
+}
+
+export function Etiqueta({ tag }: { tag: TagKanban }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-bold">
-      <i aria-hidden className="size-2 rounded-full" style={{ backgroundColor: tag.cor }} />
+    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-4" style={estiloTag(tag.nome, tag.cor)}>
       {tag.nome}
     </span>
-  );
-}
-
-/** Quadro de atendimentos: o funil de conversas de WhatsApp. Atualiza sozinho a cada 15 s. */
-export function Atendimentos() {
-  const [quadro, setQuadro] = useState<Quadro | null>(null);
-  const [tags, setTags] = useState<TagKanban[]>([]);
-  const [erro, setErro] = useState("");
-  const [busca, setBusca] = useState("");
-  const [aberto, setAberto] = useState<number | null>(null);
-  const [novo, setNovo] = useState<"card" | "coluna" | null>(null);
-
-  const carregar = useCallback(() => {
-    api
-      .quadro()
-      .then((q) => {
-        setQuadro(q);
-        setErro("");
-      })
-      .catch((e) => setErro(msgErro(e)));
-  }, []);
-
-  useEffect(() => {
-    carregar();
-    api.tagsKanban().then(setTags).catch(() => undefined);
-    const t = setInterval(carregar, ATUALIZA_MS);
-    return () => clearInterval(t);
-  }, [carregar]);
-
-  if (!quadro) return <Carregando erro={erro} />;
-
-  const q = busca.trim().toLowerCase();
-  const digitos = q.replace(/\D/g, "");
-  const combina = (c: CardKanban) => !q || c.nome.toLowerCase().includes(q) || (digitos !== "" && c.whatsapp.includes(digitos));
-  const cardAberto = quadro.colunas.flatMap((c) => c.cards).find((c) => c.id === aberto) ?? null;
-
-  return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <Titulo sub="Conversas de WhatsApp e funil de vendas">Atendimentos</Titulo>
-        <div className="flex flex-wrap gap-2">
-          <button className="btn btn-blue !min-h-11" onClick={() => setNovo(novo === "card" ? null : "card")}>+ Novo card</button>
-          <button className="btn btn-line !min-h-11" onClick={() => setNovo(novo === "coluna" ? null : "coluna")}>+ Nova coluna</button>
-        </div>
-      </div>
-
-      <input className={inputCls} type="search" placeholder="Buscar por nome ou telefone" aria-label="Buscar atendimento" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      <Aviso texto={erro} />
-      {novo === "card" && <FormNovoCard pronto={() => { setNovo(null); carregar(); }} />}
-      {novo === "coluna" && <FormNovaColuna pronto={() => { setNovo(null); carregar(); }} />}
-
-      <div className="flex items-start gap-3 overflow-x-auto pb-3" aria-label="Colunas do funil">
-        {quadro.colunas.map((col) => {
-          const cards = col.cards.filter(combina);
-          return (
-            <section key={col.id} aria-label={col.nome} className="w-[280px] shrink-0 rounded-2xl bg-sky/40 p-3">
-              <header className="mb-2 flex items-baseline justify-between gap-2">
-                <h2 className="font-display text-base leading-tight">{col.nome}</h2>
-                <span className="text-xs font-bold text-ink/70">{col.quantidade}</span>
-              </header>
-              <p className="mb-2 text-xs text-ink/60">Total: {brl(col.total)}</p>
-              <ul className="grid max-h-[62vh] gap-2 overflow-y-auto">
-                {cards.map((c) => (
-                  <li key={c.id}>
-                    <button onClick={() => setAberto(c.id)} className="card w-full p-3 text-left">
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="font-bold">{c.nome}</span>
-                        <span className="shrink-0 text-[11px] text-ink/60">{desde(c.atualizadoEm)}</span>
-                      </span>
-                      <span className="block text-xs text-ink/70">{formatarTelefone(c.whatsapp)} · Ticket #{c.ticket}</span>
-                      {c.valor !== null && <span className="mt-1 block text-sm font-bold">{brl(c.valor)}</span>}
-                      {c.resumo && <span className="mt-1 line-clamp-2 block text-xs text-ink/70">{c.resumo}</span>}
-                      {c.tags.length > 0 && (
-                        <span className="mt-2 flex flex-wrap gap-1">
-                          {c.tags.map((t) => <Etiqueta key={t.id} tag={t} />)}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-                {cards.length === 0 && <li className="text-xs text-ink/50">Nenhum card.</li>}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
-
-      {cardAberto && <Conversa key={cardAberto.id} card={cardAberto} quadro={quadro} tags={tags} fechar={() => setAberto(null)} mudou={carregar} />}
-    </div>
-  );
-}
-
-function FormNovoCard({ pronto }: { pronto: () => void }) {
-  const [nome, setNome] = useState("");
-  const [whatsapp, setWhatsapp] = useState("");
-  const [erro, setErro] = useState("");
-  async function salvar(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await api.novoCard({ nome, whatsapp });
-      pronto();
-    } catch (x) {
-      setErro(msgErro(x));
-    }
-  }
-  return (
-    <form onSubmit={salvar} className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-      <Campo rotulo="Nome do cliente"><input className={inputCls} value={nome} onChange={(e) => setNome(e.target.value)} required /></Campo>
-      <Campo rotulo="WhatsApp com DDD"><input className={inputCls} inputMode="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} required /></Campo>
-      <button className="btn btn-blue">Criar card</button>
-      <div className="sm:col-span-3"><Aviso texto={erro} /></div>
-    </form>
-  );
-}
-
-function FormNovaColuna({ pronto }: { pronto: () => void }) {
-  const [nome, setNome] = useState("");
-  const [erro, setErro] = useState("");
-  async function salvar(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await api.novaColuna({ nome });
-      pronto();
-    } catch (x) {
-      setErro(msgErro(x));
-    }
-  }
-  return (
-    <form onSubmit={salvar} className="card grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-end">
-      <Campo rotulo="Nome da coluna"><input className={inputCls} value={nome} onChange={(e) => setNome(e.target.value)} required /></Campo>
-      <button className="btn btn-blue">Criar coluna</button>
-      <div className="sm:col-span-2"><Aviso texto={erro} /></div>
-    </form>
   );
 }
 
@@ -187,7 +73,7 @@ function Balao({ item }: { item: ItemTimeline }) {
 }
 
 /** Painel da conversa: linha do tempo, resposta, aceitar atendimento e dados do card. */
-function Conversa({ card, quadro, tags, fechar, mudou }: { card: CardKanban; quadro: Quadro; tags: TagKanban[]; fechar: () => void; mudou: () => void }) {
+export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos }: { card: CardKanban; quadro: Quadro; tags: TagKanban[]; fechar: () => void; mudou: () => void; detalhesAbertos?: boolean }) {
   const [conversa, setConversa] = useState<ConversaKanban | null>(null);
   const [itens, setItens] = useState<ItemTimeline[]>([]);
   const [texto, setTexto] = useState("");
@@ -286,7 +172,7 @@ function Conversa({ card, quadro, tags, fechar, mudou }: { card: CardKanban; qua
           </label>
         </div>
 
-        <details className="border-b border-line p-3">
+        <details open={detalhesAbertos} className="border-b border-line p-3">
           <summary className="cursor-pointer text-sm font-bold">Detalhes do card</summary>
           <div className="mt-3 grid gap-3">
             <Campo rotulo="Valor (R$)"><input className={inputCls} inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="vazio até fechar o orçamento" /></Campo>

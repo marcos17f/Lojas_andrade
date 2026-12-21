@@ -70,6 +70,22 @@ public class CrmService {
         this.clock = clock;
     }
 
+    /** Avisa as telas abertas (tempo real) que o quadro mudou. */
+    public void avisarQuadro() {
+        eventos.publishEvent(new QuadroMudou());
+    }
+
+    @Transactional
+    public void marcarLida(Long conversaId) {
+        conversas.findById(conversaId).ifPresent(c -> {
+            if (c.isNaoLida()) {
+                c.setNaoLida(false);
+                conversas.save(c);
+                avisarQuadro();
+            }
+        });
+    }
+
     public Funil funilPadrao() {
         return funis.findFirstByOrderByIdAsc().orElseThrow(() -> new Erros.NaoEncontrado("Funil não configurado."));
     }
@@ -83,6 +99,7 @@ public class CrmService {
         if (existente.isPresent()) {
             Conversa c = existente.get();
             if (c.getNome() == null && nome != null && !nome.isBlank()) c.setNome(nome.trim());
+            if (cards.findByConversaId(c.getId()).isEmpty()) criarCard(c);
             return c;
         }
         Conversa nova = new Conversa();
@@ -92,14 +109,19 @@ public class CrmService {
         clientes.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(digitos)).ifPresent(cl -> nova.setClienteId(cl.getId()));
         Conversa c = conversas.save(nova);
 
+        criarCard(c);
+        evento(c.getId(), "Lead criado");
+        return c;
+    }
+
+    private void criarCard(Conversa c) {
         Coluna primeira = colunas.findByFunilIdOrderByPosicao(funilPadrao().getId()).stream().findFirst()
                 .orElseThrow(() -> new Erros.NaoEncontrado("O funil não tem colunas."));
         Card card = new Card();
         card.setConversaId(c.getId());
         card.setColunaId(primeira.getId());
         cards.save(card);
-        evento(c.getId(), "Lead criado");
-        return c;
+        avisarQuadro();
     }
 
     /** Guarda a mensagem do cliente uma só vez por wamid e renova a janela de 24 h. */
@@ -123,9 +145,11 @@ public class CrmService {
         m = mensagens.save(m);
 
         c.setUltimaMensagemEm(m.getCriadaEm());
+        c.setNaoLida(true);
         c.setJanelaExpiraEm(m.getCriadaEm().plus(JANELA));
         conversas.save(c);
         tocar(c.getId());
+        avisarQuadro();
         eventos.publishEvent(new MensagemRecebida(c.getId(), m.getId()));
         return new Registro(c, m, true);
     }
@@ -274,6 +298,7 @@ public class CrmService {
             card.setColunaId(destino.getId());
             card.setAtualizadoEm(agora());
             cards.save(card);
+            avisarQuadro();
             evento(card.getConversaId(), "Movido para a etapa " + destino.getNome() + (quem == null ? "" : " por " + quem));
         }
         return card;
@@ -283,12 +308,14 @@ public class CrmService {
     public void aplicarTag(Card card, Tag tag) {
         if (cardTags.findByCardIdAndTagId(card.getId(), tag.getId()).isEmpty()) cardTags.save(new CardTag(card.getId(), tag.getId()));
         tocar(card.getConversaId());
+        avisarQuadro();
     }
 
     @Transactional
     public void removerTag(Card card, Tag tag) {
         cardTags.findByCardIdAndTagId(card.getId(), tag.getId()).ifPresent(cardTags::delete);
         tocar(card.getConversaId());
+        avisarQuadro();
     }
 
     /** Passagem para humano: a IA não responde mais nessa conversa até alguém retomar. */
@@ -300,6 +327,7 @@ public class CrmService {
         cards.findByConversaId(c.getId()).ifPresent(card ->
                 tags.findByNome(TAG_IA_PAUSADA).ifPresent(t -> aplicarTag(card, t)));
         evento(c.getId(), "IA pausada: " + motivo);
+        avisarQuadro();
     }
 
     @Transactional
@@ -309,6 +337,7 @@ public class CrmService {
         cards.findByConversaId(c.getId()).ifPresent(card ->
                 tags.findByNome(TAG_IA_PAUSADA).ifPresent(t -> removerTag(card, t)));
         evento(c.getId(), "IA retomada por " + quem);
+        avisarQuadro();
     }
 
     private void tocar(Long conversaId) {

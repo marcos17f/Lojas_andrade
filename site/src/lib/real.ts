@@ -77,9 +77,61 @@ export const real: Dados = {
   publicoCampanha: () => get("/api/campanhas/publico"),
   campanhas: () => get("/api/campanhas"),
   criarCampanha: (c) => post("/api/campanhas", c),
-  quadro: () => get("/api/funis/padrao/quadro"),
+  funis: () => get("/api/funis"),
+  quadro: (funilId) => get(funilId ? `/api/funis/${funilId}/quadro` : "/api/funis/padrao/quadro"),
+  criarFunil: (nome) => post("/api/funis", { nome }),
+  modeloAssistencia: () => post("/api/funis/modelo-assistencia", undefined),
   novoCard: (c) => post("/api/cards", c),
-  moverCard: (id, colunaId) => put(`/api/cards/${id}/mover`, { colunaId }),
+  moverCard: (id, colunaId, indice) => put(`/api/cards/${id}/mover`, { colunaId, indice }),
+  atribuirCard: (id, responsavel) => put(`/api/cards/${id}/responsavel`, { responsavel }),
+  async excluirCard(id) {
+    await del(`/api/cards/${id}`);
+  },
+  async marcarLida(conversaId) {
+    await put(`/api/conversas/${conversaId}/lida`, undefined);
+  },
+  async editarColuna(id, c) {
+    await put(`/api/colunas/${id}`, c);
+  },
+  async excluirColuna(id) {
+    await del(`/api/colunas/${id}`);
+  },
+  async moverColuna(id, indice) {
+    await put(`/api/colunas/${id}/mover`, { indice });
+  },
+  escutarQuadro(aoMudar) {
+    let parar = false;
+    const ctrl = new AbortController();
+    (async () => {
+      while (!parar) {
+        try {
+          const t = token();
+          const r = await fetch(BASE + "/api/stream", { headers: t ? { Authorization: `Basic ${t}`, Accept: "text/event-stream" } : {}, signal: ctrl.signal });
+          if (!r.ok || !r.body) throw new Error("sem tempo real");
+          const leitor = r.body.getReader();
+          const dec = new TextDecoder();
+          let buf = "";
+          for (;;) {
+            const { done, value } = await leitor.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            for (let i = buf.indexOf("\n\n"); i >= 0; i = buf.indexOf("\n\n")) {
+              const bloco = buf.slice(0, i);
+              buf = buf.slice(i + 2);
+              if (/event:\s*quadro/.test(bloco)) aoMudar();
+            }
+          }
+        } catch {
+          if (parar) return;
+        }
+        await new Promise((ok) => setTimeout(ok, 3000)); // caiu: tenta de novo
+      }
+    })();
+    return () => {
+      parar = true;
+      ctrl.abort();
+    };
+  },
   editarCard: (id, d) => put(`/api/cards/${id}`, d),
   tagsKanban: () => get("/api/tags"),
   alternarTag: (cardId, tagId, aplicar) => (aplicar ? post(`/api/cards/${cardId}/tags/${tagId}`, undefined) : del(`/api/cards/${cardId}/tags/${tagId}`)),
@@ -122,6 +174,13 @@ export const real: Dados = {
   },
   modelosMeta: () => get("/api/agente/modelos"),
   aprovarModelo: (chave, nomeMeta) => put(`/api/agente/modelos/${chave}`, { nomeMeta }),
+  async estadoUi() {
+    return (await get<{ json: string }>("/api/ui/estado")).json;
+  },
+  async salvarEstadoUi(json) {
+    await put("/api/ui/estado", { json });
+  },
+  menuConfig: () => get("/api/ui/menu"),
   estoque: () => get("/api/estoque"),
   definirEstoque: (e) => put("/api/estoque", e),
 };

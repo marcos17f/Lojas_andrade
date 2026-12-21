@@ -68,6 +68,14 @@ public class ConversaController {
         return dto(buscar(id));
     }
 
+    /** A equipe abriu a conversa: some o ponto verde do card. */
+    @PutMapping("/api/conversas/{id}/lida")
+    public ConversaDto lida(@PathVariable Long id) {
+        buscar(id);
+        crm.marcarLida(id);
+        return dto(buscar(id));
+    }
+
     @GetMapping("/api/conversas/{id}/timeline")
     public List<ItemDto> timeline(@PathVariable Long id) {
         buscar(id);

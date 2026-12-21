@@ -1,3 +1,4 @@
+import type { ConfigItem } from "./menu";
 import { demo } from "./demo";
 import { real } from "./real";
 import type {
@@ -20,6 +21,7 @@ import type {
   ConfigAgente,
   EstoqueLinha,
   FinalidadeMidia,
+  FunilKanban,
   MidiaLoja,
   ModeloMeta,
   Metricas,
@@ -75,14 +77,25 @@ export interface Dados {
   campanhas(): Promise<Campanha[]>;
   criarCampanha(c: { titulo: string; texto: string }): Promise<Campanha>;
   // Atendimentos (CRM Kanban)
-  quadro(): Promise<Quadro>;
-  novoCard(c: { nome: string; whatsapp: string }): Promise<CardKanban>;
-  moverCard(id: number, colunaId: number): Promise<CardKanban>;
+  funis(): Promise<FunilKanban[]>;
+  quadro(funilId?: number): Promise<Quadro>;
+  criarFunil(nome: string): Promise<FunilKanban>;
+  modeloAssistencia(): Promise<FunilKanban>;
+  novoCard(c: { nome: string; whatsapp: string; colunaId?: number; valor?: number }): Promise<CardKanban>;
+  moverCard(id: number, colunaId: number, indice?: number): Promise<CardKanban>;
+  atribuirCard(id: number, responsavel: string | null): Promise<CardKanban>;
+  excluirCard(id: number): Promise<void>;
+  marcarLida(conversaId: number): Promise<void>;
+  editarColuna(id: number, c: { nome: string; info: string | null; cor: string | null }): Promise<void>;
+  excluirColuna(id: number): Promise<void>;
+  moverColuna(id: number, indice: number): Promise<void>;
+  /** Tempo real: chama {@code aoMudar} quando algo muda no quadro; devolve a função que para de escutar. */
+  escutarQuadro(aoMudar: () => void): () => void;
   editarCard(id: number, d: { valor: number | null; resumo: string }): Promise<CardKanban>;
   tagsKanban(): Promise<TagKanban[]>;
   alternarTag(cardId: number, tagId: number, aplicar: boolean): Promise<CardKanban>;
   gravarCampos(cardId: number, campos: Record<string, string>): Promise<CardKanban>;
-  novaColuna(c: { nome: string; info?: string }): Promise<void>;
+  novaColuna(c: { nome: string; info?: string; cor?: string; funilId?: number }): Promise<void>;
   conversa(id: number): Promise<ConversaKanban>;
   timeline(id: number): Promise<ItemTimeline[]>;
   responder(id: number, texto: string): Promise<void>;
@@ -111,6 +124,10 @@ export interface Dados {
   removerMidia(id: number): Promise<void>;
   modelosMeta(): Promise<ModeloMeta[]>;
   aprovarModelo(chave: string, nomeMeta: string): Promise<ModeloMeta>;
+  /** Preferências da barra lateral deste usuário (JSON). */
+  estadoUi(): Promise<string>;
+  salvarEstadoUi(json: string): Promise<void>;
+  menuConfig(): Promise<ConfigItem[]>;
   estoque(): Promise<EstoqueLinha[]>;
   definirEstoque(e: EstoqueLinha): Promise<EstoqueLinha>;
 }

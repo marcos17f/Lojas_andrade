@@ -16,6 +16,7 @@ import {
   type Campanha,
   type ArtigoLoja,
   type CardKanban,
+  type FunilKanban,
   type ConfigAgente,
   type EstoqueLinha,
   type MidiaLoja,
@@ -117,7 +118,7 @@ function gerarGarantia(descricao: string, clienteId: number, categoria: Categori
 }
 
 const equipeDemo: Usuario[] = [
-  { id: 1, nome: "Marcos Andrade", login: "dono", papel: "DONO", ativo: true },
+  { id: 1, nome: "Lucas Andrade", login: "dono", papel: "DONO", ativo: true },
   { id: 2, nome: "Carlos (técnico)", login: "carlos", papel: "TECNICO", ativo: true },
   { id: 3, nome: "Ana (balcão)", login: "ana", papel: "ATENDENTE", ativo: true },
 ];
@@ -132,6 +133,8 @@ const dois = (n: number) => String(n).padStart(2, "0");
 const localISO = (d: Date) => `${iso(d)}T${dois(d.getHours())}:${dois(d.getMinutes())}:${dois(d.getSeconds())}`;
 const agoraISO = (minutosAtras = 0) => localISO(new Date(Date.now() - minutosAtras * 60_000));
 
+const CORES_K = ["#4b5563", "#4b5563", "#f97316", "#2563eb", "#2563eb", "#16a34a", "#84cc16", "#16a34a", "#7c3aed", "#f97316", "#a3a635", "#dc2626"];
+const funisK: FunilKanban[] = [{ id: 1, nome: "Atendimento" }];
 const colunasK = [
   "Novo lead",
   "Em atendimento (IA)",
@@ -145,7 +148,7 @@ const colunasK = [
   "Suporte",
   "Não qualificado",
   "Não fechado",
-].map((nome, i) => ({ id: 200 + i, nome, info: null as string | null, posicao: i + 1 }));
+].map((nome, i) => ({ id: 200 + i, funilId: 1, nome, info: null as string | null, posicao: i + 1, cor: CORES_K[i] as string | null, unidadeId: null as number | null }));
 const tagsK: TagKanban[] = [
   { id: 1, nome: "Oficial", cor: "#2563eb" },
   { id: 2, nome: "Lead Quente", cor: "#dc2626" },
@@ -154,11 +157,16 @@ const tagsK: TagKanban[] = [
   { id: 5, nome: "IA Pausada", cor: "#7c3aed" },
   { id: 6, nome: "Não qualificado", cor: "#6b7280" },
   { id: 7, nome: "Não fechado", cor: "#374151" },
+  { id: 8, nome: "Suporte", cor: "#d97706" },
+  { id: 9, nome: "Agendado", cor: "#6366f1" },
+  { id: 10, nome: "Loja 1 (exemplo)", cor: "#6366f1" },
+  { id: 11, nome: "Loja 2 (exemplo)", cor: "#6366f1" },
+  { id: 12, nome: "Retirado em loja", cor: "#16a34a" },
 ];
 const TAG_IA_PAUSADA = 5;
 
-type ConversaDemo = { id: number; nome: string; whatsapp: string; iaPausada: boolean; aguardandoHumano: boolean; itens: ItemTimeline[] };
-type CardDemo = { id: number; conversaId: number; colunaId: number; valor: number | null; resumo: string | null; atualizadoEm: string; tags: number[]; campos: Record<string, string> };
+type ConversaDemo = { id: number; nome: string; whatsapp: string; iaPausada: boolean; aguardandoHumano: boolean; naoLida: boolean; itens: ItemTimeline[] };
+type CardDemo = { id: number; conversaId: number; colunaId: number; valor: number | null; resumo: string | null; atualizadoEm: string; posicao: number | null; responsavel: string | null; tags: number[]; campos: Record<string, string> };
 const convsK: ConversaDemo[] = [];
 const cardsK: CardDemo[] = [];
 
@@ -175,13 +183,14 @@ function itemK(conv: ConversaDemo, autor: ItemTimeline["autor"], texto: string, 
   });
 }
 
-function leadK(nome: string, whatsapp: string, coluna: number, o: { valor?: number; resumo?: string; tags?: number[]; campos?: Record<string, string>; iaPausada?: boolean; conversa: [ItemTimeline["autor"], string, number][] }) {
-  const conv: ConversaDemo = { id: novoId(), nome, whatsapp, iaPausada: o.iaPausada ?? false, aguardandoHumano: false, itens: [] };
+function leadK(nome: string, whatsapp: string, coluna: number, o: { valor?: number; resumo?: string; tags?: number[]; campos?: Record<string, string>; iaPausada?: boolean; responsavel?: string; naoLida?: boolean; conversa: [ItemTimeline["autor"], string, number][] }) {
+  const conv: ConversaDemo = { id: novoId(), nome, whatsapp, iaPausada: o.iaPausada ?? false, aguardandoHumano: false, naoLida: false, itens: [] };
   itemK(conv, "SISTEMA", "Lead criado", (o.conversa[0]?.[2] ?? 0) + 1);
   o.conversa.forEach(([autor, texto, min]) => itemK(conv, autor, texto, min));
   convsK.push(conv);
   const ultima = conv.itens[conv.itens.length - 1];
-  cardsK.push({ id: novoId(), conversaId: conv.id, colunaId: colunasK[coluna].id, valor: o.valor ?? null, resumo: o.resumo ?? null, atualizadoEm: ultima.criadaEm, tags: o.tags ?? [], campos: o.campos ?? {} });
+  conv.naoLida = o.naoLida ?? ultima.autor === "CLIENTE";
+  cardsK.push({ id: novoId(), conversaId: conv.id, colunaId: colunasK[coluna].id, valor: o.valor ?? null, resumo: o.resumo ?? null, atualizadoEm: ultima.criadaEm, posicao: null, responsavel: o.responsavel ?? null, tags: o.tags ?? [], campos: o.campos ?? {} });
 }
 
 leadK("Pedro Lima", "89990000001", 0, { conversa: [["CLIENTE", "Bom dia, tem película pro iPhone 11?", 3]] });
@@ -239,6 +248,32 @@ leadK("Paula Rocha", "89990000006", 6, {
   ],
 });
 
+// ~30 cards de exemplo espalhados pelo funil, com tags, valores, campos e responsáveis (tudo fictício)
+{
+  const nomes = ["Carla Dias", "Rafael Souza", "Imobiliária Gomes", "Tiago Brandão", "Luana Prado", "Car Center", "Débora Nunes", "Marcelo Ramos", "Cassiane Maués", "Denise Lopes", "Júlio Cardoso", "Patrícia Leal",
+    "Fábio Teixeira", "Aline Moura", "Gustavo Reis", "Renata Faria", "Otávio Pinto", "Sônia Barros", "Vitor Camargo", "Helena Duarte", "Bruno Ávila", "Larissa Melo", "Eduardo Costa", "Priscila Vaz", "Sandro Peixoto", "Bianca Rocha"];
+  const equip = ["celular", "notebook", "tablet", "videogame"];
+  const defeitos = ["tela quebrada", "não liga", "bateria", "não carrega", "tela com líquido"];
+  // coluna (índice em colunasK), tag da etapa, valor típico
+  const plano: [number, number | null, number | null][] = [
+    [0, null, null], [0, null, null], [1, null, null], [1, null, null], [2, null, 180], [2, null, 240], [3, 9, null], [3, 9, null], [3, 9, null], [3, 9, null], [3, 9, null],
+    [4, null, 350], [5, null, 280], [5, null, 199.9], [6, 12, 699], [6, 12, 450], [6, 12, 120], [7, null, 320], [8, null, null], [9, 8, null], [9, 8, null], [9, 8, null], [10, 6, null], [10, 6, null], [10, 6, null], [11, 7, null],
+  ];
+  plano.forEach(([col, tagEtapa, valor], i) => {
+    const temp = [2, 3, 4][i % 3];
+    const loja = 10 + (i % 2);
+    leadK(nomes[i], `55899${String(10000000 + i * 193).padStart(8, "0")}`, col, {
+      valor: valor ?? undefined,
+      resumo: `O cliente procurou a loja por causa de ${defeitos[i % defeitos.length]} no ${equip[i % equip.length]}.`,
+      tags: [1, temp, loja, ...(tagEtapa ? [tagEtapa] : [])],
+      campos: { "Tipo de equipamento": equip[i % equip.length], ...(col === 3 ? { "Data de agendamento": "sexta, 26" } : {}), Modelo: "Modelo de exemplo", Defeito: defeitos[i % defeitos.length] },
+      responsavel: i % 4 === 0 ? "Bruno" : i % 5 === 0 ? "Gabriela" : undefined,
+      naoLida: i % 6 === 0,
+      conversa: [["CLIENTE", "Oi, preciso de ajuda com o meu aparelho", 20 + i * 37], ["IA", "Oi! Já te ajudo 😊", 19 + i * 37]],
+    });
+  });
+}
+
 const cardK = (c: CardDemo): CardKanban => {
   const v = convsK.find((x) => x.id === c.conversaId)!;
   return {
@@ -252,6 +287,9 @@ const cardK = (c: CardDemo): CardKanban => {
     atualizadoEm: c.atualizadoEm,
     iaPausada: v.iaPausada,
     aguardandoHumano: v.aguardandoHumano,
+    naoLida: v.naoLida,
+    responsavel: c.responsavel,
+    posicao: c.posicao,
     tags: c.tags.map((id) => tagsK.find((t) => t.id === id)!),
     campos: { ...c.campos },
   };
@@ -502,25 +540,58 @@ export const demo: Dados = {
     camps.push(nova);
     return { ...nova };
   },
-  async quadro() {
-    const colunas = colunasK.map((col) => {
-      const cards = cardsK
-        .filter((c) => c.colunaId === col.id)
-        .sort((a, b) => ultimaK(convsK.find((v) => v.id === b.conversaId)!).localeCompare(ultimaK(convsK.find((v) => v.id === a.conversaId)!)))
-        .map(cardK);
-      return { ...col, total: cards.reduce((s, c) => s + (c.valor ?? 0), 0), quantidade: cards.length, cards };
-    });
-    return structuredClone({ funilId: 1, funil: "Atendimento", colunas });
+  async funis() {
+    return structuredClone(funisK);
   },
-  async novoCard({ nome, whatsapp }) {
+  async quadro(funilId) {
+    const fid = funilId ?? 1;
+    const funil = funisK.find((f) => f.id === fid);
+    if (!funil) throw new ErroApi(404, "Funil não encontrado.");
+    const colunas = colunasK
+      .filter((c) => c.funilId === fid)
+      .sort((a, b) => a.posicao - b.posicao)
+      .map((col) => {
+        const cards = cardsK
+          .filter((c) => c.colunaId === col.id)
+          .sort((a, b) => ultimaK(convsK.find((v) => v.id === b.conversaId)!).localeCompare(ultimaK(convsK.find((v) => v.id === a.conversaId)!)))
+          .map(cardK);
+        return { id: col.id, nome: col.nome, info: col.info, posicao: col.posicao, cor: col.cor, unidadeId: col.unidadeId, total: cards.reduce((t, c) => t + (c.valor ?? 0), 0), quantidade: cards.length, cards };
+      });
+    return structuredClone({ funilId: fid, funil: funil.nome, colunas });
+  },
+  async criarFunil(nome) {
+    if (!nome.trim()) throw new ErroApi(400, "Confira os campos destacados.");
+    const f = { id: novoId(), nome: nome.trim() };
+    funisK.push(f);
+    return { ...f };
+  },
+  async modeloAssistencia() {
+    const f = { id: novoId(), nome: "Assistência técnica" };
+    funisK.push(f);
+    let pos = 1;
+    const nova = (nome: string, cor: string, info: string | null, unidadeId: number | null) => colunasK.push({ id: novoId(), funilId: f.id, nome, info, posicao: pos++, cor, unidadeId });
+    nova("Em aberto", "#4b5563", null, null);
+    nova("Suporte", "#f97316", null, null);
+    nova("Agendado", "#2563eb", null, null);
+    for (const [etapa, cor] of [["Orçamento Enviado", "#f59e0b"], ["Pronto para retirada", "#16a34a"], ["Retirado em loja", "#84cc16"]] as const) {
+      for (const u of unidadesDemo) nova(`${etapa} – ${u.nome}`, cor, `Etapa "${etapa}" da ${u.nome}`, u.id ?? null);
+    }
+    nova("Não qualificado", "#a3a635", null, null);
+    nova("Não fechado", "#dc2626", null, null);
+    return { ...f };
+  },
+  async novoCard({ nome, whatsapp, colunaId, valor }) {
     const digitos = whatsapp.replace(/\D/g, "");
     if (digitos.length < 10) throw new ErroApi(400, "Informe o telefone com DDD.");
     const existente = convsK.find((v) => v.whatsapp === digitos);
     if (existente) return cardK(cardsK.find((c) => c.conversaId === existente.id)!);
     leadK(nome.trim(), digitos, 0, { conversa: [] });
-    return cardK(cardsK[cardsK.length - 1]);
+    const card = cardsK[cardsK.length - 1];
+    if (colunaId && colunasK.some((c) => c.id === colunaId)) card.colunaId = colunaId;
+    if (valor !== undefined) card.valor = valor;
+    return cardK(card);
   },
-  async moverCard(id, colunaId) {
+  async moverCard(id, colunaId, indice) {
     const c = buscarCardK(id);
     const destino = colunasK.find((x) => x.id === colunaId);
     if (!destino) throw new ErroApi(404, "Coluna não encontrada.");
@@ -529,7 +600,48 @@ export const demo: Dados = {
       tocarK(c);
       itemK(buscarConvK(c.conversaId), "SISTEMA", `Movido para a etapa ${destino.nome} por ${atual.login}`);
     }
+    if (indice !== undefined) {
+      const alvo = cardsK
+        .filter((x) => x.colunaId === colunaId && x.id !== c.id)
+        .sort((a, b) => (a.posicao ?? 1e9) - (b.posicao ?? 1e9) || ultimaK(convsK.find((v) => v.id === b.conversaId)!).localeCompare(ultimaK(convsK.find((v) => v.id === a.conversaId)!)));
+      alvo.splice(Math.max(0, Math.min(indice, alvo.length)), 0, c);
+      alvo.forEach((x, i) => (x.posicao = i));
+    }
     return cardK(c);
+  },
+  async atribuirCard(id, responsavel) {
+    const c = buscarCardK(id);
+    c.responsavel = responsavel && responsavel.trim() ? responsavel.trim() : null;
+    return cardK(c);
+  },
+  async excluirCard(id) {
+    const i = cardsK.findIndex((c) => c.id === id);
+    if (i < 0) throw new ErroApi(404, "Card não encontrado.");
+    cardsK.splice(i, 1);
+  },
+  async marcarLida(conversaId) {
+    buscarConvK(conversaId).naoLida = false;
+  },
+  async editarColuna(id, c) {
+    const col = colunasK.find((x) => x.id === id);
+    if (!col) throw new ErroApi(404, "Coluna não encontrada.");
+    if (!c.nome.trim()) throw new ErroApi(400, "Confira os campos destacados.");
+    col.nome = c.nome.trim();
+    col.info = c.info && c.info.trim() ? c.info.trim() : null;
+    col.cor = c.cor;
+  },
+  async excluirColuna(id) {
+    const i = colunasK.findIndex((x) => x.id === id);
+    if (i < 0) throw new ErroApi(404, "Coluna não encontrada.");
+    if (cardsK.some((c) => c.colunaId === id)) throw new ErroApi(409, "A coluna tem cards: mova ou exclua os cards antes.");
+    colunasK.splice(i, 1);
+  },
+  async moverColuna(id, indice) {
+    const col = colunasK.find((x) => x.id === id);
+    if (!col) throw new ErroApi(404, "Coluna não encontrada.");
+    const irmas = colunasK.filter((x) => x.funilId === col.funilId && x.id !== id).sort((a, b) => a.posicao - b.posicao);
+    irmas.splice(Math.max(0, Math.min(indice, irmas.length)), 0, col);
+    irmas.forEach((x, i) => (x.posicao = i + 1));
   },
   async editarCard(id, d) {
     if (d.valor !== null && d.valor < 0) throw new ErroApi(400, "O valor não pode ser negativo.");
@@ -539,6 +651,7 @@ export const demo: Dados = {
     tocarK(c);
     return cardK(c);
   },
+  escutarQuadro: () => () => undefined,
   tagsKanban: () => espera(tagsK),
   async alternarTag(cardId, tagId, aplicar) {
     const c = buscarCardK(cardId);
@@ -554,8 +667,10 @@ export const demo: Dados = {
     }
     return cardK(c);
   },
-  async novaColuna({ nome, info }) {
-    colunasK.push({ id: novoId(), nome: nome.trim(), info: info?.trim() || null, posicao: colunasK.length + 1 });
+  async novaColuna({ nome, info, cor, funilId }) {
+    const fid = funilId ?? 1;
+    const pos = Math.max(0, ...colunasK.filter((c) => c.funilId === fid).map((c) => c.posicao)) + 1;
+    colunasK.push({ id: novoId(), funilId: fid, nome: nome.trim(), info: info?.trim() || null, posicao: pos, cor: cor ?? null, unidadeId: null });
   },
   async conversa(id) {
     return conversaK(buscarConvK(id));
@@ -685,6 +800,19 @@ export const demo: Dados = {
     mod.aprovado = mod.nomeMeta !== null;
     return { ...mod };
   },
+  async estadoUi() {
+    try {
+      return localStorage.getItem("la_ui_estado") ?? "{}";
+    } catch {
+      return "{}";
+    }
+  },
+  async salvarEstadoUi(json) {
+    try {
+      localStorage.setItem("la_ui_estado", json);
+    } catch {}
+  },
+  menuConfig: () => espera([]),
   estoque: () => espera(estoqueDemo),
   async definirEstoque(e) {
     if (e.quantidade < 0) throw new ErroApi(400, "A quantidade não pode ser negativa.");

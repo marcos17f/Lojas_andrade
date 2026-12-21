@@ -93,10 +93,14 @@ export type CardKanban = {
   atualizadoEm: string;
   iaPausada: boolean;
   aguardandoHumano: boolean;
+  naoLida: boolean;
+  responsavel: string | null;
+  posicao: number | null;
   tags: TagKanban[];
   campos: Record<string, string>;
 };
-export type ColunaKanban = { id: number; nome: string; info: string | null; posicao: number; total: number; quantidade: number; cards: CardKanban[] };
+export type ColunaKanban = { id: number; nome: string; info: string | null; posicao: number; cor: string | null; unidadeId: number | null; total: number; quantidade: number; cards: CardKanban[] };
+export type FunilKanban = { id: number; nome: string };
 export type Quadro = { funilId: number; funil: string; colunas: ColunaKanban[] };
 export type ItemTimeline = {
   id: number;

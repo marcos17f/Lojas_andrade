@@ -16,8 +16,8 @@ async function irPara(page: Page, aba: RegExp | string) {
 
 test("rascunho da agente fica marcado e só sai quando o atendente aprova", async ({ page }) => {
   await entrar(page);
-  await irPara(page, /Atendimentos/);
-  await page.getByRole("button", { name: /Maria Souza/ }).click();
+  await irPara(page, /Kanban/);
+  await page.getByLabel("Card de Maria Souza").getByRole("button", { name: "Conversa" }).click();
   const conversa = page.getByRole("dialog");
   await expect(conversa.getByText("rascunho, aguardando aprovação")).toBeVisible();
   await expect(conversa.getByText(/A agente preparou 1 resposta/)).toBeVisible();

@@ -24,6 +24,10 @@ public class Card {
     /** Vazio na entrada do lead; preenchido no fim do ciclo. */
     private BigDecimal valor;
     private String resumo;
+    /** Ordem manual dentro da coluna (só vale quando o quadro está em "Manual"). */
+    private Double posicao;
+    /** Login de quem atende. */
+    private String responsavel;
     @Column(name = "atualizado_em", nullable = false)
     private LocalDateTime atualizadoEm = LocalDateTime.now();
 
@@ -36,6 +40,10 @@ public class Card {
     public void setValor(BigDecimal v) { valor = v; }
     public String getResumo() { return resumo; }
     public void setResumo(String v) { resumo = v; }
+    public Double getPosicao() { return posicao; }
+    public void setPosicao(Double v) { posicao = v; }
+    public String getResponsavel() { return responsavel; }
+    public void setResponsavel(String v) { responsavel = v; }
     public LocalDateTime getAtualizadoEm() { return atualizadoEm; }
     public void setAtualizadoEm(LocalDateTime v) { atualizadoEm = v; }
 }

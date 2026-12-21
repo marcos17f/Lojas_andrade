@@ -516,3 +516,72 @@ select {
     transform: none;
   }
 }
+
+/* Painel no visual de CRM: claro, índigo, cantos de 10 a 12 px, sombras leves (valores aproximados da referência) */
+.petshop.crm {
+  --color-brand: #4338ca;
+  --color-brand-dark: #3730a3;
+  --color-ink: #1f2937;
+  --color-paper: #f3f4f7;
+  --color-sky: #eef2ff;
+  --color-amber: #f59e0b;
+  --color-line: #e5e7eb;
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+.crm .font-display {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.crm .card {
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+.crm input,
+.crm select,
+.crm textarea {
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  background: #fff;
+}
+.crm input:focus,
+.crm select:focus,
+.crm textarea:focus {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.15);
+}
+.crm .btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.crm .btn-blue {
+  background: var(--color-brand);
+  color: #fff;
+}
+.crm .btn-line {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  color: #374151;
+}
+@media (hover: hover) and (pointer: fine) {
+  .crm .btn-line:hover {
+    background: #f9fafb;
+  }
+}
+.rolagem-fina {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+.rolagem-fina::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.rolagem-fina::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 999px;
+}

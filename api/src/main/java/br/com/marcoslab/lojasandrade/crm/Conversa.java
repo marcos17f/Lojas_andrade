@@ -33,6 +33,9 @@ public class Conversa {
     /** Estado do roteiro do agente (E5). */
     @Column(name = "estado_ia")
     private String estadoIa;
+    /** Mensagem do cliente que a equipe ainda não abriu (ponto verde no card). */
+    @Column(name = "nao_lida", nullable = false)
+    private boolean naoLida;
     @Column(name = "ultima_mensagem_em", nullable = false)
     private LocalDateTime ultimaMensagemEm = LocalDateTime.now();
     @Column(name = "criada_em", nullable = false)
@@ -55,6 +58,8 @@ public class Conversa {
     public void setJanelaExpiraEm(LocalDateTime v) { janelaExpiraEm = v; }
     public String getEstadoIa() { return estadoIa; }
     public void setEstadoIa(String v) { estadoIa = v; }
+    public boolean isNaoLida() { return naoLida; }
+    public void setNaoLida(boolean v) { naoLida = v; }
     public LocalDateTime getUltimaMensagemEm() { return ultimaMensagemEm; }
     public void setUltimaMensagemEm(LocalDateTime v) { ultimaMensagemEm = v; }
 }
