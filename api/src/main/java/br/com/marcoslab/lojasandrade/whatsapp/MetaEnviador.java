@@ -1,0 +1,60 @@
+package br.com.marcoslab.lojasandrade.whatsapp;
+
+import br.com.marcoslab.lojasandrade.erro.Erros;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import java.util.List;
+import java.util.Map;
+
+/** Envio pela Cloud API da Meta. Só existe quando há WHATSAPP_ACCESS_TOKEN; sem ele vale o {@link EnviadorSimulado}. */
+@Component
+@ConditionalOnExpression("!'${app.whatsapp.access-token:}'.isEmpty()")
+public class MetaEnviador implements EnviadorWhatsApp {
+
+    private final RestClient http;
+    private final String phoneNumberId;
+
+    public MetaEnviador(@Value("${app.whatsapp.api-base}") String base, @Value("${app.whatsapp.access-token}") String token,
+                        @Value("${app.whatsapp.phone-number-id:}") String phoneNumberId) {
+        this.http = RestClient.builder().baseUrl(base).defaultHeader("Authorization", "Bearer " + token).build();
+        this.phoneNumberId = phoneNumberId;
+    }
+
+    private String enviar(Map<String, Object> corpo) {
+        try {
+            JsonNode r = http.post().uri("/{id}/messages", phoneNumberId).contentType(MediaType.APPLICATION_JSON).body(corpo)
+                    .retrieve().body(JsonNode.class);
+            String wamid = r == null ? "" : r.path("messages").path(0).path("id").asText("");
+            if (wamid.isEmpty()) throw new Erros.Indisponivel("O WhatsApp não confirmou o envio.");
+            return wamid;
+        } catch (RestClientException e) {
+            // o corpo da mensagem não vai para o log (privacidade do cliente)
+            throw new Erros.Indisponivel("Não foi possível enviar pelo WhatsApp agora. Tente de novo em instantes.");
+        }
+    }
+
+    @Override
+    public String enviarTexto(String para, String texto) {
+        return enviar(Map.of("messaging_product", "whatsapp", "to", para, "type", "text", "text", Map.of("body", texto)));
+    }
+
+    @Override
+    public String enviarImagem(String para, String url, String legenda) {
+        Map<String, Object> imagem = legenda == null ? Map.of("link", url) : Map.of("link", url, "caption", legenda);
+        return enviar(Map.of("messaging_product", "whatsapp", "to", para, "type", "image", "image", imagem));
+    }
+
+    @Override
+    public String enviarModelo(String para, String nomeModelo, List<String> parametros) {
+        List<Map<String, String>> params = parametros.stream().map(p -> Map.of("type", "text", "text", p)).toList();
+        Map<String, Object> modelo = Map.of("name", nomeModelo, "language", Map.of("code", "pt_BR"),
+                "components", List.of(Map.of("type", "body", "parameters", params)));
+        return enviar(Map.of("messaging_product", "whatsapp", "to", para, "type", "template", "template", modelo));
+    }
+}

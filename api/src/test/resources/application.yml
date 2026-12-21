@@ -17,3 +17,6 @@ app:
     senha: "{noop}senha-teste"
   lembrete:
     cron: "-"
+  whatsapp:
+    verify-token: token-teste
+    app-secret: segredo-teste

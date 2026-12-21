@@ -42,6 +42,8 @@ public class SegurancaConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/publico/**", "/api/saude", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/publico/garantia").permitAll()
+                        // webhook da Meta: sem login, protegido pela assinatura do corpo
+                        .requestMatchers("/api/whatsapp/webhook").permitAll()
                         // dono: dinheiro, equipe e configurações; atendente: balcão (venda, produtos, campanhas);
                         // técnico: só o que sobra (ordens, clientes, garantias, lembretes, leitura de categorias e da loja)
                         .requestMatchers("/api/usuarios/**", "/api/financeiro/**").hasRole("DONO")

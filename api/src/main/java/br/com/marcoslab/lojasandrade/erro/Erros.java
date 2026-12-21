@@ -27,6 +27,13 @@ public class Erros {
         }
     }
 
+    /** Serviço externo (ex.: WhatsApp da Meta) fora do ar ou recusou; vira 502. */
+    public static class Indisponivel extends RuntimeException {
+        public Indisponivel(String mensagem) {
+            super(mensagem);
+        }
+    }
+
     public static class Conflito extends RuntimeException {
         public Conflito(String mensagem) {
             super(mensagem);
@@ -60,6 +67,11 @@ public class Erros {
     @ExceptionHandler(MuitasTentativas.class)
     public ProblemDetail muitasTentativas(MuitasTentativas e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
+    }
+
+    @ExceptionHandler(Indisponivel.class)
+    public ProblemDetail indisponivel(Indisponivel e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, e.getMessage());
     }
 
     @ExceptionHandler(Conflito.class)

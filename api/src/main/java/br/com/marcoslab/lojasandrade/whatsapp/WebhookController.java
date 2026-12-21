@@ -1,0 +1,41 @@
+package br.com.marcoslab.lojasandrade.whatsapp;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Endereço que a Meta chama. Público na cadeia de segurança, protegido pela assinatura do corpo. */
+@RestController
+public class WebhookController {
+
+    private final WebhookService webhook;
+
+    public WebhookController(WebhookService webhook) {
+        this.webhook = webhook;
+    }
+
+    /** A Meta confere o endereço uma vez, ao cadastrar o webhook. */
+    @GetMapping("/api/whatsapp/webhook")
+    public ResponseEntity<String> verificar(@RequestParam(name = "hub.mode", required = false) String modo,
+                                            @RequestParam(name = "hub.verify_token", required = false) String token,
+                                            @RequestParam(name = "hub.challenge", required = false) String desafio) {
+        if ("subscribe".equals(modo) && desafio != null && webhook.tokenDeVerificacaoConfere(token)) {
+            return ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN).body(desafio);
+        }
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
+    @PostMapping("/api/whatsapp/webhook")
+    public ResponseEntity<Void> receber(@RequestBody byte[] corpo, @RequestHeader(name = "X-Hub-Signature-256", required = false) String assinatura) {
+        if (!webhook.configurado()) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        if (!webhook.assinaturaValida(corpo, assinatura)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        webhook.processar(corpo);
+        return ResponseEntity.ok().build();
+    }
+}

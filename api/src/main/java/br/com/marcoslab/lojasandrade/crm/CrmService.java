@@ -13,6 +13,8 @@ import br.com.marcoslab.lojasandrade.crm.Mensagem.Autor;
 import br.com.marcoslab.lojasandrade.crm.Mensagem.Direcao;
 import br.com.marcoslab.lojasandrade.crm.Mensagem.Tipo;
 import br.com.marcoslab.lojasandrade.erro.Erros;
+import br.com.marcoslab.lojasandrade.whatsapp.EnviadorWhatsApp;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,10 +48,13 @@ public class CrmService {
     private final TagRepository tags;
     private final CardTagRepository cardTags;
     private final ClienteRepository clientes;
+    private final EnviadorWhatsApp enviador;
+    private final ApplicationEventPublisher eventos;
     private final Clock clock;
 
     public CrmService(ConversaRepository conversas, MensagemRepository mensagens, FunilRepository funis, ColunaRepository colunas,
-                      CardRepository cards, TagRepository tags, CardTagRepository cardTags, ClienteRepository clientes, Clock clock) {
+                      CardRepository cards, TagRepository tags, CardTagRepository cardTags, ClienteRepository clientes, EnviadorWhatsApp enviador,
+                      ApplicationEventPublisher eventos, Clock clock) {
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.funis = funis;
@@ -58,6 +63,8 @@ public class CrmService {
         this.tags = tags;
         this.cardTags = cardTags;
         this.clientes = clientes;
+        this.enviador = enviador;
+        this.eventos = eventos;
         this.clock = clock;
     }
 
@@ -117,24 +124,57 @@ public class CrmService {
         c.setJanelaExpiraEm(m.getCriadaEm().plus(JANELA));
         conversas.save(c);
         tocar(c.getId());
+        eventos.publishEvent(new MensagemRecebida(c.getId(), m.getId()));
         return new Registro(c, m, true);
     }
 
-    /** Resposta da equipe. Só fica gravada; o envio ao WhatsApp é da E4. Responder pausa a IA. */
+    public boolean janelaAberta(Conversa c) {
+        return c.getJanelaExpiraEm() != null && c.getJanelaExpiraEm().isAfter(agora());
+    }
+
+    private void exigirJanela(Conversa c) {
+        if (!janelaAberta(c)) {
+            throw new Erros.Conflito("A janela de 24 h do WhatsApp está fechada: só modelos de mensagem aprovados podem ser enviados.");
+        }
+    }
+
+    /** Texto para o cliente, pelo WhatsApp (só dentro da janela de 24 h). Autor IA ou EQUIPE. */
     @Transactional
-    public Mensagem registrarSaidaEquipe(Conversa c, String texto, String quem) {
+    public Mensagem enviarTexto(Conversa c, Autor autor, String texto) {
+        exigirJanela(c);
+        String wamid = enviador.enviarTexto(c.getWhatsapp(), texto);
+        return gravarSaida(c, autor, Tipo.TEXTO, texto, null, wamid);
+    }
+
+    @Transactional
+    public Mensagem enviarImagem(Conversa c, Autor autor, String url, String legenda) {
+        exigirJanela(c);
+        String wamid = enviador.enviarImagem(c.getWhatsapp(), url, legenda);
+        return gravarSaida(c, autor, Tipo.IMAGEM, legenda, url, wamid);
+    }
+
+    private Mensagem gravarSaida(Conversa c, Autor autor, Tipo tipo, String texto, String midiaUrl, String wamid) {
         Mensagem m = new Mensagem();
         m.setConversaId(c.getId());
+        m.setWamid(wamid);
         m.setDirecao(Direcao.SAIDA);
-        m.setAutor(Autor.EQUIPE);
-        m.setTipo(Tipo.TEXTO);
+        m.setAutor(autor);
+        m.setTipo(tipo);
         m.setTexto(texto);
+        m.setMidiaUrl(midiaUrl);
         m.setCriadaEm(agora());
         m = mensagens.save(m);
         c.setUltimaMensagemEm(m.getCriadaEm());
-        if (!c.isIaPausada()) pausarIa(c, quem + " respondeu a conversa");
         conversas.save(c);
         tocar(c.getId());
+        return m;
+    }
+
+    /** Resposta da equipe: sai pelo WhatsApp e pausa a IA. */
+    @Transactional
+    public Mensagem registrarSaidaEquipe(Conversa c, String texto, String quem) {
+        Mensagem m = enviarTexto(c, Autor.EQUIPE, texto);
+        if (!c.isIaPausada()) pausarIa(c, quem + " respondeu a conversa");
         return m;
     }
 
