@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * Serve para os testes e para a loja funcionar sem chave. Não é tão esperto quanto o Claude.
  */
 @Component
-@ConditionalOnExpression("'${app.agente.anthropic-api-key:}'.isEmpty()")
+@ConditionalOnExpression("!(('${app.agente.provedor:claude}' != 'gemini' and !'${app.agente.anthropic-api-key:}'.isEmpty()) or ('${app.agente.provedor:claude}' == 'gemini' and !'${app.agente.gemini-api-key:}'.isEmpty()))")
 public class LlmSimulado implements Llm {
 
     private static final Pattern PADRAO_MODELO = Pattern.compile(

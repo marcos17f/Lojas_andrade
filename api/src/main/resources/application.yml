@@ -51,6 +51,10 @@ app:
     # Sem ANTHROPIC_API_KEY a agente usa o modelo simulado (palavras-chave e textos padrão). Nada do conteúdo da conversa vai para o log.
     anthropic-api-key: ${ANTHROPIC_API_KEY:}
     modelo: ${AGENTE_MODELO:claude-haiku-5-5}
+    # Provedor da IA: claude (padrão) ou gemini. Gemini usa GEMINI_API_KEY e AGENTE_GEMINI_MODELO.
+    provedor: ${AGENTE_PROVEDOR:claude}
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-modelo: ${AGENTE_GEMINI_MODELO:gemini-3.5-flash-lite}
     debounce-ms: ${AGENTE_DEBOUNCE_MS:5000}
     atraso-balao-ms: ${AGENTE_ATRASO_BALAO_MS:900}
     # Transcrição de áudio: serviço compatível com a API de transcrição da OpenAI. Sem chave, o áudio vai para a equipe.

@@ -19,27 +19,41 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Chama o Claude DE VERDADE (custa centavos). Só roda com a chave (ANTHROPIC_API_KEY ou api/.chave-anthropic.local) e, nesta máquina,
+ * Chama a IA DE VERDADE (custa centavos; exige -Dprovedor=claude ou -Dprovedor=gemini). Só roda com a chave (ANTHROPIC_API_KEY/GEMINI_API_KEY ou api/.chave-*.local) e, nesta máquina,
  * com -DargLine="-Djavax.net.ssl.trustStoreType=Windows-ROOT" para o Java confiar nos certificados do Windows.
  */
 class ClaudeRealTest {
 
-    static String chave;
     static LlmClaude claude;
+    static String provedor;
     static Uso total = Uso.ZERO;
 
     @BeforeAll
     static void preparar() {
-        chave = ChaveAnthropic.ler();
-        assumeTrue(!chave.isEmpty(), "sem chave da Anthropic: teste real pulado");
-        claude = new LlmClaude(new ObjectMapper(), chave, System.getProperty("agente.modelo", "claude-haiku-5-5"), "https://api.anthropic.com",
-                new BigDecimal("0.10"), new BigDecimal("0.50"));
+        // chama serviço pago: só roda quando pedido (-Dprovedor=claude ou -Dprovedor=gemini), nunca na suíte normal
+        assumeTrue(System.getProperty("provedor") != null, "teste real da IA: passe -Dprovedor=claude|gemini");
+        provedor = System.getProperty("provedor");
+        if (provedor.equals("gemini")) {
+            String chave = ChaveAnthropic.ler("GEMINI_API_KEY", ".chave-gemini.local");
+            assumeTrue(!chave.isEmpty(), "sem chave do Gemini: teste real pulado");
+            claude = new LlmGemini(new ObjectMapper(), chave, System.getProperty("agente.modelo", "gemini-3.5-flash-lite"),
+                    "https://generativelanguage.googleapis.com", new BigDecimal("0.10"), new BigDecimal("0.40"));
+        } else {
+            String chave = ChaveAnthropic.ler();
+            assumeTrue(!chave.isEmpty(), "sem chave da Anthropic: teste real pulado");
+            claude = new LlmClaude(new ObjectMapper(), chave, System.getProperty("agente.modelo", "claude-haiku-5-5"), "https://api.anthropic.com",
+                    new BigDecimal("0.10"), new BigDecimal("0.50"));
+        }
     }
 
     private Extracao entende(String passo, List<String> lojas, List<String> horarios, String mensagem) {
-        ResultadoExtracao r = claude.extrair(new PedidoExtracao(mensagem, passo, lojas, horarios, List.of()));
+        return entende(passo, lojas, horarios, mensagem, List.of());
+    }
+
+    private Extracao entende(String passo, List<String> lojas, List<String> horarios, String mensagem, List<Llm.Turno> historico) {
+        ResultadoExtracao r = claude.extrair(new PedidoExtracao(mensagem, passo, lojas, horarios, historico));
         total = total.mais(r.uso());
-        System.out.println("[claude] \"" + mensagem + "\" -> " + r.extracao() + "  (" + r.uso().entrada() + " in / " + r.uso().saida() + " out)");
+        System.out.println("[" + provedor + "] \"" + mensagem + "\" -> " + r.extracao() + "  (" + r.uso().entrada() + " in / " + r.uso().saida() + " out)");
         return r.extracao();
     }
 
@@ -58,8 +72,8 @@ class ClaudeRealTest {
 
         Extracao loja = entende("UNIDADE", List.of("Loja Centro — Rua A", "Loja Norte — Rua B"), List.of(), "a segunda");
         assertNotNull(loja.unidade());
-        assertEquals(Boolean.TRUE, entende("NECESSIDADE", List.of(), List.of(), "faz sentido sim, pode marcar").aceitou());
-        assertEquals(Boolean.FALSE, entende("NECESSIDADE", List.of(), List.of(), "não, obrigado, agora não").aceitou());
+        assertEquals(Boolean.TRUE, entende("NECESSIDADE", List.of(), List.of(), "faz sentido sim, pode marcar", List.of(new Llm.Turno(false, "A gente faz o diagnóstico gratuito do aparelho, sem compromisso. Faz sentido pra você?"))).aceitou());
+        assertEquals(Boolean.FALSE, entende("NECESSIDADE", List.of(), List.of(), "não, obrigado, agora não", List.of(new Llm.Turno(false, "A gente faz o diagnóstico gratuito do aparelho, sem compromisso. Faz sentido pra você?"))).aceitou());
         assertEquals("Maria", entende("RESERVA_NOME", List.of(), List.of(), "Maria").nome());
 
         Extracao h = entende("HORARIOS", List.of(), List.of("2026-12-22T10:00", "2026-12-22T11:00"), "prefiro o das 11");
@@ -72,14 +86,14 @@ class ClaudeRealTest {
         List<String> base = List.of("Na Loja Centro tenho 2 horários livres:\n1) amanhã (22/12) às 10:00\n2) amanhã (22/12) às 11:00", "Qual fica melhor pra você?");
         var r = claude.redigir(new PedidoRedacao("Assistente da Lojas Andrade", base, List.of(), List.of()));
         total = total.mais(r.uso());
-        System.out.println("[claude] redação -> " + r.baloes() + "  (" + r.uso().entrada() + " in / " + r.uso().saida() + " out, US$ " + r.uso().custoUsd() + ")");
+        System.out.println("[" + provedor + "] redação -> " + r.baloes() + "  (" + r.uso().entrada() + " in / " + r.uso().saida() + " out, US$ " + r.uso().custoUsd() + ")");
         assertEquals(base.size(), r.baloes().size());
         assertTrue(AgenteService.conferem(base, r.baloes()), "o modelo mudou algum número, horário ou link: " + r.baloes());
     }
 
     @Test
     void relatorioDeCustoDosTestes() {
-        System.out.println("[claude] TOTAL até aqui: " + total.entrada() + " tokens de entrada, " + total.saida() + " de saída, US$ " + total.custoUsd());
+        System.out.println("[" + provedor + "] TOTAL até aqui: " + total.entrada() + " tokens de entrada, " + total.saida() + " de saída, US$ " + total.custoUsd());
         assertTrue(total.entrada() >= 0);
     }
 }
