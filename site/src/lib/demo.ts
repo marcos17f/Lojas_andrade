@@ -25,6 +25,7 @@ import {
   type Campanha,
   type DestinatarioDisparo,
   type Tarefa,
+  type Meta,
   type ArtigoLoja,
   type CardKanban,
   type FunilKanban,
@@ -138,6 +139,7 @@ const equipeDemo: Usuario[] = [
 const camps: Campanha[] = [];
 const destDemo = new Map<number, DestinatarioDisparo[]>();
 const tarefasDemo: Tarefa[] = [];
+const metasDemo: Meta[] = [];
 let atual = equipeDemo[0];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
@@ -716,6 +718,15 @@ export const demo: Dados = {
   },
   destinatariosCampanha: async (id) => structuredClone(destDemo.get(id) ?? []),
   filaAutomatica: async () => [],
+  metas: async (mes) => structuredClone(metasDemo.filter((m) => m.mes === mes)),
+  async definirMeta(m) {
+    const atual = metasDemo.find((x) => x.mes === m.mes && x.indicador === m.indicador);
+    if (atual) atual.alvo = m.alvo; else metasDemo.push({ id: novoId(), ...m });
+    return structuredClone(atual ?? metasDemo[metasDemo.length - 1]);
+  },
+  async excluirMeta(id) {
+    metasDemo.splice(metasDemo.findIndex((x) => x.id === id), 1);
+  },
   cancelarEnvio: async () => undefined,
   tarefas: async (concluidas) => structuredClone(tarefasDemo.filter((t) => t.concluida === !!concluidas)),
   async salvarTarefa({ id, ...t }) {

@@ -244,6 +244,8 @@ export type EnvioAutomatico = {
   id: number; tipo: string; executarEm: string; status: "PENDENTE" | "ENVIADO" | "CANCELADO" | "FALHOU"; detalhe: string | null; executadoEm: string | null;
   conversaId: number; contato: string | null; whatsapp: string | null; ordemId: number | null; campanhaId: number | null;
 };
+export type IndicadorMeta = "FATURAMENTO" | "VENDAS_VALOR" | "VENDAS_QTD" | "OS_FATURAMENTO" | "APROVACAO";
+export type Meta = { id: number; mes: string; indicador: IndicadorMeta; alvo: number };
 export type DestinatarioDisparo = { clienteId: number; nome: string | null; status: "PENDENTE" | "ENVIADO" | "CANCELADO" | "FALHOU"; executarEm: string; executadoEm: string | null; detalhe: string | null };
 
 // ---- Atendimentos (CRM Kanban) ----

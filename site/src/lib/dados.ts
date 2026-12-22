@@ -19,6 +19,8 @@ import type {
   StatusOrdem,
   Campanha,
   DestinatarioDisparo,
+  IndicadorMeta,
+  Meta,
   EnvioAutomatico,
   Tarefa,
   TarefaEntrada,
@@ -100,6 +102,9 @@ export interface Dados {
   criarCampanha(c: { titulo: string; texto: string; clienteIds: number[]; agendarPara?: string | null }): Promise<Campanha>;
   destinatariosCampanha(id: number): Promise<DestinatarioDisparo[]>;
   tarefas(concluidas?: boolean): Promise<Tarefa[]>;
+  metas(mes: string): Promise<Meta[]>;
+  definirMeta(m: { mes: string; indicador: IndicadorMeta; alvo: number }): Promise<Meta>;
+  excluirMeta(id: number): Promise<void>;
   filaAutomatica(dias: number): Promise<EnvioAutomatico[]>;
   cancelarEnvio(id: number): Promise<unknown>;
   salvarTarefa(t: TarefaEntrada & { id?: number }): Promise<Tarefa>;

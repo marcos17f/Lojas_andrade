@@ -55,7 +55,7 @@ public class SegurancaConfig {
                         .requestMatchers("/api/whatsapp/**").hasRole("DONO")
                         // dono: dinheiro, equipe e configurações; atendente: balcão (venda, produtos, campanhas);
                         // técnico: só o que sobra (ordens, clientes, garantias, lembretes, leitura de categorias e da loja)
-                        .requestMatchers("/api/usuarios/**", "/api/financeiro/**").hasRole("DONO")
+                        .requestMatchers("/api/usuarios/**", "/api/financeiro/**", "/api/metas/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/loja").hasRole("DONO")
                         // o que o agente consulta (unidades, vagas, preços, artigos, mídias): todos leem, só o dono escreve
                         .requestMatchers(HttpMethod.POST, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
