@@ -82,6 +82,7 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos }:
   const [campos, setCampos] = useState<Record<string, string>>({ ...Object.fromEntries(CAMPOS_PADRAO.map((k) => [k, ""])), ...card.campos });
   const [erro, setErro] = useState("");
   const [ok, setOk] = useState("");
+  const [enviando, setEnviando] = useState(false);
   const fim = useRef<HTMLDivElement>(null);
 
   const carregar = useCallback(() => {
@@ -109,24 +110,29 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos }:
     return () => document.removeEventListener("keydown", esc);
   }, [fechar]);
 
-  async function acao(fn: () => Promise<unknown>, sucesso = "") {
+  async function acao(fn: () => Promise<unknown>, sucesso = ""): Promise<boolean> {
+    if (enviando) return false;
     setErro("");
     setOk("");
+    setEnviando(true);
     try {
       await fn();
       setOk(sucesso);
       carregar();
       mudou();
+      return true;
     } catch (x) {
       setErro(msgErro(x));
+      return false;
+    } finally {
+      setEnviando(false);
     }
   }
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    if (!texto.trim()) return;
-    await acao(() => api.responder(card.conversaId, texto));
-    setTexto("");
+    if (!texto.trim() || enviando) return;
+    if (await acao(() => api.responder(card.conversaId, texto))) setTexto("");
   }
 
   async function salvarDetalhes() {
@@ -206,8 +212,8 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos }:
             <div className="grid gap-2 rounded-xl bg-emerald-50 p-3 text-sm ring-1 ring-emerald-200">
               <p><b>A agente preparou {rascunhos.length} resposta(s)</b> (modo sombra). Elas só saem para o cliente depois da sua aprovação.</p>
               <div className="flex flex-wrap gap-2">
-                <button className="btn btn-blue !min-h-11" onClick={() => acao(() => api.aprovarRascunhos(card.conversaId), "Respostas enviadas ao cliente.")}>Aprovar e enviar</button>
-                <button className="btn btn-line !min-h-11" onClick={() => acao(() => api.descartarRascunhos(card.conversaId), "Rascunhos descartados.")}>Descartar</button>
+                <button disabled={enviando} className="btn btn-blue !min-h-11" onClick={() => acao(() => api.aprovarRascunhos(card.conversaId), "Respostas enviadas ao cliente.")}>Aprovar e enviar</button>
+                <button disabled={enviando} className="btn btn-line !min-h-11" onClick={() => acao(() => api.descartarRascunhos(card.conversaId), "Rascunhos descartados.")}>Descartar</button>
               </div>
             </div>
           )}
@@ -215,10 +221,10 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos }:
           <Aviso texto={erro} />
           <Aviso tipo="ok" texto={ok} />
           <form onSubmit={enviar} className="flex gap-2">
-            <input className={inputCls} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" aria-label="Resposta" />
-            <button className="btn btn-blue shrink-0">Enviar</button>
+            <input className={inputCls} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" aria-label="Resposta" disabled={enviando} />
+            <button className="btn btn-blue shrink-0" disabled={enviando}>{enviando ? "Enviando…" : "Enviar"}</button>
           </form>
-          <p className="text-[11px] text-ink/50">O envio ao WhatsApp ainda não está ligado: a resposta fica registrada na conversa.</p>
+          <p className="text-[11px] text-ink/50">As respostas são enviadas pelo WhatsApp quando configurado (ou registradas na conversa em modo simulado).</p>
         </div>
       </aside>
     </>

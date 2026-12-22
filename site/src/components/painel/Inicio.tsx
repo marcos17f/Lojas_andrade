@@ -9,7 +9,7 @@ export function Inicio({ irPara }: { irPara: (aba: string) => void }) {
   const carregar = useCallback(async () => {
     const [lembretes, ordens, lanc] = await Promise.all([api.lembretes(), api.ordens(), api.lancamentos(mesAtual())]);
     const hoje = hojeISO();
-    const vendasHoje = lanc.filter((l) => l.origem === "VENDA" && l.data === hoje).reduce((s, l) => s + l.valor, 0);
+    const vendasHoje = lanc.filter((l) => (l.origem === "VENDA" || l.origem === "ORDEM") && l.data === hoje).reduce((s, l) => s + l.valor, 0);
     return { lembretes, emAndamento: ordens.filter((o) => o.status !== "ENTREGUE").length, vendasHoje };
   }, []);
   const { dados, erro } = useCarregar(carregar);

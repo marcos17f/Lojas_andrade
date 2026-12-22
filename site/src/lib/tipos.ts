@@ -14,6 +14,8 @@ export type StatusOrdem = "RECEBIDO" | "ORCAMENTO" | "APROVADO" | "PRONTO" | "EN
 export const STATUS_ORDEM: StatusOrdem[] = ["RECEBIDO", "ORCAMENTO", "APROVADO", "PRONTO", "ENTREGUE"];
 export type Ordem = {
   id: number;
+  numero?: string;
+  rascunho?: boolean;
   clienteId: number;
   aparelhoId: number;
   defeito: string;

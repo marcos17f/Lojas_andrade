@@ -73,7 +73,7 @@ test("o técnico só vê a bancada", async ({ page }) => {
 
 test("o cabeçalho tem a saudação, as ações e a ordenação padrão", async ({ page }) => {
   await entrar(page);
-  await expect(page.getByText(/Bem vindo a/)).toContainText("Lojas Andrade");
+  await expect(page.getByText(/Bem[- ]vindo [aà]/i)).toContainText("Lojas Andrade");
   for (const nome of ["Funis", "Nova coluna", "Novo card", "Usar um modelo", "Selecionar"]) await expect(page.getByRole("button", { name: nome })).toBeVisible();
   await expect(page.getByLabel("Ordenar")).toHaveValue("ultima");
 });

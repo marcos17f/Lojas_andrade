@@ -14,10 +14,13 @@ function NovoItem({ ordem, categorias, depois }: { ordem: Ordem; categorias: Cat
   const [valor, setValor] = useState("");
   const [dias, setDias] = useState("");
   const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
+    if (enviando) return;
     setErro("");
+    setEnviando(true);
     try {
       await api.itemDeOrdem(ordem.id, { descricao, categoriaId, valor: Number(valor.replace(",", ".")), diasGarantia: dias === "" ? undefined : Number(dias) });
       setDescricao("");
@@ -26,6 +29,8 @@ function NovoItem({ ordem, categorias, depois }: { ordem: Ordem; categorias: Cat
       depois();
     } catch (x) {
       setErro(msgErro(x));
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -52,7 +57,9 @@ function NovoItem({ ordem, categorias, depois }: { ordem: Ordem; categorias: Cat
       <div className="sm:col-span-2">
         <Aviso texto={erro} />
       </div>
-      <button className="btn btn-blue sm:col-span-2">Adicionar</button>
+      <button className="btn btn-blue sm:col-span-2" disabled={enviando}>
+        {enviando ? "Adicionando…" : "Adicionar"}
+      </button>
     </form>
   );
 }
@@ -71,9 +78,14 @@ function NovaOrdem({ depois }: { depois: () => void }) {
   async function escolher(c: Cliente) {
     setCliente(c);
     setAchados([]);
-    const a = await api.aparelhos(c.id);
-    setAparelhos(a);
-    setAparelhoId(a[0]?.id ?? 0);
+    setErro("");
+    try {
+      const a = await api.aparelhos(c.id);
+      setAparelhos(a);
+      setAparelhoId(a[0]?.id ?? 0);
+    } catch (x) {
+      setErro(msgErro(x));
+    }
   }
 
   async function abrir(e: React.FormEvent) {
@@ -159,16 +171,21 @@ export function Ordens() {
   }, []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const [aberta, setAberta] = useState<number | null>(null);
+  const [avancandoId, setAvancandoId] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   if (!dados) return <Carregando erro={erro} />;
 
   async function avancar(o: Ordem) {
+    if (avancandoId !== null) return;
     setMsg("");
+    setAvancandoId(o.id);
     try {
       await api.statusDaOrdem(o.id, STATUS_ORDEM[STATUS_ORDEM.indexOf(o.status) + 1]);
       recarregar();
     } catch (e) {
       setMsg(msgErro(e));
+    } finally {
+      setAvancandoId(null);
     }
   }
 
@@ -191,15 +208,16 @@ export function Ordens() {
                 {doStatus.length === 0 && <li className="text-xs text-ink/50">Nenhuma ordem.</li>}
                 {doStatus.map((o) => (
                   <li key={o.id} className="grid gap-2 rounded-2xl border border-line bg-white p-3 text-sm">
-                    <p className="font-bold [overflow-wrap:anywhere]">
-                      #{o.id} · {dados.clientes.find((c) => c.id === o.clienteId)?.nome ?? "Cliente"}
+                    <p className="flex flex-wrap items-center gap-1.5 font-bold [overflow-wrap:anywhere]">
+                      <span>{o.numero ?? `#${o.id}`} · {dados.clientes.find((c) => c.id === o.clienteId)?.nome ?? "Cliente"}</span>
+                      {o.rascunho && <span className="rounded-full bg-amber/30 px-2 py-0.5 text-[10px] font-bold text-[#5b3d00]">Rascunho</span>}
                     </p>
                     <p className="text-ink/70 [overflow-wrap:anywhere]">{o.defeito}</p>
                     <p className="tabular-nums">Total: {brl(o.total)}</p>
                     <div className="flex flex-wrap gap-2">
                       {proximo && (
-                        <button className="btn btn-blue !min-h-10 !px-4 !text-sm" onClick={() => avancar(o)}>
-                          {NOME[proximo]} →
+                        <button className="btn btn-blue !min-h-10 !px-4 !text-sm" disabled={avancandoId === o.id} onClick={() => avancar(o)}>
+                          {avancandoId === o.id ? "Salvando…" : `${NOME[proximo]} →`}
                         </button>
                       )}
                       {st !== "ENTREGUE" && (

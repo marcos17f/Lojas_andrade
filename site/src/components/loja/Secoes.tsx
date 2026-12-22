@@ -212,9 +212,9 @@ const COLUNAS: { titulo: string; links: [string, string?][] }[] = [
     titulo: "A loja",
     links: [
       ["Início", "/"],
-      ["Categorias", "#categorias"],
-      ["Produtos", "#produtos"],
-      ["Assistência técnica", "#assistencia"],
+      ["Categorias", "/#categorias"],
+      ["Produtos", "/#produtos"],
+      ["Assistência técnica", "/#assistencia"],
     ],
   },
   {
@@ -228,7 +228,7 @@ const COLUNAS: { titulo: string; links: [string, string?][] }[] = [
     titulo: "Suporte",
     links: [
       ["Consultar garantia", "/consulta"],
-      ["Dúvidas frequentes", "#duvidas"],
+      ["Dúvidas frequentes", "/#duvidas"],
       ["Acionar garantia", linkWhats("Olá! Preciso acionar a garantia.")],
     ],
   },

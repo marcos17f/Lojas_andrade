@@ -63,7 +63,8 @@ export function Configuracoes() {
     setMsg("");
     setOk(false);
     try {
-      await api.salvarLoja({ ...form!, diasAvisoGarantia: Number(form!.diasAvisoGarantia) });
+      const salva = await api.salvarLoja({ ...form!, diasAvisoGarantia: Number(form!.diasAvisoGarantia) });
+      setForm(salva);
       setOk(true);
     } catch (x) {
       setMsg(msgErro(x));

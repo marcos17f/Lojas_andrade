@@ -12,7 +12,7 @@ const aba = (page: Page, nome: string) => ({
   click: async () => {
     const menu = page.getByRole("button", { name: "Abrir menu" });
     if (await menu.isVisible()) await menu.click();
-    await page.getByRole("navigation", { name: "Menu do painel" }).getByRole("button", { name: nomes[nome] ?? nome, exact: false }).first().click();
+    await page.getByRole("navigation", { name: "Menu do painel" }).locator("li button").filter({ hasText: nomes[nome] ?? nome }).first().click();
   },
 });
 
@@ -20,7 +20,7 @@ test("login entra e o início mostra as garantias vencendo", async ({ page }) =>
   await entrar(page);
   await aba(page, "Início").click();
   await expect(page.getByText("Garantias vencendo")).toBeVisible();
-  await expect(page.getByText("DEMO")).toBeVisible();
+  await expect(page.getByText("Avisar hoje")).toBeVisible();
 });
 
 test("venda de película sem cliente registra e entra no financeiro", async ({ page }) => {

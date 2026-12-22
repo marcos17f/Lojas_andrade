@@ -43,14 +43,8 @@ export function Garantias() {
 const MARCAS = ["Apple", "Samsung", "Motorola", "Xiaomi / Redmi", "Outra"];
 const DEFEITOS = ["Tela quebrada", "Bateria fraca", "Não carrega", "Câmera", "Tampa trincada", "Outro defeito"];
 
-/** Seletor de orçamento: monta a mensagem do WhatsApp com marca e defeito. Não inventa preço. */
-export function Estimador() {
-  const [marca, setMarca] = useState("");
-  const [defeito, setDefeito] = useState("");
-  const pronto = marca && defeito;
-  const mensagem = pronto ? `Olá! Quero um orçamento.\nAparelho: ${marca}\nProblema: ${defeito}` : "Olá! Quero um orçamento.";
-
-  const Chips = ({ itens, valor, set }: { itens: string[]; valor: string; set: (v: string) => void }) => (
+function Chips({ itens, valor, set }: { itens: string[]; valor: string; set: (v: string) => void }) {
+  return (
     <div className="mt-3 flex flex-wrap gap-2">
       {itens.map((t) => (
         <button key={t} type="button" className="chip-l" aria-pressed={valor === t} onClick={() => set(valor === t ? "" : t)}>
@@ -59,6 +53,14 @@ export function Estimador() {
       ))}
     </div>
   );
+}
+
+/** Seletor de orçamento: monta a mensagem do WhatsApp com marca e defeito. Não inventa preço. */
+export function Estimador() {
+  const [marca, setMarca] = useState("");
+  const [defeito, setDefeito] = useState("");
+  const pronto = marca && defeito;
+  const mensagem = pronto ? `Olá! Quero um orçamento.\nAparelho: ${marca}\nProblema: ${defeito}` : "Olá! Quero um orçamento.";
 
   return (
     <section id="orcamento" className="bloco-escuro scroll-mt-20 py-16 sm:py-24">

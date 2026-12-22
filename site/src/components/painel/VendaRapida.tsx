@@ -12,14 +12,15 @@ const FORMAS: Record<string, string> = { PIX: "Pix", DINHEIRO: "Dinheiro", CARTA
 
 export function VendaRapida() {
   const carregar = useCallback(async () => {
-    const [produtos, categorias] = await Promise.all([api.produtos(), api.categorias()]);
-    return { produtos: produtos.filter((p) => p.ativo), categorias };
+    const [produtos, categorias, unidades] = await Promise.all([api.produtos(), api.categorias(), api.unidades().catch(() => [])]);
+    return { produtos: produtos.filter((p) => p.ativo), categorias, unidades: unidades.filter((u) => u.ativa && u.id !== undefined) };
   }, []);
   const { dados, erro } = useCarregar(carregar);
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [busca, setBusca] = useState("");
   const [achados, setAchados] = useState<Cliente[]>([]);
   const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [unidadeId, setUnidadeId] = useState<number | undefined>(undefined);
   const [forma, setForma] = useState("PIX");
   const [msg, setMsg] = useState("");
   const [feita, setFeita] = useState<VendaResposta | null>(null);
@@ -43,11 +44,13 @@ export function VendaRapida() {
     setAchados(q.trim().length >= 2 ? await api.clientes(q).catch(() => []) : []);
   }
 
+  const unidadeSelecionada = unidadeId ?? dados.unidades[0]?.id;
+
   async function finalizar() {
     setMsg("");
     setEnviando(true);
     try {
-      setFeita(await api.vender({ clienteId: cliente?.id, formaPagamento: forma, itens: linhas }));
+      setFeita(await api.vender({ clienteId: cliente?.id, unidadeId: unidadeSelecionada, formaPagamento: forma, itens: linhas }));
       setLinhas([]);
       setCliente(null);
       setBusca("");
@@ -147,6 +150,18 @@ export function VendaRapida() {
             </ul>
           )}
         </div>
+
+        {dados.unidades.length > 0 && (
+          <Campo rotulo="Loja (baixa no estoque)">
+            <select className={inputCls} value={unidadeSelecionada ?? ""} onChange={(e) => setUnidadeId(e.target.value ? Number(e.target.value) : undefined)}>
+              {dados.unidades.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nome}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        )}
 
         <Campo rotulo="Forma de pagamento">
           <select className={inputCls} value={forma} onChange={(e) => setForma(e.target.value)}>

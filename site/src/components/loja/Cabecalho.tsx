@@ -5,11 +5,11 @@ import { linkWhats } from "@/lib/loja";
 
 const LINKS = [
   ["Início", "/"],
-  ["Categorias", "#categorias"],
-  ["Produtos", "#produtos"],
-  ["Assistência", "#assistencia"],
-  ["Garantia", "#garantia"],
-  ["Dúvidas", "#duvidas"],
+  ["Categorias", "/#categorias"],
+  ["Produtos", "/#produtos"],
+  ["Assistência", "/#assistencia"],
+  ["Garantia", "/#garantia"],
+  ["Dúvidas", "/#duvidas"],
 ] as const;
 
 /** Barra de aviso + cabeçalho branco fixo; no celular os links viram um menu em tela cheia. */

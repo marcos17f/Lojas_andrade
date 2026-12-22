@@ -6,7 +6,7 @@ import { brl } from "@/lib/datas";
 import type { Produto } from "@/lib/tipos";
 import { Aviso, Campo, Carregando, Painel, inputCls, msgErro, useCarregar } from "./ui";
 
-const VAZIO = { nome: "", categoriaId: 0, preco: "", publicado: true, ativo: true };
+const VAZIO = { nome: "", categoriaId: 0, preco: "", fotoUrl: "", publicado: true, ativo: true };
 
 export function Produtos() {
   const carregar = useCallback(async () => {
@@ -30,6 +30,7 @@ export function Produtos() {
         nome: form.nome,
         categoriaId,
         preco: Number(form.preco.replace(",", ".")),
+        fotoUrl: form.fotoUrl.trim() || null,
         publicado: form.publicado,
         ativo: form.ativo,
       });
@@ -43,7 +44,7 @@ export function Produtos() {
 
   function editar(p: Produto) {
     setEditando(p.id);
-    setForm({ nome: p.nome, categoriaId: p.categoriaId, preco: String(p.preco).replace(".", ","), publicado: p.publicado, ativo: p.ativo });
+    setForm({ nome: p.nome, categoriaId: p.categoriaId, preco: String(p.preco).replace(".", ","), fotoUrl: p.fotoUrl ?? "", publicado: p.publicado, ativo: p.ativo });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -66,6 +67,9 @@ export function Produtos() {
           <Campo rotulo="Preço (R$)">
             <input className={inputCls} inputMode="decimal" value={form.preco} onChange={(e) => setForm({ ...form, preco: e.target.value })} required />
           </Campo>
+          <Campo rotulo="Link da foto (opcional)">
+            <input className={inputCls} value={form.fotoUrl} onChange={(e) => setForm({ ...form, fotoUrl: e.target.value })} placeholder="https://... ou /media/fotos/..." />
+          </Campo>
           <div className="grid content-end gap-2 text-sm">
             <label className="flex items-center gap-3">
               <input type="checkbox" className="h-5 w-5" checked={form.publicado} onChange={(e) => setForm({ ...form, publicado: e.target.checked })} />
@@ -80,7 +84,9 @@ export function Produtos() {
             <Aviso texto={msg} />
           </div>
           <div className="flex gap-2 sm:col-span-2">
-            <button className="btn btn-blue flex-1">{editando ? "Salvar alterações" : "Cadastrar produto"}</button>
+            <button className="btn btn-blue flex-1" disabled={!categoriaId}>
+              {editando ? "Salvar alterações" : "Cadastrar produto"}
+            </button>
             {editando && (
               <button type="button" className="btn btn-line" onClick={() => (setEditando(null), setForm(VAZIO))}>
                 Cancelar

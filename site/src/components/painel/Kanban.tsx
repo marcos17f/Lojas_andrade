@@ -222,7 +222,7 @@ function CardView(props: {
       {editando ? (
         <input autoFocus aria-label="Valor do negócio" inputMode="decimal" className="mt-0.5 h-8 w-32 px-2 text-sm" value={valor} onChange={(e) => setValor(e.target.value)} onBlur={gravar} onKeyDown={(e) => e.key === "Enter" && gravar()} onPointerDown={(e) => e.stopPropagation()} />
       ) : (
-        <button onClick={() => setEditando(true)} onPointerDown={(e) => e.stopPropagation()} className="mt-0.5 text-[13px] font-bold text-brand">
+        <button onClick={() => { setValor(card.valor === null ? "" : String(card.valor)); setEditando(true); }} onPointerDown={(e) => e.stopPropagation()} className="mt-0.5 text-[13px] font-bold text-brand">
           {card.valor === null ? "+ Valor" : brl(card.valor)}
         </button>
       )}
@@ -335,6 +335,7 @@ export function Kanban() {
   const [filtroAberto, setFiltroAberto] = useState(false);
   const [selecionando, setSelecionando] = useState(false);
   const [selecionados, setSelecionados] = useState<Set<number>>(new Set());
+  const [processandoMassa, setProcessandoMassa] = useState(false);
   const [aberto, setAberto] = useState<{ id: number; detalhes: boolean } | null>(null);
   const [modal, setModal] = useState<null | "coluna" | "card" | "modelo" | "funil" | { editar: ColunaKanban }>(null);
   const [funisAberto, setFunisAberto] = useState(false);
@@ -365,9 +366,14 @@ export function Kanban() {
 
   useEffect(() => {
     api.tagsKanban().then(setTags).catch(() => undefined);
-    api.eu().then(setEu).catch(() => undefined);
+    api
+      .eu()
+      .then((u) => {
+        setEu(u);
+        if (u.papel === "DONO") api.equipe().then((l) => setEquipe(l.filter((x) => x.ativo).map((x) => x.nome))).catch(() => undefined);
+      })
+      .catch(() => undefined);
     api.loja().then((l) => setLoja(l.nome)).catch(() => undefined);
-    api.equipe().then((u) => setEquipe(u.filter((x) => x.ativo).map((x) => x.nome))).catch(() => undefined);
     // tempo real: o servidor avisa quando algo muda (recarrega com uma pequena espera para juntar avisos seguidos); consulta a cada 30 s como reserva
     let espera: ReturnType<typeof setTimeout> | undefined;
     const parar = api.escutarQuadro(() => {
@@ -455,14 +461,18 @@ export function Kanban() {
   }
 
   async function emMassa(fn: (id: number) => Promise<unknown>) {
+    if (processandoMassa) return;
     setErro("");
+    setProcessandoMassa(true);
     try {
       for (const id of selecionados) await fn(id);
     } catch (x) {
       setErro(msgErro(x));
+    } finally {
+      setProcessandoMassa(false);
+      setSelecionados(new Set());
+      carregar();
     }
-    setSelecionados(new Set());
-    carregar();
   }
 
   if (!quadro) return <Carregando erro={erro} />;
@@ -472,7 +482,7 @@ export function Kanban() {
   return (
     <div className="grid gap-4">
       <p className="text-[15px] text-gray-600">
-        Olá <b className="text-gray-900">{nomeUsuario}</b>, Bem vindo a <b className="text-gray-900">{nomeUsuario}{loja ? ` – ${loja}` : ""}</b>!
+        Olá <b className="text-gray-900">{nomeUsuario}</b>, bem-vindo à <b className="text-gray-900">{loja || nomeUsuario}</b>!
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -528,20 +538,20 @@ export function Kanban() {
       {selecionando && (
         <div role="region" aria-label="Ações em massa" className="card flex flex-wrap items-center gap-2 p-3 text-sm">
           <b>{selecionados.size} selecionado(s)</b>
-          <select aria-label="Mover selecionados para" disabled={selecionados.size === 0} value="" onChange={(e) => { const v = e.target.value; if (v) void emMassa((id) => api.moverCard(id, Number(v))); }} className="h-10 text-sm">
+          <select aria-label="Mover selecionados para" disabled={selecionados.size === 0 || processandoMassa} value="" onChange={(e) => { const v = e.target.value; if (v) void emMassa((id) => api.moverCard(id, Number(v))); }} className="h-10 text-sm">
             <option value="">Mover para…</option>
             {quadro.colunas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
-          <select aria-label="Aplicar etiqueta" disabled={selecionados.size === 0} value="" onChange={(e) => { const v = e.target.value; if (v) void emMassa((id) => api.alternarTag(id, Number(v), true)); }} className="h-10 text-sm">
+          <select aria-label="Aplicar etiqueta" disabled={selecionados.size === 0 || processandoMassa} value="" onChange={(e) => { const v = e.target.value; if (v) void emMassa((id) => api.alternarTag(id, Number(v), true)); }} className="h-10 text-sm">
             <option value="">Aplicar etiqueta…</option>
             {tags.filter((t) => t.nome !== "IA Pausada").map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
           </select>
-          <select aria-label="Atribuir a" disabled={selecionados.size === 0} value="" onChange={(e) => { const v = e.target.value; if (v) void emMassa((id) => api.atribuirCard(id, v)); }} className="h-10 text-sm">
+          <select aria-label="Atribuir a" disabled={selecionados.size === 0 || processandoMassa} value="" onChange={(e) => { const v = e.target.value; if (v) void emMassa((id) => api.atribuirCard(id, v)); }} className="h-10 text-sm">
             <option value="">Atribuir a…</option>
             {(equipe.length ? equipe : eu ? [eu.nome] : []).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
-          <button disabled={selecionados.size === 0} onClick={() => emMassa((id) => api.excluirCard(id))} className="btn btn-line !text-red-600"><Trash2 size={15} aria-hidden /> Excluir</button>
-          <button onClick={() => { setSelecionando(false); setSelecionados(new Set()); }} className="btn btn-line">Cancelar</button>
+          <button disabled={selecionados.size === 0 || processandoMassa} onClick={() => emMassa((id) => api.excluirCard(id))} className="btn btn-line !text-red-600"><Trash2 size={15} aria-hidden /> Excluir</button>
+          <button disabled={processandoMassa} onClick={() => { setSelecionando(false); setSelecionados(new Set()); }} className="btn btn-line">Cancelar</button>
         </div>
       )}
 

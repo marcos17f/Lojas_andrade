@@ -56,7 +56,7 @@ export interface Dados {
   produtos(): Promise<Produto[]>;
   catalogo(): Promise<Produto[]>;
   salvarProduto(p: Omit<Produto, "id"> & { id?: number }): Promise<Produto>;
-  vender(v: { clienteId?: number; formaPagamento: string; itens: ItemVenda[] }): Promise<VendaResposta>;
+  vender(v: { clienteId?: number; unidadeId?: number; formaPagamento: string; itens: ItemVenda[] }): Promise<VendaResposta>;
   ordens(): Promise<Ordem[]>;
   abrirOrdem(o: { clienteId: number; aparelhoId: number; defeito: string }): Promise<Ordem>;
   itemDeOrdem(id: number, i: { descricao: string; categoriaId: number; valor: number; diasGarantia?: number }): Promise<Ordem>;

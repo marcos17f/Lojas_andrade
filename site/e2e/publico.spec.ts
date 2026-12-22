@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("home mostra a loja e o botão de WhatsApp com o número certo", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Tudo para o seu celular");
-  const cta = page.getByRole("link", { name: "Pedir orçamento no WhatsApp" });
+  const cta = page.getByRole("link", { name: /Pedir orçamento/ }).first();
   await expect(cta).toHaveAttribute("href", /wa\.me\/5589981379610/);
 });
 
