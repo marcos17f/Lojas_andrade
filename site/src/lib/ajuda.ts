@@ -4,7 +4,7 @@ export type GuiaTela = { titulo: string; descricao: string; passos: [string, str
 
 export const NOME_TELA: Record<string, string> = {
   inicio: "Dashboard", atendimentos: "CRM", leads: "Leads", clientes: "Clientes e fornecedores", produtos: "Produtos/Serviços",
-  estoque: "Estoque", relatorios: "Relatórios", cadastros: "Cadastros do atendimento", venda: "Pedidos de venda", ordens: "Ordens de serviço", chat: "WhatsApp", campanhas: "Disparos e Programações",
+  estoque: "Estoque", relatorios: "Relatórios", suporte: "Suporte", cadastros: "Cadastros do atendimento", venda: "Pedidos de venda", ordens: "Ordens de serviço", chat: "WhatsApp", campanhas: "Disparos e Programações",
   lembretes: "Tarefas", agente: "Automações (agente de IA)", financeiro: "Financeiro", equipe: "Equipe", whatsapp: "Integrações", config: "Configurações",
 };
 

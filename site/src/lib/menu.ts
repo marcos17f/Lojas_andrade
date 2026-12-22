@@ -70,7 +70,7 @@ export const ITENS: ItemMenu[] = [
   { chave: "equipe", nome: "Equipe", icone: UserCog, secao: "gestao", aba: "equipe" },
 
   { chave: "chat-equipe", nome: "Chat da equipe", icone: MessagesSquare, secao: "atendimento" },
-  { chave: "suporte", nome: "Suporte", icone: LifeBuoy, secao: "atendimento" },
+  { chave: "suporte", nome: "Suporte", icone: LifeBuoy, secao: "atendimento", aba: "suporte" },
 
   { chave: "integracoes", nome: "Integrações", icone: Plug, secao: "sistema", aba: "whatsapp" },
   { chave: "configuracoes", nome: "Configurações", icone: Settings, secao: "sistema", aba: "config" },
