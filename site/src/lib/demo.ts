@@ -102,7 +102,8 @@ const ords: (Ordem & { itens: { valor: number }[] })[] = [
 
 const lancs: Lancamento[] = [
   { id: 1, tipo: "ENTRADA", descricao: "Venda #1", valor: 85, data: hoje, origem: "VENDA", origemId: 1 },
-  { id: 2, tipo: "SAIDA", descricao: "Compra de películas", valor: 120, data: hoje, origem: "MANUAL", origemId: null },
+  { id: 2, tipo: "SAIDA", descricao: "Compra de películas", valor: 120, data: hoje, origem: "MANUAL", origemId: null, categoria: "Mercadoria" },
+  { id: 3, tipo: "SAIDA", descricao: "Aluguel da loja", valor: 1500, data: hoje, origem: "MANUAL", origemId: null, pago: false, categoria: "Aluguel" },
 ];
 
 const status = (fim: string): StatusGarantia => {
@@ -645,14 +646,34 @@ export const demo: Dados = {
   lancamentos: (mes) => espera(lancs.filter((l) => l.data.startsWith(mes))),
   async resumo(mes) {
     const l = lancs.filter((x) => x.data.startsWith(mes));
-    const entradas = l.filter((x) => x.tipo === "ENTRADA").reduce((s, x) => s + x.valor, 0);
-    const saidas = l.filter((x) => x.tipo === "SAIDA").reduce((s, x) => s + x.valor, 0);
-    return { mes, entradas, saidas, saldo: entradas - saidas };
+    const soma = (tipo: string, pago: boolean) => l.filter((x) => x.tipo === tipo && (x.pago ?? true) === pago).reduce((s, x) => s + x.valor, 0);
+    const entradas = soma("ENTRADA", true);
+    const saidas = soma("SAIDA", true);
+    return { mes, entradas, saidas, saldo: entradas - saidas, aReceber: soma("ENTRADA", false), aPagar: soma("SAIDA", false),
+      atrasadas: lancs.filter((x) => x.pago === false && x.data < hoje).length };
   },
   async lancar(l) {
-    const novo: Lancamento = { id: novoId(), ...l, origem: "MANUAL", origemId: null };
+    const pago = l.pago ?? true;
+    const novo: Lancamento = { id: novoId(), ...l, pago, pagoEm: pago ? l.data : null, origem: "MANUAL", origemId: null };
     lancs.push(novo);
     return structuredClone(novo);
+  },
+  async editarLancamento(id, l) {
+    const x = lancs.find((y) => y.id === id)!;
+    if (x.origem !== "MANUAL") throw new ErroApi(409, "Lançamento de venda ou ordem de serviço: altere pela origem.");
+    Object.assign(x, l, { pago: l.pago ?? true, pagoEm: (l.pago ?? true) ? x.pagoEm ?? l.data : null });
+    return structuredClone(x);
+  },
+  async pagarLancamento(id, pago) {
+    const x = lancs.find((y) => y.id === id)!;
+    x.pago = pago;
+    x.pagoEm = pago ? hoje : null;
+    return structuredClone(x);
+  },
+  async excluirLancamento(id) {
+    const i = lancs.findIndex((y) => y.id === id);
+    if (lancs[i].origem !== "MANUAL") throw new ErroApi(409, "Lançamento de venda ou ordem de serviço: altere pela origem.");
+    lancs.splice(i, 1);
   },
   async consultar(codigo, ultimos4) {
     const g = gars.find((x) => x.codigo === codigo.trim().toUpperCase());

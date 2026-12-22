@@ -94,6 +94,9 @@ export const real: Dados = {
   lancamentos: (mes) => get(`/api/financeiro/lancamentos?mes=${mes}`),
   resumo: (mes) => get(`/api/financeiro/resumo?mes=${mes}`),
   lancar: (l) => post("/api/financeiro/lancamentos", l),
+  editarLancamento: (id, l) => put(`/api/financeiro/lancamentos/${id}`, l),
+  pagarLancamento: (id, pago) => post(`/api/financeiro/lancamentos/${id}/pagar?pago=${pago}`, {}),
+  excluirLancamento: (id) => del(`/api/financeiro/lancamentos/${id}`),
   consultar: (codigo, ultimos4) => req("POST", "/api/publico/garantia", { codigo, ultimos4 }),
   eu: () => get("/api/me"),
   trocarPerfil: () => undefined, // só existe na demonstração

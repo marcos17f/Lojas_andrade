@@ -9,6 +9,7 @@ import type {
   ConsultaResposta,
   ItemVenda,
   Lancamento,
+  LancamentoEntrada,
   Lembrete,
   Loja,
   Ordem,
@@ -83,7 +84,10 @@ export interface Dados {
   marcarEnviado(garantiaId: number): Promise<void>;
   lancamentos(mes: string): Promise<Lancamento[]>;
   resumo(mes: string): Promise<Resumo>;
-  lancar(l: { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string }): Promise<Lancamento>;
+  lancar(l: LancamentoEntrada): Promise<Lancamento>;
+  editarLancamento(id: number, l: LancamentoEntrada): Promise<Lancamento>;
+  pagarLancamento(id: number, pago: boolean): Promise<Lancamento>;
+  excluirLancamento(id: number): Promise<void>;
   consultar(codigo: string, ultimos4: string): Promise<ConsultaResposta>;
   eu(): Promise<Usuario>;
   trocarPerfil(login: string): void;

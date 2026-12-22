@@ -190,8 +190,15 @@ export type Lancamento = {
   data: string;
   origem: string;
   origemId: number | null;
+  /** ausente = pago (lançamentos antigos e automáticos) */
+  pago?: boolean;
+  pagoEm?: string | null;
+  categoria?: string | null;
+  formaPagamento?: string | null;
+  observacao?: string | null;
 };
-export type Resumo = { mes: string; entradas: number; saidas: number; saldo: number };
+export type LancamentoEntrada = { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string; pago?: boolean; categoria?: string | null; formaPagamento?: string | null; observacao?: string | null };
+export type Resumo = { mes: string; entradas: number; saidas: number; saldo: number; aReceber?: number; aPagar?: number; atrasadas?: number };
 export type Loja = {
   nome: string;
   whatsapp: string | null;

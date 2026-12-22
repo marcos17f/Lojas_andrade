@@ -60,6 +60,45 @@ class FinanceiroApiTest {
     }
 
     @Test
+    void contaAPagarFicaEmAbertoAteSerPagaESoEntaoContaNoSaldo() throws Exception {
+        String mes = YearMonth.now(ZoneId.of("America/Sao_Paulo")).toString();
+        java.util.function.Supplier<JsonNode> resumo = () -> {
+            try {
+                return json.readTree(mvc.perform(get("/api/financeiro/resumo").param("mes", mes).with(httpBasic("loja", "senha-teste")))
+                        .andReturn().getResponse().getContentAsString());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        };
+        JsonNode antes = resumo.get();
+        String dia = java.time.LocalDate.now(ZoneId.of("America/Sao_Paulo")).toString();
+        long id = criado("/api/financeiro/lancamentos", "{\"tipo\":\"SAIDA\",\"descricao\":\"Aluguel\",\"valor\":1000.00,\"data\":\"" + dia
+                + "\",\"pago\":false,\"categoria\":\"Aluguel\"}").get("id").asLong();
+        JsonNode aberto = resumo.get();
+        assertEquals(0, antes.get("saidas").decimalValue().compareTo(aberto.get("saidas").decimalValue()));
+        assertEquals(0, antes.get("aPagar").decimalValue().add(new java.math.BigDecimal("1000")).compareTo(aberto.get("aPagar").decimalValue()));
+
+        enviar(post("/api/financeiro/lancamentos/" + id + "/pagar"), "{}").andExpect(status().isOk());
+        JsonNode pago = resumo.get();
+        assertEquals(0, antes.get("saidas").decimalValue().add(new java.math.BigDecimal("1000")).compareTo(pago.get("saidas").decimalValue()));
+        assertEquals(0, antes.get("aPagar").decimalValue().compareTo(pago.get("aPagar").decimalValue()));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/financeiro/lancamentos/" + id)
+                .with(httpBasic("loja", "senha-teste"))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void lancamentoDeVendaNaoSeEditaNemExclui() throws Exception {
+        long prod = criado("/api/produtos", "{\"nome\":\"Película Trava\",\"categoriaId\":" + categoria("Película")
+                + ",\"preco\":20.00,\"ativo\":true,\"publicado\":true}").get("id").asLong();
+        long venda = criado("/api/vendas", "{\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + prod + ",\"qtd\":1}]}").get("id").asLong();
+        long lanc = -1;
+        for (JsonNode l : lancamentosDoMes()) if (l.get("origem").asText().equals("VENDA") && l.get("origemId").asLong() == venda) lanc = l.get("id").asLong();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/financeiro/lancamentos/" + lanc)
+                .with(httpBasic("loja", "senha-teste"))).andExpect(status().isConflict());
+    }
+
+    @Test
     void peliculaSemClienteEntraNoFinanceiro() throws Exception {
         long prod = criado("/api/produtos", "{\"nome\":\"Película Fin\",\"categoriaId\":" + categoria("Película")
                 + ",\"preco\":20.00,\"ativo\":true,\"publicado\":true}").get("id").asLong();

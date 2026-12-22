@@ -13,7 +13,12 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import br.com.marcoslab.lojasandrade.erro.Erros;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -50,6 +55,14 @@ public class FinanceiroController {
         private String origem;
         @Column(name = "origem_id")
         private Long origemId;
+        @Column(nullable = false)
+        private boolean pago = true;
+        @Column(name = "pago_em")
+        private LocalDate pagoEm;
+        private String categoria;
+        @Column(name = "forma_pagamento")
+        private String formaPagamento;
+        private String observacao;
 
         public Lancamento() {
         }
@@ -61,6 +74,7 @@ public class FinanceiroController {
             this.data = data;
             this.origem = origem;
             this.origemId = origemId;
+            this.pagoEm = data;
         }
 
         public Long getId() { return id; }
@@ -70,10 +84,38 @@ public class FinanceiroController {
         public LocalDate getData() { return data; }
         public String getOrigem() { return origem; }
         public Long getOrigemId() { return origemId; }
+        public boolean isPago() { return pago; }
+        public LocalDate getPagoEm() { return pagoEm; }
+        public String getCategoria() { return categoria; }
+        public String getFormaPagamento() { return formaPagamento; }
+        public String getObservacao() { return observacao; }
+
+        void preencher(LancamentoDto d, LocalDate hoje) {
+            tipo = d.tipo().name();
+            descricao = d.descricao().trim();
+            valor = d.valor();
+            data = d.data();
+            pago = d.pago() == null || d.pago();
+            pagoEm = pago ? (pagoEm != null ? pagoEm : (d.data().isAfter(hoje) ? hoje : d.data())) : null;
+            categoria = vazioNulo(d.categoria());
+            formaPagamento = vazioNulo(d.formaPagamento());
+            observacao = vazioNulo(d.observacao());
+        }
+
+        void pagar(boolean v, LocalDate hoje) {
+            pago = v;
+            pagoEm = v ? hoje : null;
+        }
+
+        private static String vazioNulo(String s) {
+            return s == null || s.isBlank() ? null : s.trim();
+        }
     }
 
     public interface LancamentoRepository extends JpaRepository<Lancamento, Long> {
         List<Lancamento> findByDataBetweenOrderByDataDesc(LocalDate de, LocalDate ate);
+
+        long countByPagoFalseAndDataBefore(LocalDate data);
     }
 
     @Service
@@ -92,26 +134,62 @@ public class FinanceiroController {
         }
     }
 
-    public record LancamentoDto(Long id, @NotNull Tipo tipo, @NotBlank String descricao, @NotNull @DecimalMin("0.00") BigDecimal valor,
-                                @NotNull LocalDate data, String origem, Long origemId) {
+    /** {@code data} é a data do lançamento (o vencimento, quando ainda não foi pago). {@code pago} nulo conta como pago. */
+    public record LancamentoDto(Long id, @NotNull Tipo tipo, @NotBlank @Size(max = 200) String descricao,
+                                @NotNull @DecimalMin("0.00") BigDecimal valor, @NotNull LocalDate data, String origem, Long origemId,
+                                Boolean pago, LocalDate pagoEm, @Size(max = 60) String categoria,
+                                @Size(max = 30) String formaPagamento, @Size(max = 500) String observacao) {
         static LancamentoDto de(Lancamento l) {
-            return new LancamentoDto(l.getId(), l.getTipo(), l.getDescricao(), l.getValor(), l.getData(), l.getOrigem(), l.getOrigemId());
+            return new LancamentoDto(l.getId(), l.getTipo(), l.getDescricao(), l.getValor(), l.getData(), l.getOrigem(), l.getOrigemId(),
+                    l.isPago(), l.getPagoEm(), l.getCategoria(), l.getFormaPagamento(), l.getObservacao());
         }
     }
 
-    public record Resumo(String mes, BigDecimal entradas, BigDecimal saidas, BigDecimal saldo) {
+    /** Entradas e saídas já pagas no mês; a receber e a pagar em aberto no mês; atrasadas = em aberto vencidas (qualquer mês). */
+    public record Resumo(String mes, BigDecimal entradas, BigDecimal saidas, BigDecimal saldo, BigDecimal aReceber, BigDecimal aPagar, long atrasadas) {
     }
 
     private final LancamentoRepository repo;
+    private final Clock clock;
 
-    public FinanceiroController(LancamentoRepository repo) {
+    public FinanceiroController(LancamentoRepository repo, Clock clock) {
         this.repo = repo;
+        this.clock = clock;
     }
 
     @PostMapping("/api/financeiro/lancamentos")
     @ResponseStatus(HttpStatus.CREATED)
     public LancamentoDto lancar(@Valid @RequestBody LancamentoDto d) {
-        return LancamentoDto.de(repo.save(new Lancamento(d.tipo(), d.descricao().trim(), d.valor(), d.data(), "MANUAL", null)));
+        Lancamento l = new Lancamento(d.tipo(), d.descricao().trim(), d.valor(), d.data(), "MANUAL", null);
+        l.preencher(d, LocalDate.now(clock));
+        return LancamentoDto.de(repo.save(l));
+    }
+
+    /** Edita um lançamento manual (os de venda e OS vêm da origem e não mudam aqui). */
+    @PutMapping("/api/financeiro/lancamentos/{id}")
+    public LancamentoDto editar(@PathVariable Long id, @Valid @RequestBody LancamentoDto d) {
+        Lancamento l = manual(id);
+        l.preencher(d, LocalDate.now(clock));
+        return LancamentoDto.de(repo.save(l));
+    }
+
+    @PostMapping("/api/financeiro/lancamentos/{id}/pagar")
+    public LancamentoDto pagar(@PathVariable Long id, @RequestParam(defaultValue = "true") boolean pago) {
+        Lancamento l = repo.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Lançamento não encontrado."));
+        l.pagar(pago, LocalDate.now(clock));
+        return LancamentoDto.de(repo.save(l));
+    }
+
+    @DeleteMapping("/api/financeiro/lancamentos/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Long id) {
+        repo.delete(manual(id));
+    }
+
+    private Lancamento manual(Long id) {
+        Lancamento l = repo.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Lançamento não encontrado."));
+        if (!"MANUAL".equals(l.getOrigem())) throw new Erros.Conflito("Lançamento de venda ou ordem de serviço: altere pela origem.");
+        return l;
     }
 
     @GetMapping("/api/financeiro/lancamentos")
@@ -124,8 +202,13 @@ public class FinanceiroController {
     public Resumo resumo(@RequestParam String mes) {
         YearMonth m = YearMonth.parse(mes);
         List<Lancamento> lista = repo.findByDataBetweenOrderByDataDesc(m.atDay(1), m.atEndOfMonth());
-        BigDecimal entradas = lista.stream().filter(l -> l.getTipo() == Tipo.ENTRADA).map(Lancamento::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal saidas = lista.stream().filter(l -> l.getTipo() == Tipo.SAIDA).map(Lancamento::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new Resumo(mes, entradas, saidas, entradas.subtract(saidas));
+        BigDecimal entradas = soma(lista, Tipo.ENTRADA, true);
+        BigDecimal saidas = soma(lista, Tipo.SAIDA, true);
+        return new Resumo(mes, entradas, saidas, entradas.subtract(saidas), soma(lista, Tipo.ENTRADA, false), soma(lista, Tipo.SAIDA, false),
+                repo.countByPagoFalseAndDataBefore(LocalDate.now(clock)));
+    }
+
+    private static BigDecimal soma(List<Lancamento> lista, Tipo tipo, boolean pago) {
+        return lista.stream().filter(l -> l.getTipo() == tipo && l.isPago() == pago).map(Lancamento::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }
