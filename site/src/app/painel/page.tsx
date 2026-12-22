@@ -21,6 +21,7 @@ import { Tarefas } from "@/components/painel/Tarefas";
 import { Ordens } from "@/components/painel/Ordens";
 import { Produtos } from "@/components/painel/Produtos";
 import { Pedidos } from "@/components/painel/Pedidos";
+import { Relatorios } from "@/components/painel/Relatorios";
 import { Estoque } from "@/components/painel/Estoque";
 import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
@@ -351,6 +352,7 @@ export default function PaginaPainel() {
         {aba === "financeiro" && <Financeiro />}
         {aba === "equipe" && <Equipe />}
         {aba === "config" && <Configuracoes />}
+        {aba === "relatorios" && <Relatorios />}
       </main>
       <Ajuda aba={aba} />
       </div>
