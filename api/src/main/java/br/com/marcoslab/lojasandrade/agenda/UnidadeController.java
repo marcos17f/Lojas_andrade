@@ -86,11 +86,15 @@ public class UnidadeController {
     }
 
     private Unidade aplicar(Unidade u, UnidadeDto d) {
+        String mapa = limpo(d.mapaUrl());
+        if (mapa != null && !mapa.startsWith("http://") && !mapa.startsWith("https://")) {
+            throw new Erros.Validacao(Map.of("mapaUrl", "O link do mapa deve começar com http:// ou https://."));
+        }
         u.setNome(d.nome().trim());
         u.setEndereco(d.endereco().trim());
         u.setReferencia(limpo(d.referencia()));
         u.setEstacionamento(limpo(d.estacionamento()));
-        u.setMapaUrl(limpo(d.mapaUrl()));
+        u.setMapaUrl(mapa);
         u.setAtiva(d.ativa());
         return unidades.save(u);
     }

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /** Produtos do painel e o catálogo público (só ativos e publicados). */
 @RestController
@@ -66,10 +67,14 @@ public class ProdutoController {
 
     private Produto aplicar(Produto p, ProdutoDto d) {
         if (!categorias.existsById(d.categoriaId())) throw new Erros.NaoEncontrado("Categoria não encontrada.");
+        String foto = d.fotoUrl() == null || d.fotoUrl().isBlank() ? null : d.fotoUrl().trim();
+        if (foto != null && !foto.startsWith("http://") && !foto.startsWith("https://") && !foto.startsWith("/")) {
+            throw new Erros.Validacao(Map.of("fotoUrl", "O link da foto deve começar com http://, https:// ou /."));
+        }
         p.setNome(d.nome().trim());
         p.setCategoriaId(d.categoriaId());
         p.setPreco(d.preco());
-        p.setFotoUrl(d.fotoUrl());
+        p.setFotoUrl(foto);
         p.setAtivo(d.ativo());
         p.setPublicado(d.publicado());
         return p;

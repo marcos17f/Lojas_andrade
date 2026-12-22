@@ -5,6 +5,7 @@ import br.com.marcoslab.lojasandrade.erro.Erros;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -44,7 +45,8 @@ public class ConteudoController {
         }
     }
 
-    public record MidiaDto(Long id, Long unidadeId, @NotNull Finalidade finalidade, @NotBlank String url, String legenda) {
+    public record MidiaDto(Long id, Long unidadeId, @NotNull Finalidade finalidade,
+                           @NotBlank @Pattern(regexp = "^https?://.+", message = "A URL deve começar com http:// ou https://.") String url, String legenda) {
         static MidiaDto de(Midia m) {
             return new MidiaDto(m.getId(), m.getUnidadeId(), m.getFinalidade(), m.getUrl(), m.getLegenda());
         }

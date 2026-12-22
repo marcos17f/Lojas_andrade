@@ -103,12 +103,22 @@ export default function PaginaPainel() {
   // o perfil vem da API (/api/me); sem ele o menu não abre, para um técnico nunca ver itens de dono
   useEffect(() => {
     if (!logado) return setEu(null);
-    api.eu().then(setEu).catch(() => {
-      api.sair();
-      setLogado(false);
-    });
-    api.estadoUi().then((j) => setEstado(lerEstado(j))).catch(() => undefined);
-    api.menuConfig().then(setConfig).catch(() => undefined);
+    let ativo = true;
+    api
+      .eu()
+      .then((u) => {
+        if (!ativo) return;
+        setEu(u);
+        api.estadoUi().then((j) => ativo && setEstado(lerEstado(j))).catch(() => undefined);
+        api.menuConfig().then((cfg) => ativo && setConfig(cfg)).catch(() => undefined);
+      })
+      .catch(() => {
+        if (!ativo) return;
+        setLogado(false);
+      });
+    return () => {
+      ativo = false;
+    };
   }, [logado]);
 
   useEffect(() => {

@@ -7,7 +7,9 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
@@ -31,17 +33,18 @@ import java.util.List;
 public class SegurancaConfig {
 
     @Bean
-    public SecurityFilterChain filtro(HttpSecurity http, LimiteDeLogin limiteDeLogin) throws Exception {
+    public SecurityFilterChain filtro(HttpSecurity http, LimiteDeLogin limiteDeLogin, FiltroSessao filtroSessao) throws Exception {
         http
                 .addFilterBefore(limiteDeLogin, BasicAuthenticationFilter.class)
-                .csrf(c -> c.disable()) // API sem cookie de sessão: CSRF não se aplica
+                .addFilterBefore(filtroSessao, BasicAuthenticationFilter.class)
+                .csrf(c -> c.disable()) // API consumida via proxy same-origin com cookie SameSite=Lax ou HTTP Basic
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/publico/**", "/api/saude", "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/publico/garantia").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/publico/garantia", "/api/auth/login", "/api/auth/logout").permitAll()
                         // webhook da Meta: sem login, protegido pela assinatura do corpo
                         .requestMatchers("/api/whatsapp/webhook").permitAll()
                         // dono: dinheiro, equipe e configurações; atendente: balcão (venda, produtos, campanhas);
@@ -49,11 +52,13 @@ public class SegurancaConfig {
                         .requestMatchers("/api/usuarios/**", "/api/financeiro/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/loja").hasRole("DONO")
                         // o que o agente consulta (unidades, vagas, preços, artigos, mídias): todos leem, só o dono escreve
-                        .requestMatchers(r -> !HttpMethod.GET.matches(r.getMethod()) && r.getRequestURI().matches("/api/(unidades|precos|artigos|midias)(/.*)?"))
-                        .hasRole("DONO")
+                        .requestMatchers(HttpMethod.POST, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
+                        .requestMatchers(HttpMethod.PUT, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
+                        .requestMatchers(HttpMethod.PATCH, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
+                        .requestMatchers(HttpMethod.DELETE, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
-                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**").hasAnyRole("DONO", "ATENDENTE")
+                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**", "/api/agendamentos/**").hasAnyRole("DONO", "ATENDENTE")
                         // barra lateral: só o dono muda quais itens aparecem; o estado de cada usuário é dele
                         .requestMatchers(HttpMethod.PUT, "/api/ui/menu").hasRole("DONO")
                         // agente de atendimento: configuração, execuções e indicadores só do dono
@@ -74,6 +79,19 @@ public class SegurancaConfig {
         FilterRegistrationBean<LimiteDeLogin> r = new FilterRegistrationBean<>(filtro);
         r.setEnabled(false);
         return r;
+    }
+
+    /** O filtro de cookie de sessão também roda só dentro da cadeia do Spring Security. */
+    @Bean
+    public FilterRegistrationBean<FiltroSessao> naoRegistrarFiltroSessaoDeNovo(FiltroSessao filtro) {
+        FilterRegistrationBean<FiltroSessao> r = new FilterRegistrationBean<>(filtro);
+        r.setEnabled(false);
+        return r;
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration cfg) throws Exception {
+        return cfg.getAuthenticationManager();
     }
 
     @Bean
@@ -98,6 +116,7 @@ public class SegurancaConfig {
     public CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.origens}") List<String> origens) {
         CorsConfiguration c = new CorsConfiguration();
         c.setAllowedOrigins(origens);
+        c.setAllowCredentials(true);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         c.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();

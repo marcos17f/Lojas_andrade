@@ -1,27 +1,42 @@
 import type { Dados } from "./dados";
 import { ErroApi, type MidiaLoja } from "./tipos";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
-const CHAVE = "la_auth";
+// No navegador, todas as chamadas vão same-origin (/api/...) via proxy do Next.js para usar cookie HttpOnly (SameSite=Lax)
+// sem jamais guardar usuário/senha em sessionStorage.
+let sessaoVerificada = true;
 
-function token(): string | null {
+function lerJsonSeguro(texto: string): Record<string, unknown> | undefined {
+  if (!texto) return undefined;
   try {
-    return sessionStorage.getItem(CHAVE);
+    return JSON.parse(texto) as Record<string, unknown>;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-async function req<T>(metodo: string, caminho: string, corpo?: unknown, comLogin = true): Promise<T> {
-  const t = comLogin ? token() : null;
-  const r = await fetch(BASE + caminho, {
+function mensagemErro(status: number, json?: Record<string, unknown>): string {
+  const campos = json?.campos;
+  if (campos && typeof campos === "object") {
+    const primeira = Object.values(campos as Record<string, unknown>).find((v) => typeof v === "string" && v.trim() !== "");
+    if (typeof primeira === "string") return primeira;
+  }
+  if (typeof json?.detail === "string" && json.detail.trim() !== "") return json.detail;
+  if (status === 401) return "Entre de novo.";
+  if (status === 429) return "Muitas tentativas. Aguarde alguns minutos.";
+  if (status >= 500) return "Servidor indisponível no momento. Tente de novo em instantes.";
+  return "Algo deu errado. Tente de novo.";
+}
+
+async function req<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
+  const r = await fetch(caminho, {
     method: metodo,
-    headers: { "Content-Type": "application/json", ...(t ? { Authorization: `Basic ${t}` } : {}) },
+    credentials: "include",
+    headers: corpo === undefined ? undefined : { "Content-Type": "application/json" },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   });
   const texto = await r.text();
-  const json = texto ? JSON.parse(texto) : undefined;
-  if (!r.ok) throw new ErroApi(r.status, json?.detail ?? (r.status === 401 ? "Entre de novo." : "Algo deu errado. Tente de novo."));
+  const json = lerJsonSeguro(texto);
+  if (!r.ok) throw new ErroApi(r.status, mensagemErro(r.status, json));
   return json as T;
 }
 
@@ -33,28 +48,36 @@ const del = <T>(c: string) => req<T>("DELETE", c);
 export const real: Dados = {
   modoDemo: false,
   async entrar(usuario, senha) {
-    const t = btoa(unescape(encodeURIComponent(`${usuario}:${senha}`)));
-    const r = await fetch(BASE + "/api/loja", { headers: { Authorization: `Basic ${t}` } });
-    if (r.status === 429) throw new ErroApi(429, "Muitas tentativas. Aguarde alguns minutos.");
-    if (!r.ok) throw new ErroApi(401, "Usuário ou senha incorretos.");
-    sessionStorage.setItem(CHAVE, t);
+    const r = await fetch("/api/auth/login", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ usuario, senha }),
+    });
+    const texto = await r.text();
+    const json = lerJsonSeguro(texto);
+    if (r.status === 429) throw new ErroApi(429, mensagemErro(429, json));
+    if (r.status === 401 || r.status === 403) throw new ErroApi(401, "Usuário ou senha incorretos.");
+    if (!r.ok) throw new ErroApi(r.status, mensagemErro(r.status, json));
+    sessaoVerificada = true;
   },
   sair() {
-    sessionStorage.removeItem(CHAVE);
+    sessaoVerificada = false;
+    fetch("/api/auth/logout", { method: "POST", credentials: "include", keepalive: true }).catch(() => undefined);
   },
-  logado: () => token() !== null,
-  lojaPublica: () => req("GET", "/api/publico/loja", undefined, false),
+  logado: () => sessaoVerificada,
+  lojaPublica: () => req("GET", "/api/publico/loja"),
   loja: () => get("/api/loja"),
   salvarLoja: (l) => put("/api/loja", l),
   categorias: () => get("/api/categorias"),
-  categoriasPublicas: () => req("GET", "/api/publico/categorias", undefined, false),
+  categoriasPublicas: () => req("GET", "/api/publico/categorias"),
   salvarCategoria: (c) => (c.id ? put(`/api/categorias/${c.id}`, c) : post("/api/categorias", c)),
   clientes: (q) => get(`/api/clientes?q=${encodeURIComponent(q)}`),
   criarCliente: (c) => post("/api/clientes", c),
   aparelhos: (id) => get(`/api/clientes/${id}/aparelhos`),
   criarAparelho: (id, a) => post(`/api/clientes/${id}/aparelhos`, a),
   produtos: () => get("/api/produtos"),
-  catalogo: () => req("GET", "/api/publico/catalogo", undefined, false),
+  catalogo: () => req("GET", "/api/publico/catalogo"),
   salvarProduto: (p) => (p.id ? put(`/api/produtos/${p.id}`, p) : post("/api/produtos", p)),
   vender: (v) => post("/api/vendas", v),
   ordens: () => get("/api/ordens"),
@@ -69,7 +92,7 @@ export const real: Dados = {
   lancamentos: (mes) => get(`/api/financeiro/lancamentos?mes=${mes}`),
   resumo: (mes) => get(`/api/financeiro/resumo?mes=${mes}`),
   lancar: (l) => post("/api/financeiro/lancamentos", l),
-  consultar: (codigo, ultimos4) => req("POST", "/api/publico/garantia", { codigo, ultimos4 }, false),
+  consultar: (codigo, ultimos4) => req("POST", "/api/publico/garantia", { codigo, ultimos4 }),
   eu: () => get("/api/me"),
   trocarPerfil: () => undefined, // só existe na demonstração
   equipe: () => get("/api/usuarios"),
@@ -101,13 +124,22 @@ export const real: Dados = {
   },
   escutarQuadro(aoMudar) {
     let parar = false;
+    let esperaMs = 3000;
     const ctrl = new AbortController();
     (async () => {
       while (!parar) {
         try {
-          const t = token();
-          const r = await fetch(BASE + "/api/stream", { headers: t ? { Authorization: `Basic ${t}`, Accept: "text/event-stream" } : {}, signal: ctrl.signal });
+          const r = await fetch("/api/stream", {
+            credentials: "include",
+            headers: { Accept: "text/event-stream" },
+            signal: ctrl.signal,
+          });
+          if (r.status === 401 || r.status === 403 || r.status === 429) {
+            if (r.status === 401) sessaoVerificada = false;
+            return;
+          }
           if (!r.ok || !r.body) throw new Error("sem tempo real");
+          esperaMs = 3000;
           const leitor = r.body.getReader();
           const dec = new TextDecoder();
           let buf = "";
@@ -124,7 +156,8 @@ export const real: Dados = {
         } catch {
           if (parar) return;
         }
-        await new Promise((ok) => setTimeout(ok, 3000)); // caiu: tenta de novo
+        await new Promise((ok) => setTimeout(ok, esperaMs));
+        esperaMs = Math.min(esperaMs * 2, 30_000);
       }
     })();
     return () => {
