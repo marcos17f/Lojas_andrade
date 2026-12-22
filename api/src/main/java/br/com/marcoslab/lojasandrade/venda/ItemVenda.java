@@ -38,6 +38,7 @@ public class ItemVenda {
     }
 
     public Long getId() { return id; }
+    public Long getVendaId() { return vendaId; }
     public Long getProdutoId() { return produtoId; }
     public int getQtd() { return qtd; }
     public BigDecimal getPrecoUnit() { return precoUnit; }

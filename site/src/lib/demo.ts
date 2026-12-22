@@ -10,6 +10,7 @@ import {
   type OsPublica,
   type Servico,
   type StatusOrdem,
+  type VendaResumo,
   PODE_IR,
   type Aparelho,
   type Categoria,
@@ -71,6 +72,7 @@ const prods: Produto[] = [
   { id: 9, nome: "Redmi 13C 256GB", categoriaId: 2, preco: 899, ativo: true, publicado: true },
 ];
 
+const vendasDemo: VendaResumo[] = [];
 const clis: Cliente[] = [
   { id: 1, nome: "Maria Souza", whatsapp: "89999991111", consentimento: true },
   { id: 2, nome: "João Pereira", whatsapp: "89988882222", consentimento: true },
@@ -553,6 +555,7 @@ export const demo: Dados = {
     else prods.push({ ...p, id: novoId() });
     return structuredClone(existente ?? prods[prods.length - 1]);
   },
+  vendas: async (de, ate) => structuredClone(vendasDemo.filter((x) => (!de || x.criadaEm.slice(0, 10) >= de) && (!ate || x.criadaEm.slice(0, 10) <= ate)).reverse()),
   async vender(v) {
     if (v.itens.some((i) => i.qtd < 1)) throw new ErroApi(400, "A quantidade precisa ser 1 ou mais.");
     let total = 0;
@@ -569,6 +572,11 @@ export const demo: Dados = {
       }
     }
     lancs.push({ id: novoId(), tipo: "ENTRADA", descricao: `Venda #${id}`, valor: total, data: hoje, origem: "VENDA", origemId: id });
+    vendasDemo.push({
+      id, criadaEm: new Date().toISOString(), clienteId: v.clienteId ?? null, clienteNome: clis.find((c) => c.id === v.clienteId)?.nome ?? null,
+      formaPagamento: v.formaPagamento, total, codigoRecibo: null,
+      itens: v.itens.map((i) => { const p = prods.find((x) => x.id === i.produtoId)!; return { nome: p.nome, qtd: i.qtd, precoUnit: p.preco }; }),
+    });
     return { id, total, garantias: geradas };
   },
   ordens: () => espera(ords.map(listarDemo)),

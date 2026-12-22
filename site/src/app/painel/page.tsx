@@ -21,8 +21,8 @@ import { Inicio } from "@/components/painel/Inicio";
 import { Lembretes } from "@/components/painel/Lembretes";
 import { Ordens } from "@/components/painel/Ordens";
 import { Produtos } from "@/components/painel/Produtos";
+import { Pedidos } from "@/components/painel/Pedidos";
 import { Estoque } from "@/components/painel/Estoque";
-import { VendaRapida } from "@/components/painel/VendaRapida";
 import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
 import type { ConfigItem, EstadoUi } from "@/lib/menu";
@@ -336,7 +336,7 @@ export default function PaginaPainel() {
       <Topo eu={eu} nomePapel={NOME_PAPEL[papel]} liberadas={liberadas} irPara={setAba} sair={sair} escuro={tema.escuro} alternarTema={tema.alternar} />
       <main className="min-w-0 flex-1 p-4 pb-16 sm:p-6">
         {aba === "inicio" && <Inicio irPara={setAba} />}
-        {aba === "venda" && <VendaRapida />}
+        {aba === "venda" && <Pedidos />}
         {aba === "ordens" && <Ordens />}
         {aba === "atendimentos" && <Kanban />}
         {aba === "chat" && <Chat />}

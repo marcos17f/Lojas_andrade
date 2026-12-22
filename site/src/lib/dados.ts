@@ -46,6 +46,7 @@ import type {
   TagKanban,
   Usuario,
   VendaResposta,
+  VendaResumo,
 } from "./tipos";
 
 /** O que o site precisa da API. A versão real fala com o Spring Boot; a de demonstração guarda tudo na memória. */
@@ -68,6 +69,7 @@ export interface Dados {
   produtos(): Promise<Produto[]>;
   catalogo(): Promise<Produto[]>;
   salvarProduto(p: Omit<Produto, "id"> & { id?: number }): Promise<Produto>;
+  vendas(de?: string, ate?: string): Promise<VendaResumo[]>;
   vender(v: { clienteId?: number; unidadeId?: number; formaPagamento: string; itens: ItemVenda[] }): Promise<VendaResposta>;
   ordens(): Promise<Ordem[]>;
   abrirOrdem(o: { clienteId: number; aparelhoId: number; defeito: string; unidadeId?: number | null }): Promise<Ordem>;

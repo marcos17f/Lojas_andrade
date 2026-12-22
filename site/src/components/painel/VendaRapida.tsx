@@ -8,7 +8,7 @@ import { Aviso, Campo, Carregando, Painel, inputCls, msgErro, useCarregar } from
 
 type Linha = { produtoId: number; qtd: number; diasGarantia?: number };
 
-const FORMAS: Record<string, string> = { PIX: "Pix", DINHEIRO: "Dinheiro", CARTAO_DEBITO: "Cartão de débito", CARTAO_CREDITO: "Cartão de crédito" };
+export const FORMAS: Record<string, string> = { PIX: "Pix", DINHEIRO: "Dinheiro", CARTAO_DEBITO: "Cartão de débito", CARTAO_CREDITO: "Cartão de crédito" };
 
 export function VendaRapida() {
   const carregar = useCallback(async () => {

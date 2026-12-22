@@ -79,6 +79,21 @@ class VendaApiTest {
     }
 
     @Test
+    void listaTrazAVendaComClienteEItens() throws Exception {
+        long p = produto("Fone Lista", "Celular");
+        long c = cliente();
+        long id = criado("/api/vendas", "{\"clienteId\":" + c + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":2}]}").get("id").asLong();
+        JsonNode lista = json.readTree(mvc.perform(get("/api/vendas").with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode v = null;
+        for (JsonNode x : lista) if (x.get("id").asLong() == id) v = x;
+        assertEquals("Cliente Venda", v.get("clienteNome").asText());
+        assertEquals("Fone Lista", v.get("itens").get(0).get("nome").asText());
+        assertEquals(2, v.get("itens").get(0).get("qtd").asInt());
+        assertEquals(0, new java.math.BigDecimal("200.00").compareTo(v.get("total").decimalValue()));
+    }
+
+    @Test
     void quantidadeZeroRetorna400() throws Exception {
         long p = produto("Película X", "Película");
         postar("/api/vendas", "{\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":0}]}").andExpect(status().isBadRequest());

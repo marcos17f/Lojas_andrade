@@ -19,7 +19,9 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,10 +38,19 @@ public class VendaController {
 
     public interface VendaRepository extends JpaRepository<Venda, Long> {
         java.util.Optional<Venda> findByCodigoRecibo(String codigo);
+        List<Venda> findTop500ByCriadaEmBetweenOrderByIdDesc(java.time.LocalDateTime de, java.time.LocalDateTime ate);
     }
 
     public interface ItemVendaRepository extends JpaRepository<ItemVenda, Long> {
         List<ItemVenda> findByVendaId(Long vendaId);
+        List<ItemVenda> findByVendaIdIn(java.util.Collection<Long> vendaIds);
+    }
+
+    public record ItemResumo(String nome, int qtd, BigDecimal precoUnit) {
+    }
+
+    public record VendaResumo(Long id, java.time.LocalDateTime criadaEm, Long clienteId, String clienteNome, String formaPagamento,
+                              BigDecimal total, List<ItemResumo> itens, String codigoRecibo) {
     }
 
     public record ItemDto(@NotNull Long produtoId, @Min(1) int qtd, @Min(0) Integer diasGarantia) {
@@ -78,6 +89,28 @@ public class VendaController {
         this.clientes = clientes;
         this.garantias = garantias;
         this.clock = clock;
+    }
+
+    /** Pedidos de venda do período (padrão: últimos 30 dias), do mais novo ao mais antigo, até 500. */
+    @GetMapping("/api/vendas")
+    @Transactional(readOnly = true)
+    public List<VendaResumo> listar(@RequestParam(required = false) LocalDate de, @RequestParam(required = false) LocalDate ate) {
+        LocalDate fim = ate != null ? ate : LocalDate.now(clock);
+        LocalDate ini = de != null ? de : fim.minusDays(30);
+        List<Venda> lista = vendas.findTop500ByCriadaEmBetweenOrderByIdDesc(ini.atStartOfDay(), fim.plusDays(1).atStartOfDay());
+        var porVenda = itens.findByVendaIdIn(lista.stream().map(Venda::getId).toList()).stream()
+                .collect(java.util.stream.Collectors.groupingBy(ItemVenda::getVendaId));
+        var nomes = new java.util.HashMap<Long, String>();
+        produtos.findAllById(porVenda.values().stream().flatMap(List::stream).map(ItemVenda::getProdutoId).distinct().toList())
+                .forEach(p -> nomes.put(p.getId(), p.getNome()));
+        var clientesNome = new java.util.HashMap<Long, String>();
+        clientes.findAllById(lista.stream().map(Venda::getClienteId).filter(java.util.Objects::nonNull).distinct().toList())
+                .forEach(c -> clientesNome.put(c.getId(), c.getNome()));
+        return lista.stream().map(v -> new VendaResumo(v.getId(), v.getCriadaEm(), v.getClienteId(), clientesNome.get(v.getClienteId()),
+                v.getFormaPagamento(), v.getTotal(),
+                porVenda.getOrDefault(v.getId(), List.of()).stream()
+                        .map(i -> new ItemResumo(nomes.getOrDefault(i.getProdutoId(), "Produto #" + i.getProdutoId()), i.getQtd(), i.getPrecoUnit())).toList(),
+                v.getCodigoRecibo())).toList();
     }
 
     @PostMapping("/api/vendas")
