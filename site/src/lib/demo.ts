@@ -415,6 +415,10 @@ function listarDemo(o: (typeof ords)[number]): Ordem {
   return {
     ...resto,
     numero: `OS-${String(o.id).padStart(5, "0")}`,
+    tecnico: ciclo(o.id).dados.tecnico,
+    dataPrevista: ciclo(o.id).dados.dataPrevista,
+    abertaEm: ciclo(o.id).dados.abertaEm,
+    dataTermino: ciclo(o.id).dados.dataTermino,
     total: itens.reduce((s, i) => s + i.valor, 0),
     situacaoDesde: ciclo(o.id).situacaoDesde,
     cliente: clis.find((c) => c.id === o.clienteId)?.nome ?? null,
@@ -1014,6 +1018,10 @@ export const demo: Dados = {
   async emitirNota(id) {
     if (ordemDemo(id).status !== "ENTREGUE") throw new ErroApi(409, "A nota é emitida depois da entrega.");
     ciclo(id).eventos.push({ tipo: "NOTA", texto: "Nota de serviço simulada", em: agoraISO() });
+  },
+  async avisarRetirada(id) {
+    if (ordemDemo(id).status !== "PRONTO") throw new ErroApi(409, "Só dá para avisar a retirada de um aparelho pronto.");
+    ciclo(id).eventos.push({ tipo: "AVISO", texto: "Lembrete de retirada enviado ao cliente (demonstração)", em: agoraISO() });
   },
   esquecidas: () => espera(ords.filter((o) => o.status === "PRONTO" && diasAte(ciclo(o.id).situacaoDesde.slice(0, 10)) <= -3).map(listarDemo)),
   async indicadores() {

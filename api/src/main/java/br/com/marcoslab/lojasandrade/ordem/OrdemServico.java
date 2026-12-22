@@ -73,6 +73,11 @@ public class OrdemServico {
     private String observacoes;
     @Column(name = "data_termino")
     private LocalDateTime dataTermino;
+    @Column(name = "data_prevista")
+    private java.time.LocalDate dataPrevista;
+
+    public java.time.LocalDate getDataPrevista() { return dataPrevista; }
+    public void setDataPrevista(java.time.LocalDate v) { dataPrevista = v; }
 
     public LocalDateTime getAbertaEm() { return abertaEm; }
     public String getTecnico() { return tecnico; }

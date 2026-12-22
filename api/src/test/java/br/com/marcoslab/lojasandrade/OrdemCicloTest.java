@@ -297,6 +297,23 @@ class OrdemCicloTest {
     }
 
     @Test
+    void listaTrazPrevisaoEResponsavelEAvisoDeRetiradaSoParaPronto() throws Exception {
+        Cenario c = cenario();
+        ok(put("/api/ordens/" + c.ordem() + "/dados"), "{\"tecnico\":\"Lucas\",\"defeito\":\"Tela\"}");
+        JsonNode o = duasOpcoes(c);
+        dono(post("/api/ordens/" + c.ordem() + "/avisar-retirada"), "").andExpect(status().isConflict());
+        ok(post("/api/ordens/" + c.ordem() + "/decisao"), "{\"opcaoId\":" + o.get("opcoes").get(1).get("id").asLong() + ",\"aprovar\":true}");
+        JsonNode daLista = null;
+        for (JsonNode x : ler("/api/ordens")) if (x.get("id").asLong() == c.ordem()) daLista = x;
+        assertEquals("Lucas", daLista.get("tecnico").asText());
+        assertEquals(OrdemServico.somarDiasUteis(java.time.LocalDate.now(), 1).toString(), daLista.get("dataPrevista").asText());
+        ok(put("/api/ordens/" + c.ordem() + "/status"), "{\"status\":\"PRONTO\"}");
+        long antes = jobsDa(c.ordem()).size();
+        dono(post("/api/ordens/" + c.ordem() + "/avisar-retirada"), "").andExpect(status().isNoContent());
+        assertEquals(antes + 1, jobsDa(c.ordem()).size(), "o lembrete entrou na fila para sair agora");
+    }
+
+    @Test
     void diasUteisPulamOFimDeSemana() {
         java.time.LocalDate sexta = java.time.LocalDate.of(2026, 12, 18);
         assertEquals(java.time.LocalDate.of(2026, 12, 21), OrdemServico.somarDiasUteis(sexta, 1));

@@ -153,6 +153,7 @@ export interface Dados {
   gerarLinkPagamento(id: number): Promise<void>;
   emitirNota(id: number): Promise<void>;
   esquecidas(): Promise<Ordem[]>;
+  avisarRetirada(id: number): Promise<void>;
   indicadores(mes: string): Promise<IndicadoresAssistencia>;
   osPublica(codigo: string): Promise<OsPublica>;
   decidirPublico(codigo: string, opcaoId: number | null, aprovar: boolean): Promise<OsPublica>;

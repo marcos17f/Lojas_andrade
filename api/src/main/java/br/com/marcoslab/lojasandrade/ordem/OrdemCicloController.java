@@ -215,6 +215,12 @@ public class OrdemCicloController {
                 .map(ordensController::dto).toList();
     }
 
+    @PostMapping("/api/ordens/{id}/avisar-retirada")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void avisarRetirada(@PathVariable Long id) {
+        ciclo.avisarRetirada(id);
+    }
+
     @PostMapping("/api/ordens/{id}/link-pagamento")
     @ResponseStatus(HttpStatus.CREATED)
     public LinkVisto gerarLink(@PathVariable Long id) {

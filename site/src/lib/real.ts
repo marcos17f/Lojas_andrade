@@ -239,6 +239,9 @@ export const real: Dados = {
     await post(`/api/ordens/${id}/nota`, undefined);
   },
   esquecidas: () => get("/api/ordens/esquecidas"),
+  async avisarRetirada(id) {
+    await post(`/api/ordens/${id}/avisar-retirada`, undefined);
+  },
   indicadores: (mes) => get(`/api/painel/assistencia?mes=${mes}`),
   osPublica: (codigo) => get(`/api/publico/os/${encodeURIComponent(codigo)}`),
   decidirPublico: (codigo, opcaoId, aprovar) => post(`/api/publico/os/${encodeURIComponent(codigo)}/decisao`, { opcaoId, aprovar }),

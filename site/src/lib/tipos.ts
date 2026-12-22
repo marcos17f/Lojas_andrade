@@ -47,6 +47,11 @@ export type Ordem = {
   cliente?: string | null;
   aparelho?: string | null;
   unidadeId?: number | null;
+  tecnico?: string | null;
+  dataPrevista?: string | null;
+  decididaEm?: string | null;
+  dataTermino?: string | null;
+  abertaEm?: string | null;
 };
 export type Servico = { id?: number; nome: string; preco: number; prazoDias: number; garantiaDias: number; ativo: boolean };
 export type FormaPagamento = "DINHEIRO" | "PIX" | "CARTAO" | "LINK";

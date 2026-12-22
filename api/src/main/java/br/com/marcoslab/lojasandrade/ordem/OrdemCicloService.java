@@ -261,6 +261,9 @@ public class OrdemCicloService {
                 throw new Erros.Conflito("Esse orçamento já foi respondido.");
             }
             copiarParaAOrdem(ordemId, escolhida);
+            OrdemServico aprovada = buscar(ordemId);
+            aprovada.setDataPrevista(OrdemServico.somarDiasUteis(LocalDate.now(clock), escolhida.getPrazoDias()));
+            ordens.save(aprovada);
             evento(ordemId, EventoOrdem.Tipo.APROVACAO, "Orçamento aprovado (" + escolhida.getNome() + ") por " + quem);
         } else {
             if (publicas.decidir(ordemId, Status.RECUSADO.name(), null, LocalDateTime.now(clock)) == 0) {
@@ -313,11 +316,20 @@ public class OrdemCicloService {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
-    /** Previsão de pronto: aprovação + prazo da opção aprovada, em dias úteis; null antes da aprovação. */
+    /** Previsão de pronto: aprovação + prazo da opção aprovada, em dias úteis (gravada na aprovação); null antes dela. */
     public LocalDate dataPrevista(OrdemServico o) {
-        if (o.getOpcaoAprovadaId() == null || o.getDecididaEm() == null) return null;
-        return opcoes.findById(o.getOpcaoAprovadaId())
-                .map(op -> OrdemServico.somarDiasUteis(o.getDecididaEm().toLocalDate(), op.getPrazoDias())).orElse(null);
+        return o.getDataPrevista();
+    }
+
+    /** O cliente esqueceu o aparelho: manda o lembrete de retirada agora, pela fila (regra da janela do WhatsApp). */
+    @Transactional
+    public void avisarRetirada(Long ordemId) {
+        OrdemServico o = buscar(ordemId);
+        if (o.getStatus() != Status.PRONTO) throw new Erros.Conflito("Só dá para avisar a retirada de um aparelho pronto.");
+        Conversa c = conversaDoCliente(o);
+        if (c == null) throw new Erros.Conflito("O cliente não tem WhatsApp cadastrado.");
+        followups.agendarDaOrdem(c.getId(), ordemId, FollowupJob.Tipo.ESQUECIDO_3D, Duration.ZERO);
+        evento(ordemId, EventoOrdem.Tipo.AVISO, "Lembrete de retirada enviado ao cliente");
     }
 
     // ---------- situações e entrega ----------
