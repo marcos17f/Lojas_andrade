@@ -52,10 +52,20 @@ import java.util.stream.Collectors;
 @RestController
 public class OrdemCicloController {
 
-    public record ItemDto(@NotNull ItemOpcao.Tipo tipo, Long produtoId, Long servicoId, @Min(1) int quantidade, BigDecimal valorUnitario) {
+    public record ItemDto(@NotNull ItemOpcao.Tipo tipo, Long produtoId, Long servicoId, @Min(1) int quantidade, BigDecimal valorUnitario, BigDecimal desconto) {
     }
 
-    public record OpcaoEntrada(@NotBlank @Size(max = 80) String nome, @Min(0) int prazoDias, @Min(0) int garantiaDias, @NotEmpty List<@Valid ItemDto> itens) {
+    public record OpcaoEntrada(@NotBlank @Size(max = 80) String nome, @Size(max = 200) String explicacao, @Min(0) int prazoDias, @Min(0) int garantiaDias,
+                               @NotEmpty List<@Valid ItemDto> itens) {
+    }
+
+    public record DadosEntrada(@Size(max = 80) String tecnico, @Size(max = 60) String numeroSerie, @Size(max = 500) String defeito,
+                               @Size(max = 1000) String observacoes) {
+    }
+
+    /** Campos da página da OS além do orçamento. */
+    public record DadosVistos(String tecnico, String numeroSerie, String observacoes, LocalDateTime abertaEm, java.time.LocalDate dataPrevista,
+                              LocalDateTime dataTermino) {
     }
 
     public record Decisao(Long opcaoId, boolean aprovar) {
@@ -64,10 +74,11 @@ public class OrdemCicloController {
     public record Entrega(@NotBlank String formaPagamento) {
     }
 
-    public record ItemVisto(Long id, String tipo, Long produtoId, Long servicoId, String descricao, int quantidade, BigDecimal valorUnitario, BigDecimal total) {
+    public record ItemVisto(Long id, String tipo, Long produtoId, Long servicoId, String descricao, int quantidade, BigDecimal valorUnitario,
+                            BigDecimal desconto, BigDecimal total) {
     }
 
-    public record OpcaoVista(Long id, String nome, int prazoDias, int garantiaDias, BigDecimal total, boolean aprovada, List<ItemVisto> itens) {
+    public record OpcaoVista(Long id, String nome, String explicacao, int prazoDias, int garantiaDias, BigDecimal total, boolean aprovada, List<ItemVisto> itens) {
     }
 
     public record EventoVisto(String tipo, String texto, LocalDateTime em) {
@@ -79,7 +90,7 @@ public class OrdemCicloController {
     public record NotaVista(String provedor, String numero, String situacao, LocalDateTime em) {
     }
 
-    public record Detalhe(OrdemDto ordem, List<OpcaoVista> opcoes, List<FotoResumo> fotos, List<EventoVisto> eventos, String linkPublico,
+    public record Detalhe(OrdemDto ordem, DadosVistos dados, List<OpcaoVista> opcoes, List<FotoResumo> fotos, List<EventoVisto> eventos, String linkPublico,
                           String linkRecibo, String formaPagamento, String condicoes, List<LinkVisto> pagamentos, List<NotaVista> notas) {
     }
 
@@ -125,16 +136,18 @@ public class OrdemCicloController {
         return ops.stream().map(op -> {
             List<ItemOpcao> its = porOpcao.getOrDefault(op.getId(), List.of());
             List<ItemVisto> vistos = its.stream().map(i -> new ItemVisto(i.getId(), i.getTipo().name(), i.getProdutoId(), i.getServicoId(), i.getDescricao(),
-                    i.getQuantidade(), i.getValorUnitario(), i.getTotal())).toList();
+                    i.getQuantidade(), i.getValorUnitario(), i.getDesconto(), i.getTotal())).toList();
             BigDecimal total = its.stream().map(ItemOpcao::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-            return new OpcaoVista(op.getId(), op.getNome(), op.getPrazoDias(), op.getGarantiaDias(), total, op.getId().equals(o.getOpcaoAprovadaId()), vistos);
+            return new OpcaoVista(op.getId(), op.getNome(), op.getExplicacao(), op.getPrazoDias(), op.getGarantiaDias(), total,
+                    op.getId().equals(o.getOpcaoAprovadaId()), vistos);
         }).toList();
     }
 
     @GetMapping("/api/ordens/{id}")
     public Detalhe detalhe(@PathVariable Long id) {
         OrdemServico o = ciclo.garantirCodigo(ciclo.buscar(id));
-        return new Detalhe(ordensController.dto(o), opcoesDa(o, opcoes, itensOpcao), fotos.resumo(id),
+        DadosVistos dados = new DadosVistos(o.getTecnico(), o.getNumeroSerie(), o.getObservacoes(), o.getAbertaEm(), ciclo.dataPrevista(o), o.getDataTermino());
+        return new Detalhe(ordensController.dto(o), dados, opcoesDa(o, opcoes, itensOpcao), fotos.resumo(id),
                 eventos.findByOrdemIdOrderByCriadoEmAscIdAsc(id).stream().map(e -> new EventoVisto(e.getTipo().name(), e.getTexto(), e.getCriadoEm())).toList(),
                 mensagens.linkDaOs(o), o.getCodigoRecibo() == null ? null : mensagens.linkDoRecibo(o.getCodigoRecibo()), o.getFormaPagamento(),
                 lojas.findById(1L).map(l -> l.getCondicoesOs()).orElse(null),
@@ -144,8 +157,14 @@ public class OrdemCicloController {
 
     @PutMapping("/api/ordens/{id}/opcoes")
     public Detalhe salvarOpcoes(@PathVariable Long id, @RequestBody @NotEmpty List<@Valid OpcaoEntrada> entrada) {
-        ciclo.salvarOpcoes(id, entrada.stream().map(op -> new OpcaoPedida(op.nome(), op.prazoDias(), op.garantiaDias(),
-                op.itens().stream().map(i -> new ItemPedido(i.tipo(), i.produtoId(), i.servicoId(), i.quantidade(), i.valorUnitario())).toList())).toList());
+        ciclo.salvarOpcoes(id, entrada.stream().map(op -> new OpcaoPedida(op.nome(), op.explicacao(), op.prazoDias(), op.garantiaDias(),
+                op.itens().stream().map(i -> new ItemPedido(i.tipo(), i.produtoId(), i.servicoId(), i.quantidade(), i.valorUnitario(), i.desconto())).toList())).toList());
+        return detalhe(id);
+    }
+
+    @PutMapping("/api/ordens/{id}/dados")
+    public Detalhe salvarDados(@PathVariable Long id, @Valid @RequestBody DadosEntrada d) {
+        ciclo.salvarDados(id, new OrdemCicloService.DadosOs(d.tecnico(), d.numeroSerie(), d.defeito(), d.observacoes()));
         return detalhe(id);
     }
 

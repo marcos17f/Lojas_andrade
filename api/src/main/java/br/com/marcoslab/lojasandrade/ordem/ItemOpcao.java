@@ -33,6 +33,9 @@ public class ItemOpcao {
     private int quantidade;
     @Column(name = "valor_unitario", nullable = false)
     private BigDecimal valorUnitario;
+    /** Desconto em reais sobre a linha (quantidade × valor). */
+    @Column(nullable = false)
+    private BigDecimal desconto = BigDecimal.ZERO;
 
     public ItemOpcao() {
     }
@@ -55,8 +58,10 @@ public class ItemOpcao {
     public String getDescricao() { return descricao; }
     public int getQuantidade() { return quantidade; }
     public BigDecimal getValorUnitario() { return valorUnitario; }
+    public BigDecimal getDesconto() { return desconto; }
+    public void setDesconto(BigDecimal v) { desconto = v == null ? BigDecimal.ZERO : v; }
 
     public BigDecimal getTotal() {
-        return valorUnitario.multiply(BigDecimal.valueOf(quantidade));
+        return valorUnitario.multiply(BigDecimal.valueOf(quantidade)).subtract(desconto).max(BigDecimal.ZERO);
     }
 }

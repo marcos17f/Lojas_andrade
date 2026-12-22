@@ -143,6 +143,7 @@ export interface Dados {
   salvarServico(s: Servico): Promise<Servico>;
   detalheOrdem(id: number): Promise<DetalheOrdem>;
   salvarOpcoes(id: number, opcoes: OpcaoEntrada[]): Promise<DetalheOrdem>;
+  salvarDadosOrdem(id: number, d: { tecnico: string | null; numeroSerie: string | null; defeito: string; observacoes: string | null }): Promise<DetalheOrdem>;
   enviarAprovacao(id: number): Promise<DetalheOrdem>;
   decidirOrdem(id: number, opcaoId: number | null, aprovar: boolean): Promise<DetalheOrdem>;
   entregarOrdem(id: number, forma: FormaPagamento): Promise<DetalheOrdem>;

@@ -218,6 +218,7 @@ export const real: Dados = {
   salvarServico: (s) => (s.id ? put(`/api/servicos/${s.id}`, s) : post("/api/servicos", s)),
   detalheOrdem: (id) => get(`/api/ordens/${id}`),
   salvarOpcoes: (id, opcoes) => put(`/api/ordens/${id}/opcoes`, opcoes),
+  salvarDadosOrdem: (id, d) => put(`/api/ordens/${id}/dados`, d),
   enviarAprovacao: (id) => post(`/api/ordens/${id}/enviar-aprovacao`, undefined),
   decidirOrdem: (id, opcaoId, aprovar) => post(`/api/ordens/${id}/decisao`, { opcaoId, aprovar }),
   entregarOrdem: (id, formaPagamento) => post(`/api/ordens/${id}/entregar`, { formaPagamento }),

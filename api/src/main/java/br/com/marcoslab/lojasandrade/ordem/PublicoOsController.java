@@ -42,7 +42,9 @@ public class PublicoOsController {
     public record ItemPublico(String descricao, int quantidade, BigDecimal valor) {
     }
 
-    public record OpcaoPublica(Long id, String nome, List<ItemPublico> itens, BigDecimal total, int prazoDias, int garantiaDias, boolean aprovada) {
+    /** {@code prontoAte}: se aprovar hoje, fica pronto até essa data (dias úteis). */
+    public record OpcaoPublica(Long id, String nome, String explicacao, List<ItemPublico> itens, BigDecimal total, int prazoDias, int garantiaDias,
+                               boolean aprovada, java.time.LocalDate prontoAte) {
     }
 
     public record Passo(String texto, LocalDateTime em) {
@@ -50,7 +52,7 @@ public class PublicoOsController {
 
     public record OsPublica(String numero, String loja, String endereco, String horario, String aparelho, String defeito, String situacao,
                             String situacaoTexto, boolean podeDecidir, List<OpcaoPublica> opcoes, List<Passo> linhaDoTempo, String condicoes,
-                            List<Long> fotosEntrada, String linkRecibo) {
+                            List<Long> fotosEntrada, String linkRecibo, java.time.LocalDate entrada, java.time.LocalDate dataPrevista) {
     }
 
     public record DecisaoCliente(Long opcaoId, boolean aprovar) {
@@ -127,19 +129,19 @@ public class PublicoOsController {
         List<OpcaoPublica> ops = o.getStatus() == Status.RECEBIDO || o.getStatus() == Status.ORCAMENTO ? List.of()
                 : OrdemCicloController.opcoesDa(o, opcoes, itensOpcao).stream()
                 .filter(op -> podeDecidir || o.getOpcaoAprovadaId() == null || op.aprovada())
-                .map(PublicoOsController::publica).toList();
+                .map(v -> publica(v, java.time.LocalDate.now())).toList();
         List<Passo> linha = eventos.findByOrdemIdOrderByCriadoEmAscIdAsc(o.getId()).stream().filter(EventoOrdem::publico)
                 .map(e -> new Passo(e.getTexto().replaceAll(" por loja \\(.*\\)$", " na loja").replaceAll(" por cliente$", ""), e.getCriadoEm())).toList();
         List<Long> entrada = fotos.resumo(o.getId()).stream().filter(f -> f.tipo().equals("ENTRADA")).map(OrdemRepos.FotoResumo::id).toList();
         String horario = ferramentas.funcionamento();
         return new OsPublica(o.getNumero(), l.getNome(), l.getEndereco(), horario, aparelho(o), o.getDefeito(), o.getStatus().name(),
                 OrdemCicloService.nomeDaSituacao(o.getStatus()), podeDecidir, ops, linha, l.getCondicoesOs(), entrada,
-                o.getCodigoRecibo() == null ? null : mensagens.linkDoRecibo(o.getCodigoRecibo()));
+                o.getCodigoRecibo() == null ? null : mensagens.linkDoRecibo(o.getCodigoRecibo()), o.getAbertaEm().toLocalDate(), ciclo.dataPrevista(o));
     }
 
-    private static OpcaoPublica publica(OpcaoVista v) {
-        return new OpcaoPublica(v.id(), v.nome(), v.itens().stream().map(i -> new ItemPublico(i.descricao(), i.quantidade(), i.total())).toList(),
-                v.total(), v.prazoDias(), v.garantiaDias(), v.aprovada());
+    private static OpcaoPublica publica(OpcaoVista v, java.time.LocalDate hoje) {
+        return new OpcaoPublica(v.id(), v.nome(), v.explicacao(), v.itens().stream().map(i -> new ItemPublico(i.descricao(), i.quantidade(), i.total())).toList(),
+                v.total(), v.prazoDias(), v.garantiaDias(), v.aprovada(), OrdemServico.somarDiasUteis(hoje, v.prazoDias()));
     }
 
     @PostMapping("/api/publico/os/{codigo}/decisao")

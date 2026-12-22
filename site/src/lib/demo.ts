@@ -378,6 +378,7 @@ const servicosDemo: Servico[] = [
 ];
 type CicloDemo = {
   codigo: string;
+  dados: { tecnico: string | null; numeroSerie: string | null; observacoes: string | null; abertaEm: string; dataPrevista: string | null; dataTermino: string | null };
   opcoes: OpcaoVista[];
   fotos: (FotoResumo & { url: string })[];
   eventos: { tipo: string; texto: string; em: string }[];
@@ -390,7 +391,7 @@ const origem = () => (typeof window === "undefined" ? "" : window.location.origi
 function ciclo(id: number): CicloDemo {
   let c = ciclos.get(id);
   if (!c) {
-    c = { codigo: `demo${String(id).padStart(18, "0")}`, opcoes: [], fotos: [], eventos: [], forma: null, recibo: null, situacaoDesde: agoraISO() };
+    c = { codigo: `demo${String(id).padStart(18, "0")}`, dados: { tecnico: null, numeroSerie: null, observacoes: null, abertaEm: agoraISO(), dataPrevista: null, dataTermino: null }, opcoes: [], fotos: [], eventos: [], forma: null, recibo: null, situacaoDesde: agoraISO() };
     ciclos.set(id, c);
   }
   return c;
@@ -413,6 +414,7 @@ function listarDemo(o: (typeof ords)[number]): Ordem {
   const ap = aps.find((a) => a.id === o.aparelhoId);
   return {
     ...resto,
+    numero: `OS-${String(o.id).padStart(5, "0")}`,
     total: itens.reduce((s, i) => s + i.valor, 0),
     situacaoDesde: ciclo(o.id).situacaoDesde,
     cliente: clis.find((c) => c.id === o.clienteId)?.nome ?? null,
@@ -424,6 +426,7 @@ function detalheDemo(id: number): Promise<DetalheOrdem> {
   const c = ciclo(id);
   return espera({
     ordem: listarDemo(o),
+    dados: c.dados,
     opcoes: c.opcoes,
     fotos: c.fotos.map((f) => ({ id: f.id, tipo: f.tipo, criadaEm: f.criadaEm })),
     eventos: c.eventos,
@@ -461,12 +464,16 @@ function publicaDemo(codigo: string): OsPublica {
         prazoDias: x.prazoDias,
         garantiaDias: x.garantiaDias,
         aprovada: x.aprovada,
+        explicacao: x.explicacao,
+        prontoAte: somarDias(hoje, x.prazoDias),
         itens: x.itens.map((i) => ({ descricao: i.descricao, quantidade: i.quantidade, valor: i.total })),
       })),
     linhaDoTempo: c.eventos.filter((e) => ["SITUACAO", "APROVACAO", "RECUSA"].includes(e.tipo)).map((e) => ({ texto: e.texto, em: e.em })),
     condicoes: "O aparelho deve ser retirado em até 90 dias depois de pronto.",
     fotosEntrada: c.fotos.filter((f) => f.tipo === "ENTRADA").map((f) => f.id),
     linkRecibo: c.recibo ? `/recibo/${c.recibo}` : null,
+    entrada: c.dados.abertaEm.slice(0, 10),
+    dataPrevista: c.dados.dataPrevista,
   };
 }
 function decidirDemo(id: number, opcaoId: number | null, aprovar: boolean, quem: string) {
@@ -478,6 +485,7 @@ function decidirDemo(id: number, opcaoId: number | null, aprovar: boolean, quem:
     const op = c.opcoes.find((x) => x.id === opcaoId);
     if (!op) throw new ErroApi(400, "Escolha uma das opções do orçamento.");
     op.aprovada = true;
+    c.dados.dataPrevista = somarDias(hoje, op.prazoDias);
     o.itens = op.itens.map((i) => ({ valor: i.total, descricao: i.descricao, categoriaId: cats[0].id, dias: op.garantiaDias })) as typeof o.itens;
     mudarDemo(id, "APROVADO");
     c.eventos.push({ tipo: "APROVACAO", texto: `Orçamento aprovado (${op.nome}) por ${quem}`, em: agoraISO() });
@@ -945,6 +953,12 @@ export const demo: Dados = {
     return structuredClone(novo);
   },
   detalheOrdem: (id) => detalheDemo(id),
+  async salvarDadosOrdem(id, d) {
+    const o = ordemDemo(id);
+    o.defeito = d.defeito;
+    Object.assign(ciclo(id).dados, { tecnico: d.tecnico, numeroSerie: d.numeroSerie, observacoes: d.observacoes });
+    return detalheDemo(id);
+  },
   async salvarOpcoes(id, opcoes) {
     const o = ordemDemo(id);
     if (!["RECEBIDO", "ORCAMENTO", "RECUSADO", "AGUARDANDO_APROVACAO"].includes(o.status)) throw new ErroApi(409, "O orçamento só pode mudar antes da aprovação.");
@@ -953,9 +967,10 @@ export const demo: Dados = {
         const p = i.tipo === "PECA" ? prods.find((x) => x.id === i.produtoId) : undefined;
         const sv = i.tipo === "SERVICO" ? servicosDemo.find((x) => x.id === i.servicoId) : undefined;
         const unit = i.valorUnitario ?? p?.preco ?? sv?.preco ?? 0;
-        return { ...i, id: novoId(), descricao: p?.nome ?? sv?.nome ?? "Item", valorUnitario: unit, total: unit * i.quantidade };
+        const desconto = i.desconto ?? 0;
+        return { ...i, id: novoId(), descricao: p?.nome ?? sv?.nome ?? "Item", valorUnitario: unit, desconto, total: Math.max(0, unit * i.quantidade - desconto) };
       });
-      return { id: novoId(), nome: op.nome, prazoDias: op.prazoDias, garantiaDias: op.garantiaDias, aprovada: false, itens, total: itens.reduce((t, x) => t + x.total, 0) };
+      return { id: novoId(), nome: op.nome, explicacao: op.explicacao ?? null, prazoDias: op.prazoDias, garantiaDias: op.garantiaDias, aprovada: false, itens, total: itens.reduce((t, x) => t + x.total, 0) };
     });
     if (o.status !== "ORCAMENTO") {
       o.status = "ORCAMENTO";

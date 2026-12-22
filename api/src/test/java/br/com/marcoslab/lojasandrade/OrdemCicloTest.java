@@ -269,6 +269,41 @@ class OrdemCicloTest {
         assertEquals(antes.get("aprovados").asLong() + 1, depois.get("aprovados").asLong());
     }
 
+    // ---------- página da OS: desconto, dados e previsão ----------
+
+    @Test
+    void descontoSaiDoTotalENaoPassaDoValorDoItem() throws Exception {
+        Cenario c = cenario();
+        JsonNode d = ok(put("/api/ordens/" + c.ordem() + "/opcoes"), "[{\"nome\":\"Tela\",\"explicacao\":\"peça original\",\"prazoDias\":2,\"garantiaDias\":90,"
+                + "\"itens\":[{\"tipo\":\"PECA\",\"produtoId\":" + c.tela() + ",\"quantidade\":1,\"desconto\":20.00}]}]");
+        assertEquals(200.00, d.get("opcoes").get(0).get("total").asDouble(), 0.001);
+        assertEquals("peça original", d.get("opcoes").get(0).get("explicacao").asText());
+        dono(put("/api/ordens/" + c.ordem() + "/opcoes"), "[{\"nome\":\"Tela\",\"prazoDias\":2,\"garantiaDias\":90,"
+                + "\"itens\":[{\"tipo\":\"PECA\",\"produtoId\":" + c.tela() + ",\"quantidade\":1,\"desconto\":500.00}]}]").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void dadosDaPaginaEPrevisaoEmDiasUteisDepoisDaAprovacao() throws Exception {
+        Cenario c = cenario();
+        JsonNode d = ok(put("/api/ordens/" + c.ordem() + "/dados"), "{\"tecnico\":\"Lucas\",\"numeroSerie\":\"IMEI123\",\"defeito\":\"Tela trincada\","
+                + "\"observacoes\":\"com capa; sem chip\"}");
+        assertEquals("Lucas", d.get("dados").get("tecnico").asText());
+        assertEquals("com capa; sem chip", d.get("dados").get("observacoes").asText());
+        assertEquals("Tela trincada", d.get("ordem").get("defeito").asText());
+        assertTrue(d.get("dados").get("dataPrevista").isNull());
+        JsonNode o = duasOpcoes(c);
+        JsonNode aprovada = ok(post("/api/ordens/" + c.ordem() + "/decisao"), "{\"opcaoId\":" + o.get("opcoes").get(0).get("id").asLong() + ",\"aprovar\":true}");
+        assertEquals(OrdemServico.somarDiasUteis(java.time.LocalDate.now(), 2).toString(), aprovada.get("dados").get("dataPrevista").asText());
+    }
+
+    @Test
+    void diasUteisPulamOFimDeSemana() {
+        java.time.LocalDate sexta = java.time.LocalDate.of(2026, 12, 18);
+        assertEquals(java.time.LocalDate.of(2026, 12, 21), OrdemServico.somarDiasUteis(sexta, 1));
+        assertEquals(java.time.LocalDate.of(2026, 12, 25), OrdemServico.somarDiasUteis(sexta, 5));
+        assertEquals(sexta, OrdemServico.somarDiasUteis(sexta, 0));
+    }
+
     // ---------- regras puras ----------
 
     @Test

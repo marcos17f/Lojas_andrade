@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { dados } from "@/lib/dados";
-import { brl } from "@/lib/datas";
+import { brl, formatarData } from "@/lib/datas";
 import { linkWhats } from "@/lib/loja";
 import { ErroApi, type OsPublica, type StatusOrdem } from "@/lib/tipos";
 
@@ -75,6 +75,11 @@ export default function OrdemDoCliente() {
               <h1 className="font-display text-2xl leading-tight">{os.aparelho ?? "Seu aparelho"}</h1>
               <p className="text-sm text-ink/70 [overflow-wrap:anywhere]">{os.defeito}</p>
               <p className="mt-2 inline-flex w-fit rounded-full bg-sky px-3 py-1 text-sm font-bold text-brand-dark">{os.situacaoTexto}</p>
+              <p className="text-xs text-ink/60">
+                Entrada em {formatarData(os.entrada)}
+                {os.dataPrevista && os.situacao !== "ENTREGUE" && <> · previsão de pronto: <b>{formatarData(os.dataPrevista)}</b></>}
+              </p>
+              {os.podeDecidir && <p className="text-xs text-ink/60">O prazo começa a contar quando você aprovar o orçamento.</p>}
             </section>
 
             <section aria-label="Andamento" className="card p-5">
@@ -111,7 +116,10 @@ export default function OrdemDoCliente() {
                         <span className="grid gap-0.5 text-sm text-ink/70">
                           {op.itens.map((i, k) => <span key={k}>{i.quantidade > 1 ? `${i.quantidade}× ` : ""}{i.descricao}</span>)}
                         </span>
-                        <span className="text-xs text-ink/60">Pronto em até {op.prazoDias} dia(s) · garantia de {op.garantiaDias} dias</span>
+                        {op.explicacao && <span className="text-sm text-ink/80">{op.explicacao}</span>}
+                        <span className="text-xs text-ink/60">
+                          Prazo: {op.prazoDias} dia(s) útil(eis) após a aprovação{os.podeDecidir && <> · <b>aprovando hoje, fica pronto até {formatarData(op.prontoAte)}</b></>} · garantia de {op.garantiaDias} dias
+                        </span>
                         {op.aprovada && <span className="w-fit rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">Aprovada</span>}
                       </>
                     );

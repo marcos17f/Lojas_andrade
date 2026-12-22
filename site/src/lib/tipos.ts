@@ -56,13 +56,22 @@ export const FORMAS_PAGAMENTO_OS: { id: FormaPagamento; nome: string }[] = [
   { id: "CARTAO", nome: "Cartão (maquininha)" },
   { id: "LINK", nome: "Link de pagamento" },
 ];
-export type ItemOpcaoEntrada = { tipo: "PECA" | "SERVICO"; produtoId?: number | null; servicoId?: number | null; quantidade: number; valorUnitario?: number | null };
-export type OpcaoEntrada = { nome: string; prazoDias: number; garantiaDias: number; itens: ItemOpcaoEntrada[] };
-export type ItemOpcaoVisto = ItemOpcaoEntrada & { id: number; descricao: string; valorUnitario: number; total: number };
-export type OpcaoVista = { id: number; nome: string; prazoDias: number; garantiaDias: number; total: number; aprovada: boolean; itens: ItemOpcaoVisto[] };
+export type ItemOpcaoEntrada = {
+  tipo: "PECA" | "SERVICO";
+  produtoId?: number | null;
+  servicoId?: number | null;
+  quantidade: number;
+  valorUnitario?: number | null;
+  desconto?: number | null;
+};
+export type OpcaoEntrada = { nome: string; explicacao?: string | null; prazoDias: number; garantiaDias: number; itens: ItemOpcaoEntrada[] };
+export type ItemOpcaoVisto = ItemOpcaoEntrada & { id: number; descricao: string; valorUnitario: number; desconto: number; total: number };
+export type OpcaoVista = { id: number; nome: string; explicacao: string | null; prazoDias: number; garantiaDias: number; total: number; aprovada: boolean; itens: ItemOpcaoVisto[] };
+export type DadosOs = { tecnico: string | null; numeroSerie: string | null; observacoes: string | null; abertaEm: string; dataPrevista: string | null; dataTermino: string | null };
 export type FotoResumo = { id: number; tipo: "ENTRADA" | "SAIDA"; criadaEm: string };
 export type DetalheOrdem = {
   ordem: Ordem;
+  dados: DadosOs;
   opcoes: OpcaoVista[];
   fotos: FotoResumo[];
   eventos: { tipo: string; texto: string; em: string }[];
@@ -83,11 +92,23 @@ export type OsPublica = {
   situacao: StatusOrdem;
   situacaoTexto: string;
   podeDecidir: boolean;
-  opcoes: { id: number; nome: string; itens: { descricao: string; quantidade: number; valor: number }[]; total: number; prazoDias: number; garantiaDias: number; aprovada: boolean }[];
+  opcoes: {
+    id: number;
+    nome: string;
+    explicacao: string | null;
+    itens: { descricao: string; quantidade: number; valor: number }[];
+    total: number;
+    prazoDias: number;
+    garantiaDias: number;
+    aprovada: boolean;
+    prontoAte: string;
+  }[];
   linhaDoTempo: { texto: string; em: string }[];
   condicoes: string | null;
   fotosEntrada: number[];
   linkRecibo: string | null;
+  entrada: string;
+  dataPrevista: string | null;
 };
 export type ReciboPublico = {
   tipo: "OS" | "VENDA";

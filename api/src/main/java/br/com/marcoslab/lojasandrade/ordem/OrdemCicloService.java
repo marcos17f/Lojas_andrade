@@ -53,10 +53,14 @@ public class OrdemCicloService {
             FollowupJob.Tipo.ESQUECIDO_7D, FollowupJob.Tipo.ESQUECIDO_30D);
 
     /** Item pedido ao montar uma opção: peça (produtoId) ou serviço (servicoId); valor nulo = o do cadastro. */
-    public record ItemPedido(ItemOpcao.Tipo tipo, Long produtoId, Long servicoId, int quantidade, BigDecimal valorUnitario) {
+    public record ItemPedido(ItemOpcao.Tipo tipo, Long produtoId, Long servicoId, int quantidade, BigDecimal valorUnitario, BigDecimal desconto) {
     }
 
-    public record OpcaoPedida(String nome, int prazoDias, int garantiaDias, List<ItemPedido> itens) {
+    public record OpcaoPedida(String nome, String explicacao, int prazoDias, int garantiaDias, List<ItemPedido> itens) {
+    }
+
+    /** Dados da OS editáveis na página (fora o orçamento). */
+    public record DadosOs(String tecnico, String numeroSerie, String defeito, String observacoes) {
     }
 
     private final OrdemRepository ordens;
@@ -179,7 +183,9 @@ public class OrdemCicloService {
         for (OpcaoPedida p : pedidas) {
             if (p.nome() == null || p.nome().isBlank()) throw new Erros.Validacao(Map.of("nome", "Dê um nome para a opção."));
             if (p.itens() == null || p.itens().isEmpty()) throw new Erros.Validacao(Map.of("itens", "A opção \"" + p.nome() + "\" está sem itens."));
-            OpcaoOrcamento op = opcoes.save(new OpcaoOrcamento(ordemId, p.nome().trim(), Math.max(0, p.prazoDias()), Math.max(0, p.garantiaDias()), pos++));
+            OpcaoOrcamento nova = new OpcaoOrcamento(ordemId, p.nome().trim(), Math.max(0, p.prazoDias()), Math.max(0, p.garantiaDias()), pos++);
+            nova.setExplicacao(vazioVira(p.explicacao()));
+            OpcaoOrcamento op = opcoes.save(nova);
             for (ItemPedido i : p.itens()) itensOpcao.save(montarItem(op.getId(), i));
         }
         if (o.getStatus() != Status.ORCAMENTO) {
@@ -192,6 +198,17 @@ public class OrdemCicloService {
     }
 
     private ItemOpcao montarItem(Long opcaoId, ItemPedido i) {
+        ItemOpcao item = montarItemSemDesconto(opcaoId, i);
+        BigDecimal desconto = i.desconto() == null ? BigDecimal.ZERO : i.desconto();
+        BigDecimal bruto = item.getValorUnitario().multiply(BigDecimal.valueOf(item.getQuantidade()));
+        if (desconto.signum() < 0 || desconto.compareTo(bruto) > 0) {
+            throw new Erros.Validacao(Map.of("desconto", "O desconto de " + item.getDescricao() + " não pode passar do valor do item."));
+        }
+        item.setDesconto(desconto);
+        return item;
+    }
+
+    private ItemOpcao montarItemSemDesconto(Long opcaoId, ItemPedido i) {
         if (i.quantidade() < 1) throw new Erros.Validacao(Map.of("quantidade", "A quantidade mínima é 1."));
         if (i.valorUnitario() != null && i.valorUnitario().signum() < 0) throw new Erros.Validacao(Map.of("valor", "Valor não pode ser negativo."));
         if (i.tipo() == ItemOpcao.Tipo.PECA) {
@@ -278,6 +295,31 @@ public class OrdemCicloService {
                 .map(Categoria::getId).orElseThrow(() -> new Erros.Conflito("Cadastre ao menos uma categoria."));
     }
 
+    @Transactional
+    public OrdemServico salvarDados(Long ordemId, DadosOs d) {
+        OrdemServico o = buscar(ordemId);
+        if (o.getStatus() == Status.ENTREGUE) throw new Erros.Conflito("A ordem já foi entregue e não pode mais mudar.");
+        if (d.defeito() != null) {
+            if (d.defeito().isBlank()) throw new Erros.Validacao(Map.of("defeito", "Descreva o problema."));
+            o.setDefeito(d.defeito().trim());
+        }
+        o.setTecnico(vazioVira(d.tecnico()));
+        o.setNumeroSerie(vazioVira(d.numeroSerie()));
+        o.setObservacoes(vazioVira(d.observacoes()));
+        return ordens.save(o);
+    }
+
+    private static String vazioVira(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    /** Previsão de pronto: aprovação + prazo da opção aprovada, em dias úteis; null antes da aprovação. */
+    public LocalDate dataPrevista(OrdemServico o) {
+        if (o.getOpcaoAprovadaId() == null || o.getDecididaEm() == null) return null;
+        return opcoes.findById(o.getOpcaoAprovadaId())
+                .map(op -> OrdemServico.somarDiasUteis(o.getDecididaEm().toLocalDate(), op.getPrazoDias())).orElse(null);
+    }
+
     // ---------- situações e entrega ----------
 
     @Transactional
@@ -290,6 +332,7 @@ public class OrdemCicloService {
         efetivarSeRascunho(o);
         if (para == Status.ENTREGUE) return entregar(o, formaPagamento);
         o.setStatus(para);
+        if (para == Status.PRONTO) o.setDataTermino(LocalDateTime.now(clock));
         o = ordens.save(o);
         evento(ordemId, EventoOrdem.Tipo.SITUACAO, nomeDaSituacao(para));
         if (para == Status.PRONTO) avisarPronto(o);

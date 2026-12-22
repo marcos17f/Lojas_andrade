@@ -67,6 +67,33 @@ public class OrdemServico {
     private String formaPagamento;
     @Column(name = "codigo_recibo")
     private String codigoRecibo;
+    private String tecnico;
+    @Column(name = "numero_serie")
+    private String numeroSerie;
+    private String observacoes;
+    @Column(name = "data_termino")
+    private LocalDateTime dataTermino;
+
+    public LocalDateTime getAbertaEm() { return abertaEm; }
+    public String getTecnico() { return tecnico; }
+    public void setTecnico(String v) { tecnico = v; }
+    public String getNumeroSerie() { return numeroSerie; }
+    public void setNumeroSerie(String v) { numeroSerie = v; }
+    public String getObservacoes() { return observacoes; }
+    public void setObservacoes(String v) { observacoes = v; }
+    public LocalDateTime getDataTermino() { return dataTermino; }
+    public void setDataTermino(LocalDateTime v) { dataTermino = v; }
+
+    /** Soma {@code dias} dias úteis (sábado e domingo não contam) a uma data. */
+    public static java.time.LocalDate somarDiasUteis(java.time.LocalDate de, int dias) {
+        java.time.LocalDate d = de;
+        int faltam = dias;
+        while (faltam > 0) {
+            d = d.plusDays(1);
+            if (d.getDayOfWeek() != java.time.DayOfWeek.SATURDAY && d.getDayOfWeek() != java.time.DayOfWeek.SUNDAY) faltam--;
+        }
+        return d;
+    }
 
     public Long getUnidadeId() { return unidadeId; }
     public void setUnidadeId(Long v) { unidadeId = v; }

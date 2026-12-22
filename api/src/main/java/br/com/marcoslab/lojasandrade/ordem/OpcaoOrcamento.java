@@ -25,6 +25,8 @@ public class OpcaoOrcamento {
     private int garantiaDias;
     @Column(nullable = false)
     private int posicao;
+    /** Frase curta que o cliente vê (ex.: "mantém a peça original; garantia de 180 dias"). */
+    private String explicacao;
 
     public OpcaoOrcamento() {
     }
@@ -43,4 +45,6 @@ public class OpcaoOrcamento {
     public int getPrazoDias() { return prazoDias; }
     public int getGarantiaDias() { return garantiaDias; }
     public int getPosicao() { return posicao; }
+    public String getExplicacao() { return explicacao; }
+    public void setExplicacao(String v) { explicacao = v; }
 }

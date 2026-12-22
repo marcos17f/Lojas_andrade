@@ -4,10 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl } from "@/lib/datas";
 import { NOME_STATUS, type Aparelho, type Cliente, type Ordem, type StatusOrdem, type UnidadeLoja } from "@/lib/tipos";
-import { OrdemDetalhe } from "./OrdemDetalhe";
+import { OrdemPagina } from "./OrdemPagina";
 import { Aviso, Campo, Carregando, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
 
-function NovaOrdem({ depois }: { depois: () => void }) {
+function NovaOrdem({ depois }: { depois: (id: number) => void }) {
   const [q, setQ] = useState("");
   const [achados, setAchados] = useState<Cliente[]>([]);
   const [cliente, setCliente] = useState<Cliente | null>(null);
@@ -46,13 +46,13 @@ function NovaOrdem({ depois }: { depois: () => void }) {
     try {
       let id = aparelhoId;
       if (!id) id = (await api.criarAparelho(cliente!.id, { marca, modelo })).id;
-      await api.abrirOrdem({ clienteId: cliente!.id, aparelhoId: id, defeito, unidadeId });
+      const nova = await api.abrirOrdem({ clienteId: cliente!.id, aparelhoId: id, defeito, unidadeId });
       setCliente(null);
       setQ("");
       setDefeito("");
       setMarca("");
       setModelo("");
-      depois();
+      depois(nova.id);
     } catch (x) {
       setErro(msgErro(x));
     }
@@ -140,6 +140,7 @@ export function Ordens() {
   const [aberta, setAberta] = useState<number | null>(null);
   const [busca, setBusca] = useState("");
   const [verEntregues, setVerEntregues] = useState(false);
+  if (aberta !== null) return <OrdemPagina ordemId={aberta} voltar={() => setAberta(null)} mudou={recarregar} />;
   if (!dados) return <Carregando erro={erro} />;
 
   const termo = busca.trim().toLowerCase();
@@ -194,8 +195,7 @@ export function Ordens() {
           );
         })}
       </div>
-      <NovaOrdem depois={recarregar} />
-      {aberta !== null && <OrdemDetalhe ordemId={aberta} fechar={() => setAberta(null)} mudou={recarregar} />}
+      <NovaOrdem depois={(id) => { recarregar(); setAberta(id); }} />
     </div>
   );
 }
