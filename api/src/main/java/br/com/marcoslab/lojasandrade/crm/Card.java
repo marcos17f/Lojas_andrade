@@ -39,7 +39,7 @@ public class Card {
     public BigDecimal getValor() { return valor; }
     public void setValor(BigDecimal v) { valor = v; }
     public String getResumo() { return resumo; }
-    public void setResumo(String v) { resumo = v; }
+    public void setResumo(String v) { resumo = v == null || v.length() <= 2000 ? v : v.substring(0, 2000); }
     public Double getPosicao() { return posicao; }
     public void setPosicao(Double v) { posicao = v; }
     public String getResponsavel() { return responsavel; }

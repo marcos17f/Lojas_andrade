@@ -5,10 +5,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -22,7 +25,10 @@ public class MetaEnviador implements EnviadorWhatsApp {
 
     public MetaEnviador(@Value("${app.whatsapp.api-base:https://graph.facebook.com/v21.0}") String base, @Value("${app.whatsapp.access-token}") String token,
                         @Value("${app.whatsapp.phone-number-id:}") String phoneNumberId) {
-        this.http = RestClient.builder().baseUrl(base).defaultHeader("Authorization", "Bearer " + token).build();
+        JdkClientHttpRequestFactory reqFactory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+        reqFactory.setReadTimeout(Duration.ofSeconds(20));
+        this.http = RestClient.builder().requestFactory(reqFactory).baseUrl(base).defaultHeader("Authorization", "Bearer " + token).build();
         this.phoneNumberId = phoneNumberId;
     }
 

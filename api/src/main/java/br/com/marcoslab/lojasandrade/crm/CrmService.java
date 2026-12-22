@@ -18,6 +18,7 @@ import br.com.marcoslab.lojasandrade.whatsapp.EnviadorWhatsApp;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -53,10 +54,11 @@ public class CrmService {
     private final EnviadorWhatsApp enviador;
     private final ApplicationEventPublisher eventos;
     private final Clock clock;
+    private final TransactionTemplate tx;
 
     public CrmService(ConversaRepository conversas, MensagemRepository mensagens, FunilRepository funis, ColunaRepository colunas,
                       CardRepository cards, TagRepository tags, CardTagRepository cardTags, ClienteRepository clientes, EnviadorWhatsApp enviador,
-                      ApplicationEventPublisher eventos, Clock clock) {
+                      ApplicationEventPublisher eventos, Clock clock, TransactionTemplate tx) {
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.funis = funis;
@@ -68,6 +70,7 @@ public class CrmService {
         this.enviador = enviador;
         this.eventos = eventos;
         this.clock = clock;
+        this.tx = tx;
     }
 
     /** Avisa as telas abertas (tempo real) que o quadro mudou. */
@@ -90,16 +93,21 @@ public class CrmService {
         return funis.findFirstByOrderByIdAsc().orElseThrow(() -> new Erros.NaoEncontrado("Funil não configurado."));
     }
 
-    /** A conversa do número, criando conversa + card em "Novo lead" (com evento) se for a primeira vez. */
+    /** A conversa do número, criando conversa + card na primeira coluna do funil padrão (com evento) se for a primeira vez. */
     @Transactional
     public Conversa obterConversa(String whatsapp, String nome, String referral) {
-        String digitos = ClienteController.normalizarTelefone(whatsapp);
-        if (digitos == null) throw new Erros.Validacao(Map.of("whatsapp", "Informe o telefone com DDD."));
+        return obterConversa(whatsapp, nome, referral, null);
+    }
+
+    /** A conversa do número, podendo escolher a coluna inicial (inclusive de outro funil) quando o card é criado pela primeira vez. */
+    @Transactional
+    public Conversa obterConversa(String whatsapp, String nome, String referral, Coluna colunaInicial) {
+        String digitos = ClienteController.validarTelefoneComDdd(whatsapp);
         var existente = conversas.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(digitos));
         if (existente.isPresent()) {
             Conversa c = existente.get();
             if (c.getNome() == null && nome != null && !nome.isBlank()) c.setNome(nome.trim());
-            if (cards.findByConversaId(c.getId()).isEmpty()) criarCard(c);
+            if (cards.findByConversaId(c.getId()).isEmpty()) criarCard(c, colunaInicial);
             return c;
         }
         Conversa nova = new Conversa();
@@ -109,19 +117,24 @@ public class CrmService {
         clientes.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(digitos)).ifPresent(cl -> nova.setClienteId(cl.getId()));
         Conversa c = conversas.save(nova);
 
-        criarCard(c);
+        criarCard(c, colunaInicial);
         evento(c.getId(), "Lead criado");
         return c;
     }
 
-    private void criarCard(Conversa c) {
-        Coluna primeira = colunas.findByFunilIdOrderByPosicao(funilPadrao().getId()).stream().findFirst()
-                .orElseThrow(() -> new Erros.NaoEncontrado("O funil não tem colunas."));
+    private void criarCard(Conversa c, Coluna colunaInicial) {
+        Coluna destino = colunaInicial != null ? colunaInicial
+                : colunas.findByFunilIdOrderByPosicao(funilPadrao().getId()).stream().findFirst()
+                        .orElseThrow(() -> new Erros.NaoEncontrado("O funil não tem colunas."));
         Card card = new Card();
         card.setConversaId(c.getId());
-        card.setColunaId(primeira.getId());
+        card.setColunaId(destino.getId());
         cards.save(card);
         avisarQuadro();
+    }
+
+    public boolean jaRegistrada(String wamid) {
+        return wamid != null && mensagens.findByWamid(wamid).isPresent();
     }
 
     /** Guarda a mensagem do cliente uma só vez por wamid e renova a janela de 24 h. */
@@ -165,25 +178,22 @@ public class CrmService {
     }
 
     /** Texto para o cliente, pelo WhatsApp (só dentro da janela de 24 h). Autor IA ou EQUIPE. */
-    @Transactional
     public Mensagem enviarTexto(Conversa c, Autor autor, String texto) {
         exigirJanela(c);
         String wamid = enviador.enviarTexto(c.getWhatsapp(), texto);
-        return gravarSaida(c, autor, Tipo.TEXTO, texto, null, wamid);
+        return tx.execute(s -> gravarSaida(c, autor, Tipo.TEXTO, texto, null, wamid));
     }
 
-    @Transactional
     public Mensagem enviarImagem(Conversa c, Autor autor, String url, String legenda) {
         exigirJanela(c);
         String wamid = enviador.enviarImagem(c.getWhatsapp(), url, legenda);
-        return gravarSaida(c, autor, Tipo.IMAGEM, legenda, url, wamid);
+        return tx.execute(s -> gravarSaida(c, autor, Tipo.IMAGEM, legenda, url, wamid));
     }
 
     /** Modelo aprovado pela Meta: único tipo de mensagem que pode sair com a janela de 24 h fechada. */
-    @Transactional
     public Mensagem enviarModelo(Conversa c, String nomeMeta, java.util.List<String> parametros, String textoRenderizado) {
         String wamid = enviador.enviarModelo(c.getWhatsapp(), nomeMeta, parametros);
-        return gravarSaida(c, Autor.IA, Tipo.TEXTO, textoRenderizado, null, wamid);
+        return tx.execute(s -> gravarSaida(c, Autor.IA, Tipo.TEXTO, textoRenderizado, null, wamid));
     }
 
     private Mensagem gravarSaida(Conversa c, Autor autor, Tipo tipo, String texto, String midiaUrl, String wamid) {
@@ -213,13 +223,17 @@ public class CrmService {
         evento(conversaId, texto);
     }
 
-    /** Resposta da equipe: sai pelo WhatsApp e pausa a IA. */
-    @Transactional
+    /** Resposta da equipe: sai pelo WhatsApp (fora da transação), só então descarta rascunhos, grava e pausa a IA. */
     public Mensagem registrarSaidaEquipe(Conversa c, String texto, String quem) {
-        descartarRascunhos(c.getId());
-        Mensagem m = enviarTexto(c, Autor.EQUIPE, texto);
-        if (!c.isIaPausada()) pausarIa(c, quem + " respondeu a conversa");
-        return m;
+        exigirJanela(c);
+        String wamid = enviador.enviarTexto(c.getWhatsapp(), texto);
+        return tx.execute(s -> {
+            descartarRascunhos(c.getId());
+            Mensagem m = gravarSaida(c, Autor.EQUIPE, Tipo.TEXTO, texto, null, wamid);
+            Conversa fresca = conversas.findById(c.getId()).orElseThrow();
+            if (!fresca.isIaPausada()) pausarIa(fresca, quem + " respondeu a conversa");
+            return m;
+        });
     }
 
     /** Resposta da agente no modo sombra: fica guardada, sem sair, até alguém aprovar. */
@@ -241,23 +255,42 @@ public class CrmService {
         return mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream().filter(m -> m.getStatus() == Status.RASCUNHO).toList();
     }
 
-    /** Aprovar: o rascunho sai pelo WhatsApp (só dentro da janela de 24 h). */
-    @Transactional
-    public Mensagem aprovarRascunho(Long mensagemId) {
-        Mensagem m = mensagens.findById(mensagemId).orElseThrow(() -> new Erros.NaoEncontrado("Mensagem não encontrada."));
-        if (m.getStatus() != Status.RASCUNHO) throw new Erros.Conflito("Essa mensagem não é mais um rascunho.");
-        Conversa c = conversas.findById(m.getConversaId()).orElseThrow();
-        exigirJanela(c);
-        String wamid = m.getTipo() == Tipo.IMAGEM ? enviador.enviarImagem(c.getWhatsapp(), m.getMidiaUrl(), m.getTexto())
-                : enviador.enviarTexto(c.getWhatsapp(), m.getTexto());
-        m.setWamid(wamid);
-        m.setStatus(Status.ENVIADA);
-        m.setCriadaEm(agora());
-        m = mensagens.save(m);
-        c.setUltimaMensagemEm(m.getCriadaEm());
-        conversas.save(c);
-        tocar(c.getId());
-        return m;
+    /** Aprovar: reserva atomicamente o rascunho, envia pelo WhatsApp fora da transação e confirma no banco (evita envio duplicado). */
+    public Mensagem aprovarRascunho(Long conversaId, Long mensagemId) {
+        record Preparado(Conversa conversa, Tipo tipo, String texto, String midiaUrl) {
+        }
+        Preparado p = tx.execute(s -> {
+            Mensagem m = mensagens.findById(mensagemId).orElseThrow(() -> new Erros.NaoEncontrado("Mensagem não encontrada."));
+            if (!m.getConversaId().equals(conversaId)) throw new Erros.NaoEncontrado("Rascunho não pertence a esta conversa.");
+            if (m.getStatus() != Status.RASCUNHO) throw new Erros.Conflito("Essa mensagem não é mais um rascunho.");
+            Conversa c = conversas.findById(conversaId).orElseThrow();
+            exigirJanela(c);
+            if (mensagens.reservarRascunho(conversaId, mensagemId) != 1) {
+                throw new Erros.Conflito("Essa mensagem já está sendo enviada ou não é mais um rascunho.");
+            }
+            return new Preparado(c, m.getTipo(), m.getTexto(), m.getMidiaUrl());
+        });
+        String wamid;
+        try {
+            wamid = p.tipo() == Tipo.IMAGEM ? enviador.enviarImagem(p.conversa().getWhatsapp(), p.midiaUrl(), p.texto())
+                    : enviador.enviarTexto(p.conversa().getWhatsapp(), p.texto());
+        } catch (RuntimeException e) {
+            tx.executeWithoutResult(s -> mensagens.liberarRascunho(mensagemId));
+            throw e;
+        }
+        return tx.execute(s -> {
+            Mensagem atual = mensagens.findById(mensagemId).orElseThrow();
+            atual.setWamid(wamid);
+            atual.setStatus(Status.ENVIADA);
+            atual.setCriadaEm(agora());
+            atual = mensagens.save(atual);
+            Conversa fresca = conversas.findById(conversaId).orElseThrow();
+            fresca.setUltimaMensagemEm(atual.getCriadaEm());
+            conversas.save(fresca);
+            tocar(conversaId);
+            avisarQuadro();
+            return atual;
+        });
     }
 
     @Transactional
@@ -274,8 +307,10 @@ public class CrmService {
     @Transactional
     public void passarParaEquipe(Conversa c, String motivo) {
         pausarIa(c, motivo);
+        Conversa fresca = conversas.findById(c.getId()).orElseThrow();
+        fresca.setAguardandoHumano(true);
+        conversas.save(fresca);
         c.setAguardandoHumano(true);
-        conversas.save(c);
     }
 
     @Transactional
@@ -321,22 +356,27 @@ public class CrmService {
     /** Passagem para humano: a IA não responde mais nessa conversa até alguém retomar. */
     @Transactional
     public void pausarIa(Conversa c, String motivo) {
+        Conversa fresca = conversas.findById(c.getId()).orElseThrow();
+        fresca.setIaPausada(true);
+        fresca.setAguardandoHumano(false);
+        conversas.save(fresca);
         c.setIaPausada(true);
         c.setAguardandoHumano(false);
-        conversas.save(c);
-        cards.findByConversaId(c.getId()).ifPresent(card ->
+        cards.findByConversaId(fresca.getId()).ifPresent(card ->
                 tags.findByNome(TAG_IA_PAUSADA).ifPresent(t -> aplicarTag(card, t)));
-        evento(c.getId(), "IA pausada: " + motivo);
+        evento(fresca.getId(), "IA pausada: " + motivo);
         avisarQuadro();
     }
 
     @Transactional
     public void retomarIa(Conversa c, String quem) {
+        Conversa fresca = conversas.findById(c.getId()).orElseThrow();
+        fresca.setIaPausada(false);
+        conversas.save(fresca);
         c.setIaPausada(false);
-        conversas.save(c);
-        cards.findByConversaId(c.getId()).ifPresent(card ->
+        cards.findByConversaId(fresca.getId()).ifPresent(card ->
                 tags.findByNome(TAG_IA_PAUSADA).ifPresent(t -> removerTag(card, t)));
-        evento(c.getId(), "IA retomada por " + quem);
+        evento(fresca.getId(), "IA retomada por " + quem);
         avisarQuadro();
     }
 

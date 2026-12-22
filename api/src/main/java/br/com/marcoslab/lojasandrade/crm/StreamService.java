@@ -1,7 +1,9 @@
 package br.com.marcoslab.lojasandrade.crm;
 
+import br.com.marcoslab.lojasandrade.erro.Erros;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -18,10 +20,14 @@ public class StreamService {
     private static final Logger log = LoggerFactory.getLogger(StreamService.class);
     /** Passado esse tempo a conexão cai e o navegador reconecta sozinho. */
     static final long VALIDADE_MS = 30 * 60 * 1000L;
+    static final int MAX_ASSINANTES = 200;
 
     private final Set<SseEmitter> emissores = ConcurrentHashMap.newKeySet();
 
     public SseEmitter assinar() {
+        if (emissores.size() >= MAX_ASSINANTES) {
+            throw new Erros.Indisponivel("Muitas conexões em tempo real abertas. Tente de novo em instantes.");
+        }
         SseEmitter e = new SseEmitter(VALIDADE_MS);
         registrar(e);
         try {
@@ -41,6 +47,18 @@ public class StreamService {
 
     int assinantes() {
         return emissores.size();
+    }
+
+    /** Mantém a conexão SSE viva atrás de proxies (ex.: Render/Cloudflare) e limpa conexões mortas. */
+    @Scheduled(fixedRate = 25_000)
+    public void pulsar() {
+        for (SseEmitter em : emissores) {
+            try {
+                em.send(SseEmitter.event().comment("keepalive"));
+            } catch (IOException | IllegalStateException ex) {
+                emissores.remove(em);
+            }
+        }
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

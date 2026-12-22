@@ -15,9 +15,11 @@ public class EnviadorSimulado implements EnviadorWhatsApp {
     public record Enviado(String para, String tipo, String conteudo) {
     }
 
+    private static final int MAX_REGISTROS = 1000;
     private final List<Enviado> enviados = new CopyOnWriteArrayList<>();
 
     private String registrar(String para, String tipo, String conteudo) {
+        while (enviados.size() >= MAX_REGISTROS) enviados.remove(0);
         enviados.add(new Enviado(para, tipo, conteudo));
         return "wamid.sim." + UUID.randomUUID();
     }

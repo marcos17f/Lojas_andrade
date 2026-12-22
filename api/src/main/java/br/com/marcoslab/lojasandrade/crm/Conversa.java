@@ -45,11 +45,11 @@ public class Conversa {
     public String getWhatsapp() { return whatsapp; }
     public void setWhatsapp(String v) { whatsapp = v; }
     public String getNome() { return nome; }
-    public void setNome(String v) { nome = v; }
+    public void setNome(String v) { nome = v == null || v.length() <= 120 ? v : v.substring(0, 120); }
     public Long getClienteId() { return clienteId; }
     public void setClienteId(Long v) { clienteId = v; }
     public String getReferral() { return referral; }
-    public void setReferral(String v) { referral = v; }
+    public void setReferral(String v) { referral = v == null || v.length() <= 1000 ? v : v.substring(0, 1000); }
     public boolean isIaPausada() { return iaPausada; }
     public void setIaPausada(boolean v) { iaPausada = v; }
     public boolean isAguardandoHumano() { return aguardandoHumano; }

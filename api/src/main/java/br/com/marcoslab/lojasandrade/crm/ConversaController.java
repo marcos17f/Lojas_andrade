@@ -113,14 +113,14 @@ public class ConversaController {
     public int aprovarTodos(@PathVariable Long id) {
         buscar(id);
         List<Mensagem> r = crm.rascunhos(id);
-        r.forEach(m -> crm.aprovarRascunho(m.getId()));
+        r.forEach(m -> crm.aprovarRascunho(id, m.getId()));
         return r.size();
     }
 
     @PostMapping("/api/conversas/{id}/rascunhos/{mensagemId}/aprovar")
     public ItemDto aprovar(@PathVariable Long id, @PathVariable Long mensagemId) {
         buscar(id);
-        return ItemDto.de(crm.aprovarRascunho(mensagemId));
+        return ItemDto.de(crm.aprovarRascunho(id, mensagemId));
     }
 
     @PostMapping("/api/conversas/{id}/rascunhos/descartar")

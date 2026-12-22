@@ -29,12 +29,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /** O quadro Kanban: funis, colunas, cards, valor, resumo, responsável, tags e campos. Acesso só de DONO e ATENDENTE (ver SegurancaConfig). */
 @RestController
@@ -77,7 +79,7 @@ public class QuadroController {
     public record Movimento(@NotNull Long colunaId, Integer indice) {
     }
 
-    public record Dados(@DecimalMin("0.00") BigDecimal valor, String resumo) {
+    public record Dados(@DecimalMin("0.00") BigDecimal valor, @Size(max = 2000) String resumo) {
     }
 
     public record Responsavel(@Size(max = 80) String responsavel) {
@@ -92,9 +94,10 @@ public class QuadroController {
     private final CardTagRepository cardTags;
     private final CampoRepository campos;
     private final UnidadeRepository unidades;
+    private final Clock clock;
 
     public QuadroController(CrmService crm, ConversaRepository conversas, FunilRepository funis, ColunaRepository colunas, CardRepository cards,
-                            TagRepository tags, CardTagRepository cardTags, CampoRepository campos, UnidadeRepository unidades) {
+                            TagRepository tags, CardTagRepository cardTags, CampoRepository campos, UnidadeRepository unidades, Clock clock) {
         this.crm = crm;
         this.conversas = conversas;
         this.funis = funis;
@@ -104,6 +107,7 @@ public class QuadroController {
         this.cardTags = cardTags;
         this.campos = campos;
         this.unidades = unidades;
+        this.clock = clock;
     }
 
     private Card buscarCard(Long id) {
@@ -118,15 +122,19 @@ public class QuadroController {
         return funis.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Funil não encontrado."));
     }
 
+    private CardDto dto(Card c, Conversa v, List<TagDto> tagsDoCard, Map<String, String> camposDoCard) {
+        return new CardDto(c.getId(), c.getId(), v.getId(), v.getNome() == null ? v.getWhatsapp() : v.getNome(), v.getWhatsapp(),
+                c.getValor(), c.getResumo(), c.getAtualizadoEm(), v.isIaPausada(), v.isAguardandoHumano(), v.isNaoLida(), c.getResponsavel(),
+                c.getPosicao(), tagsDoCard, camposDoCard);
+    }
+
     private CardDto dto(Card c) {
         Conversa v = conversas.findById(c.getConversaId()).orElseThrow();
         List<TagDto> tagsDoCard = cardTags.findByCardId(c.getId()).stream()
                 .map(ct -> tags.findById(ct.getTagId()).orElseThrow()).map(t -> new TagDto(t.getId(), t.getNome(), t.getCor())).toList();
-        Map<String, String> campos = new LinkedHashMap<>();
-        this.campos.findByCardId(c.getId()).forEach(f -> campos.put(f.getChave(), f.getValor()));
-        return new CardDto(c.getId(), c.getId(), v.getId(), v.getNome() == null ? v.getWhatsapp() : v.getNome(), v.getWhatsapp(),
-                c.getValor(), c.getResumo(), c.getAtualizadoEm(), v.isIaPausada(), v.isAguardandoHumano(), v.isNaoLida(), c.getResponsavel(),
-                c.getPosicao(), tagsDoCard, campos);
+        Map<String, String> camposDoCard = new LinkedHashMap<>();
+        this.campos.findByCardId(c.getId()).forEach(f -> camposDoCard.put(f.getChave(), f.getValor()));
+        return dto(c, v, tagsDoCard, camposDoCard);
     }
 
     private ColunaDto colunaDto(Coluna col, List<CardDto> cards) {
@@ -135,11 +143,37 @@ public class QuadroController {
     }
 
     private QuadroDto quadro(Funil funil) {
-        List<ColunaDto> saida = colunas.findByFunilIdOrderByPosicao(funil.getId()).stream().map(col -> {
-            // mais recente primeiro: a última mensagem manda na ordem padrão
-            List<CardDto> doCol = cards.findByColunaId(col.getId()).stream()
-                    .sorted(Comparator.comparing((Card c) -> conversas.findById(c.getConversaId()).orElseThrow().getUltimaMensagemEm()).reversed())
-                    .map(this::dto).toList();
+        List<Coluna> cols = colunas.findByFunilIdOrderByPosicao(funil.getId());
+        if (cols.isEmpty()) return new QuadroDto(funil.getId(), funil.getNome(), List.of());
+
+        List<Card> todosCards = cards.findByColunaIdIn(cols.stream().map(Coluna::getId).toList());
+        Map<Long, Conversa> convMap = conversas.findAllById(todosCards.stream().map(Card::getConversaId).distinct().toList())
+                .stream().collect(Collectors.toMap(Conversa::getId, v -> v));
+
+        List<Long> cardIds = todosCards.stream().map(Card::getId).toList();
+        Map<Long, TagDto> tagMap = tags.findAll().stream()
+                .collect(Collectors.toMap(Tag::getId, t -> new TagDto(t.getId(), t.getNome(), t.getCor())));
+        Map<Long, List<TagDto>> tagsPorCard = new LinkedHashMap<>();
+        if (!cardIds.isEmpty()) {
+            for (CardTag ct : cardTags.findByCardIdIn(cardIds)) {
+                TagDto td = tagMap.get(ct.getTagId());
+                if (td != null) tagsPorCard.computeIfAbsent(ct.getCardId(), k -> new ArrayList<>()).add(td);
+            }
+        }
+        Map<Long, Map<String, String>> camposPorCard = new LinkedHashMap<>();
+        if (!cardIds.isEmpty()) {
+            for (CampoCard f : campos.findByCardIdIn(cardIds)) {
+                camposPorCard.computeIfAbsent(f.getCardId(), k -> new LinkedHashMap<>()).put(f.getChave(), f.getValor());
+            }
+        }
+        Map<Long, List<Card>> cardsPorColuna = todosCards.stream().collect(Collectors.groupingBy(Card::getColunaId));
+
+        List<ColunaDto> saida = cols.stream().map(col -> {
+            List<CardDto> doCol = cardsPorColuna.getOrDefault(col.getId(), List.of()).stream()
+                    .sorted(Comparator.comparing((Card c) -> convMap.get(c.getConversaId()).getUltimaMensagemEm()).reversed())
+                    .map(c -> dto(c, convMap.get(c.getConversaId()), tagsPorCard.getOrDefault(c.getId(), List.of()),
+                            camposPorCard.getOrDefault(c.getId(), Map.of())))
+                    .toList();
             return colunaDto(col, doCol);
         }).toList();
         return new QuadroDto(funil.getId(), funil.getNome(), saida);
@@ -266,9 +300,10 @@ public class QuadroController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public CardDto novoCard(@Valid @RequestBody NovoCard d, Authentication auth) {
-        Conversa c = crm.obterConversa(d.whatsapp(), d.nome(), null);
+        Coluna inicial = d.colunaId() == null ? null : buscarColuna(d.colunaId());
+        Conversa c = crm.obterConversa(d.whatsapp(), d.nome(), null, inicial);
         Card card = cards.findByConversaId(c.getId()).orElseThrow();
-        if (d.colunaId() != null) card = crm.mover(card, buscarColuna(d.colunaId()), auth.getName());
+        if (inicial != null && !card.getColunaId().equals(inicial.getId())) card = crm.mover(card, inicial, auth.getName());
         if (d.valor() != null) {
             card.setValor(d.valor());
             cards.save(card);
@@ -281,7 +316,9 @@ public class QuadroController {
     @PutMapping("/api/cards/{id}/mover")
     @Transactional
     public CardDto mover(@PathVariable Long id, @Valid @RequestBody Movimento d, Authentication auth) {
-        Card card = crm.mover(buscarCard(id), buscarColuna(d.colunaId()), auth.getName());
+        Card antes = buscarCard(id);
+        boolean mudouColuna = !antes.getColunaId().equals(d.colunaId());
+        Card card = crm.mover(antes, buscarColuna(d.colunaId()), auth.getName());
         if (d.indice() != null) {
             List<Card> alvo = new ArrayList<>(cards.findByColunaId(card.getColunaId()).stream().filter(c -> !c.getId().equals(card.getId()))
                     .sorted(Comparator.comparing((Card c) -> c.getPosicao() == null ? Double.MAX_VALUE : c.getPosicao())
@@ -291,7 +328,7 @@ public class QuadroController {
                 alvo.get(i).setPosicao((double) i);
                 cards.save(alvo.get(i));
             }
-            crm.avisarQuadro();
+            if (!mudouColuna) crm.avisarQuadro();
         }
         return dto(card);
     }
@@ -301,7 +338,7 @@ public class QuadroController {
         Card c = buscarCard(id);
         c.setValor(d.valor());
         c.setResumo(d.resumo() == null || d.resumo().isBlank() ? null : d.resumo().trim());
-        c.setAtualizadoEm(LocalDateTime.now());
+        c.setAtualizadoEm(LocalDateTime.now(clock));
         cards.save(c);
         crm.avisarQuadro();
         return dto(c);
@@ -355,6 +392,7 @@ public class QuadroController {
         d.forEach((chave, valor) -> {
             String k = chave.trim();
             if (k.isEmpty() || k.length() > 60) throw new Erros.Validacao(Map.of("campos", "Nome de campo inválido."));
+            if (valor != null && valor.trim().length() > 300) throw new Erros.Validacao(Map.of("campos", "Valor do campo grande demais (máx. 300 caracteres)."));
             var atual = campos.findByCardIdAndChave(c.getId(), k);
             if (valor == null || valor.isBlank()) atual.ifPresent(campos::delete);
             else if (atual.isPresent()) {

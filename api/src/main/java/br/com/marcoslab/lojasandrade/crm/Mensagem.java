@@ -20,8 +20,8 @@ public class Mensagem {
 
     public enum Tipo { TEXTO, IMAGEM, AUDIO, VIDEO, DOCUMENTO, EVENTO }
 
-    /** RASCUNHO: resposta da agente no modo sombra, esperando aprovação. */
-    public enum Status { ENVIADA, RASCUNHO, DESCARTADA }
+    /** RASCUNHO: resposta da agente no modo sombra, esperando aprovação; ENVIANDO: reservado para envio (evita duplicidade). */
+    public enum Status { ENVIADA, RASCUNHO, DESCARTADA, ENVIANDO }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -59,7 +59,7 @@ public class Mensagem {
     public Tipo getTipo() { return Tipo.valueOf(tipo); }
     public void setTipo(Tipo v) { tipo = v.name(); }
     public String getTexto() { return texto; }
-    public void setTexto(String v) { texto = v; }
+    public void setTexto(String v) { texto = v == null || v.length() <= 4000 ? v : v.substring(0, 4000); }
     public String getMidiaUrl() { return midiaUrl; }
     public void setMidiaUrl(String v) { midiaUrl = v; }
     public String getContextoWamid() { return contextoWamid; }

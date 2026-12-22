@@ -26,12 +26,12 @@ public class CampoCard {
     public CampoCard(Long cardId, String chave, String valor) {
         this.cardId = cardId;
         this.chave = chave;
-        this.valor = valor;
+        setValor(valor);
     }
 
     public Long getId() { return id; }
     public Long getCardId() { return cardId; }
     public String getChave() { return chave; }
     public String getValor() { return valor; }
-    public void setValor(String v) { valor = v; }
+    public void setValor(String v) { valor = v == null || v.length() <= 300 ? v : v.substring(0, 300); }
 }

@@ -112,9 +112,12 @@ public class WebhookService {
         try {
             return crm.registrarEntrada(e).nova();
         } catch (DataIntegrityViolationException dup) {
-            // a Meta reenviou o mesmo wamid ao mesmo tempo que outra entrega: já foi registrado
-            log.info("Mensagem repetida ignorada (corrida)");
-            return false;
+            if (crm.jaRegistrada(e.wamid())) {
+                // a Meta reenviou o mesmo wamid ao mesmo tempo que outra entrega: já foi registrado
+                log.info("Mensagem repetida ignorada (corrida)");
+                return false;
+            }
+            throw dup;
         }
     }
 

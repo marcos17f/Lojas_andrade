@@ -203,4 +203,14 @@ class CrmApiTest {
             mvc.perform(get("/api/funis/padrao/quadro").with(quem)).andExpect(papel.equals("TECNICO") ? status().isForbidden() : status().isOk());
         }
     }
+
+    @Test
+    void aprovarRascunhoDeOutraConversaEhRecusado() throws Exception {
+        long c1 = entrar("89911110091", "wamid-91-a", "Oi 1");
+        long c2 = entrar("89911110092", "wamid-92-a", "Oi 2");
+        var rascunhoC2 = crm.criarRascunho(crm.obterConversa("89911110092", null, null), Tipo.TEXTO, "Rascunho da conversa 2", null);
+        enviar(post("/api/conversas/" + c1 + "/rascunhos/" + rascunhoC2.getId() + "/aprovar"), "").andExpect(status().isNotFound());
+        enviar(post("/api/conversas/" + c2 + "/rascunhos/" + rascunhoC2.getId() + "/aprovar"), "").andExpect(status().isOk());
+        enviar(post("/api/conversas/" + c2 + "/rascunhos/" + rascunhoC2.getId() + "/aprovar"), "").andExpect(status().isConflict());
+    }
 }

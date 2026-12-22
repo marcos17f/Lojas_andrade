@@ -188,4 +188,19 @@ class KanbanApiTest {
     void tempoRealRequerLoginEPerfilDeVendas() throws Exception {
         mvc.perform(get("/api/stream")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void novoCardEmFunilSecundarioFuncionaETelefoneCurtoEhRecusado() throws Exception {
+        JsonNode funil = corpo(dono(post("/api/funis/modelo-assistencia"), "").andExpect(status().isCreated()));
+        long colFunil2 = lido("/api/funis/" + funil.get("id").asLong() + "/quadro").get("colunas").get(0).get("id").asLong();
+
+        dono(post("/api/cards"), "{\"nome\":\"Curto\",\"whatsapp\":\"123\",\"colunaId\":" + colFunil2 + "}").andExpect(status().isBadRequest());
+
+        JsonNode card = corpo(dono(post("/api/cards"), "{\"nome\":\"Lead Funil 2\",\"whatsapp\":\"89990030099\",\"colunaId\":" + colFunil2 + ",\"valor\":250.00}")
+                .andExpect(status().isCreated()));
+        JsonNode quadro2 = lido("/api/funis/" + funil.get("id").asLong() + "/quadro");
+        boolean achou = false;
+        for (JsonNode k : quadro2.get("colunas").get(0).get("cards")) if (k.get("id").asLong() == card.get("id").asLong()) achou = true;
+        assertTrue(achou, "o card deve nascer diretamente na coluna do funil secundário");
+    }
 }
