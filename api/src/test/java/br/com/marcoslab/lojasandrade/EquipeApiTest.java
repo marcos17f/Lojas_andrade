@@ -93,21 +93,26 @@ class EquipeApiTest {
     void campanhaConsideraSoClienteComWhatsappEConsentimento() throws Exception {
         var dono = httpBasic("loja", "senha-teste");
         int antes = json.readTree(mvc.perform(get("/api/campanhas/publico").with(dono)).andReturn().getResponse().getContentAsString()).size();
-        mvc.perform(post("/api/clientes").with(dono).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"nome\":\"Aceitou\",\"whatsapp\":\"89988887777\",\"consentimento\":true}")).andExpect(status().isCreated());
-        mvc.perform(post("/api/clientes").with(dono).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"nome\":\"Recusou\",\"whatsapp\":\"89988886666\",\"consentimento\":false}")).andExpect(status().isCreated());
+        long aceitou = json.readTree(mvc.perform(post("/api/clientes").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Aceitou\",\"whatsapp\":\"89988887777\",\"consentimento\":true}")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
+        long recusou = json.readTree(mvc.perform(post("/api/clientes").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Recusou\",\"whatsapp\":\"89988886666\",\"consentimento\":false}")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
         mvc.perform(post("/api/clientes").with(dono).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nome\":\"SemZap\",\"consentimento\":true}")).andExpect(status().isCreated());
         int depois = json.readTree(mvc.perform(get("/api/campanhas/publico").with(dono)).andReturn().getResponse().getContentAsString()).size();
         assertEquals(antes + 1, depois);
 
         String r = mvc.perform(post("/api/campanhas").with(dono).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"titulo\":\"Promo\",\"texto\":\"Película em dobro\"}")).andExpect(status().isCreated())
+                .content("{\"titulo\":\"Promo\",\"texto\":\"Película em dobro\",\"clienteIds\":[" + aceitou + "]}")).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        assertEquals(depois, json.readTree(r).get("destinatarios").asInt());
+        assertEquals(1, json.readTree(r).get("destinatarios").asInt());
+        assertEquals(1, json.readTree(r).get("pendentes").asInt());
         assertTrue(json.readTree(mvc.perform(get("/api/campanhas").with(dono)).andReturn().getResponse().getContentAsString()).size() >= 1);
         mvc.perform(post("/api/campanhas").with(dono).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"titulo\":\"\",\"texto\":\"x\"}")).andExpect(status().isBadRequest());
+                .content("{\"titulo\":\"Promo\",\"texto\":\"x\",\"clienteIds\":[" + recusou + "]}")).andExpect(status().isConflict());
+        mvc.perform(post("/api/campanhas").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"\",\"texto\":\"x\",\"clienteIds\":[" + aceitou + "]}")).andExpect(status().isBadRequest());
     }
 }

@@ -17,6 +17,7 @@ import type {
   Resumo,
   StatusOrdem,
   Campanha,
+  DestinatarioDisparo,
   ArtigoLoja,
   CardKanban,
   ConfigAgente,
@@ -89,7 +90,9 @@ export interface Dados {
   salvarUsuario(u: Omit<Usuario, "id"> & { id?: number; senha?: string }): Promise<Usuario>;
   publicoCampanha(): Promise<Cliente[]>;
   campanhas(): Promise<Campanha[]>;
-  criarCampanha(c: { titulo: string; texto: string }): Promise<Campanha>;
+  criarCampanha(c: { titulo: string; texto: string; clienteIds: number[]; agendarPara?: string | null }): Promise<Campanha>;
+  destinatariosCampanha(id: number): Promise<DestinatarioDisparo[]>;
+  cancelarCampanha(id: number): Promise<Campanha>;
   // Atendimentos (CRM Kanban)
   funis(): Promise<FunilKanban[]>;
   quadro(funilId?: number): Promise<Quadro>;

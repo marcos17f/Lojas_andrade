@@ -224,7 +224,11 @@ export class ErroApi extends Error {
 
 export type Papel = "DONO" | "TECNICO" | "ATENDENTE";
 export type Usuario = { id: number; nome: string; login: string; papel: Papel; ativo: boolean };
-export type Campanha = { id: number; titulo: string; texto: string; data: string; destinatarios: number };
+export type Campanha = {
+  id: number; titulo: string; texto: string; criadaEm: string; agendadaPara: string | null; destinatarios: number;
+  pendentes: number; enviados: number; falhas: number; cancelados: number;
+};
+export type DestinatarioDisparo = { clienteId: number; nome: string | null; status: "PENDENTE" | "ENVIADO" | "CANCELADO" | "FALHOU"; executarEm: string; executadoEm: string | null; detalhe: string | null };
 
 // ---- Atendimentos (CRM Kanban) ----
 export type TagKanban = { id: number; nome: string; cor: string };

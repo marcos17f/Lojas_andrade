@@ -71,12 +71,18 @@ public class FollowupRunner {
     private final Clock clock;
     private final String linkAvaliacao;
     private final OrdemMensagens ordemMensagens;
+    private final br.com.marcoslab.lojasandrade.campanha.CampanhaController.CampanhaRepository campanhas;
+    private final br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository clientes;
 
     public FollowupRunner(JobRepository jobs, ModeloRepository modelos, ConfigRepository config, ConversaRepository conversas, MensagemRepository mensagens,
                           AgendamentoRepository agendamentos, UnidadeRepository unidades, OrdemRepository ordens, CardRepository cards,
                           CrmService crm, FollowupService servico, FerramentasLoja ferramentas, ObjectMapper json, Clock clock,
-                          @Value("${app.agente.link-avaliacao:}") String linkAvaliacao, OrdemMensagens ordemMensagens) {
+                          @Value("${app.agente.link-avaliacao:}") String linkAvaliacao, OrdemMensagens ordemMensagens,
+                          br.com.marcoslab.lojasandrade.campanha.CampanhaController.CampanhaRepository campanhas,
+                          br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository clientes) {
         this.ordemMensagens = ordemMensagens;
+        this.campanhas = campanhas;
+        this.clientes = clientes;
         this.jobs = jobs;
         this.modelos = modelos;
         this.config = config;
@@ -129,6 +135,11 @@ public class FollowupRunner {
     }
 
     void executar(FollowupJob j) {
+        // disparo é mensagem da loja, não da agente: vale mesmo com a agente desligada ou em sombra
+        if (j.getTipo() == FollowupJob.Tipo.DISPARO) {
+            disparo(j);
+            return;
+        }
         ConfigAgente cfg = config.findById(1L).orElseGet(ConfigAgente::new);
         String bloqueio = bloqueio(cfg);
         if (bloqueio != null) {
@@ -146,6 +157,7 @@ public class FollowupRunner {
             case NO_SHOW_15MIN, NO_SHOW_1DIA -> falta(j, c);
             case POS_VENDA -> posVenda(j, c);
             case ORCAMENTO_ENVIADO, OS_PRONTA, ESQUECIDO_3D, ESQUECIDO_7D, ESQUECIDO_30D -> daOrdem(j, c);
+            case DISPARO -> disparo(j);
         }
     }
 
@@ -258,6 +270,31 @@ public class FollowupRunner {
         String nome = primeiroNome(c);
         enviar(c, "Oi " + nome + "! Tudo certo com o seu aparelho? Se puder, conta pra gente como foi: " + linkAvaliacao, "pos_venda", List.of(nome, linkAvaliacao), false);
         moverPara(c, "Pós-venda");
+        encerrar(j, Status.ENVIADO, null);
+    }
+
+    // ---------- disparos em massa ----------
+
+    private void disparo(FollowupJob j) {
+        LocalDateTime agora = LocalDateTime.now(clock);
+        LocalDateTime permitido = br.com.marcoslab.lojasandrade.campanha.CampanhaController.proximoHorario(agora);
+        if (permitido.isAfter(agora)) {
+            j.setExecutarEm(permitido); // atrasou para fora do horário (ex.: servidor desligado): espera a próxima janela
+            jobs.save(j);
+            return;
+        }
+        var cliente = clientes.findById(j.getClienteId()).orElse(null);
+        if (cliente == null || !cliente.isConsentimento()) {
+            encerrar(j, Status.CANCELADO, "o cliente não aceita mais receber mensagens");
+            return;
+        }
+        var campanha = campanhas.findById(j.getCampanhaId()).orElse(null);
+        Conversa c = conversas.findById(j.getConversaId()).orElse(null);
+        if (campanha == null || c == null) {
+            encerrar(j, Status.CANCELADO, "disparo ou conversa não existe mais");
+            return;
+        }
+        crm.enviarTexto(c, Autor.EQUIPE, br.com.marcoslab.lojasandrade.campanha.CampanhaController.texto(campanha.getTexto(), cliente.getNome()));
         encerrar(j, Status.ENVIADO, null);
     }
 

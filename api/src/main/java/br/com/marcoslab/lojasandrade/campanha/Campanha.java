@@ -23,6 +23,8 @@ public class Campanha {
     private LocalDateTime criadaEm = LocalDateTime.now();
     @Column(nullable = false)
     private int destinatarios;
+    @Column(name = "agendada_para")
+    private LocalDateTime agendadaPara;
 
     protected Campanha() {
     }
@@ -38,4 +40,6 @@ public class Campanha {
     public String getTexto() { return texto; }
     public LocalDateTime getCriadaEm() { return criadaEm; }
     public int getDestinatarios() { return destinatarios; }
+    public LocalDateTime getAgendadaPara() { return agendadaPara; }
+    public void setAgendadaPara(LocalDateTime v) { agendadaPara = v; }
 }

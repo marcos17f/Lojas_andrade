@@ -22,6 +22,10 @@ public final class FollowupRepos {
         List<FollowupJob> findByConversaIdOrderByIdDesc(Long conversaId);
 
         List<FollowupJob> findByOrdemIdAndStatus(Long ordemId, String status);
+
+        List<FollowupJob> findByCampanhaId(Long campanhaId);
+
+        List<FollowupJob> findByClienteIdAndTipoAndStatus(Long clienteId, String tipo, String status);
     }
 
     public interface ModeloRepository extends JpaRepository<ModeloWhatsapp, Long> {

@@ -23,6 +23,7 @@ import {
   type StatusGarantia,
   type Usuario,
   type Campanha,
+  type DestinatarioDisparo,
   type ArtigoLoja,
   type CardKanban,
   type FunilKanban,
@@ -133,6 +134,7 @@ const equipeDemo: Usuario[] = [
   { id: 3, nome: "Ana (balcão)", login: "ana", papel: "ATENDENTE", ativo: true },
 ];
 const camps: Campanha[] = [];
+const destDemo = new Map<number, DestinatarioDisparo[]>();
 let atual = equipeDemo[0];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
@@ -680,11 +682,18 @@ export const demo: Dados = {
   publicoCampanha: () => espera(publico()),
   campanhas: () => espera([...camps].reverse()),
   async criarCampanha(c) {
-    const n = publico().length;
-    if (n === 0) throw new ErroApi(400, "Nenhum cliente aceitou receber promoções.");
-    const nova: Campanha = { id: novoId(), ...c, data: hoje, destinatarios: n };
+    const aptos = new Set(publico().map((x) => x.id));
+    if (!c.clienteIds.length || c.clienteIds.some((id) => !aptos.has(id))) throw new ErroApi(409, "Só dá para enviar para quem tem WhatsApp e aceitou receber mensagens.");
+    const n = new Set(c.clienteIds).size;
+    // demonstração: nada sai de verdade; o disparo fica como enviado
+    const nova: Campanha = { id: novoId(), titulo: c.titulo, texto: c.texto, criadaEm: new Date().toISOString(), agendadaPara: c.agendarPara ?? null, destinatarios: n, pendentes: 0, enviados: n, falhas: 0, cancelados: 0 };
     camps.push(nova);
+    destDemo.set(nova.id, [...new Set(c.clienteIds)].map((id) => ({ clienteId: id, nome: clis.find((x) => x.id === id)?.nome ?? null, status: "ENVIADO" as const, executarEm: nova.criadaEm, executadoEm: nova.criadaEm, detalhe: null })));
     return { ...nova };
+  },
+  destinatariosCampanha: async (id) => structuredClone(destDemo.get(id) ?? []),
+  async cancelarCampanha(id) {
+    return { ...camps.find((x) => x.id === id)! };
   },
   async funis() {
     return structuredClone(funisK);
