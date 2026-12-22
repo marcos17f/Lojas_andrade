@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AgenteIA } from "@/components/painel/AgenteIA";
 import { Kanban } from "@/components/painel/Kanban";
 import { Barra } from "@/components/painel/Barra";
+import { Topo, useTemaPainel } from "@/components/painel/Topo";
 import { Cadastros } from "@/components/painel/Cadastros";
 import { Chat } from "@/components/painel/Chat";
 import { ConexaoWhatsapp } from "@/components/painel/ConexaoWhatsapp";
@@ -92,6 +93,7 @@ export default function PaginaPainel() {
   const [logado, setLogado] = useState(false);
   const [escolhida, setAba] = useState<string | null>(null);
   const [eu, setEu] = useState<Usuario | null>(null);
+  const tema = useTemaPainel();
   const [estado, setEstado] = useState<EstadoUi>({});
   const [config, setConfig] = useState<ConfigItem[]>([]);
   // celular: o menu vira gaveta por cima da tela
@@ -155,7 +157,7 @@ export default function PaginaPainel() {
   };
 
   return (
-    <div className="petshop crm flex min-h-[100svh] flex-col md:flex-row">
+    <div className={`petshop crm flex min-h-[100svh] flex-col md:flex-row ${tema.escuro ? "escuro" : ""}`}>
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] md:hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.png" alt="Lojas Andrade" className="h-8 w-auto" />
@@ -191,6 +193,8 @@ export default function PaginaPainel() {
         }
       />
 
+      <div className="flex min-w-0 flex-1 flex-col">
+      <Topo eu={eu} nomePapel={NOME_PAPEL[papel]} liberadas={liberadas} irPara={setAba} sair={sair} escuro={tema.escuro} alternarTema={tema.alternar} />
       <main className="min-w-0 flex-1 p-4 pb-16 sm:p-6">
         {aba === "inicio" && <Inicio irPara={setAba} />}
         {aba === "venda" && <VendaRapida />}
@@ -208,6 +212,7 @@ export default function PaginaPainel() {
         {aba === "equipe" && <Equipe />}
         {aba === "config" && <Configuracoes />}
       </main>
+      </div>
     </div>
   );
 }

@@ -585,3 +585,63 @@ select {
   background: #d1d5db;
   border-radius: 999px;
 }
+
+/* Tema escuro do painel (botão da lua na barra do topo). As telas usam as variáveis de cor;
+   as cores fixas mais comuns (bg-white, cinzas, céu) são ajustadas aqui para não precisar mexer em cada tela. */
+.petshop.crm.escuro {
+  --color-brand: #818cf8;
+  --color-brand-dark: #c7d2fe;
+  --color-ink: #e5e7eb;
+  --color-paper: #0f1420;
+  --color-sky: #1e2540;
+  --color-line: #2a3142;
+  color-scheme: dark;
+}
+.crm.escuro .card,
+.crm.escuro .bg-white,
+.crm.escuro aside,
+.crm.escuro .topo-painel {
+  background-color: #161c2b;
+}
+.crm.escuro input,
+.crm.escuro select,
+.crm.escuro textarea,
+.crm.escuro .btn-line {
+  background-color: #1b2233;
+  color: var(--color-ink);
+}
+.crm.escuro .btn-blue {
+  background: #6366f1;
+}
+.crm.escuro .text-gray-400,
+.crm.escuro .text-gray-500,
+.crm.escuro .text-gray-600,
+.crm.escuro .text-gray-700,
+.crm.escuro .text-gray-800,
+.crm.escuro .text-gray-900 {
+  color: #a3acbd;
+}
+.crm.escuro .bg-gray-50,
+.crm.escuro .bg-gray-100,
+.crm.escuro .bg-black\/5,
+.crm.escuro .bg-black\/\[0\.03\] {
+  background-color: #20283b;
+}
+@media (hover: hover) and (pointer: fine) {
+  .crm.escuro .hover\:bg-gray-50:hover,
+  .crm.escuro .btn-line:hover {
+    background-color: #232b40;
+  }
+}
+.crm.escuro .bg-emerald-50,
+.crm.escuro .bg-emerald-100 {
+  background-color: #0f2e25;
+}
+.crm.escuro .bg-red-50,
+.crm.escuro .bg-red-100 {
+  background-color: #3a1618;
+}
+.crm.escuro .bg-amber\/20,
+.crm.escuro .bg-amber\/30 {
+  background-color: #3a2a0c;
+}
