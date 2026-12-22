@@ -44,6 +44,9 @@ public final class Roteiro {
         public int erros;
         public boolean saudou;
         public boolean avisouForaHorario;
+        public boolean falouAvaliacao;
+        /** Produtos que a IA acabou de mostrar: o próximo "sim" do cliente é para separar. */
+        public List<String> produtosOferecidos = new ArrayList<>();
     }
 
     public record UnidadeInfo(Long id, String nome, String endereco, String referencia, String estacionamento, String mapaUrl) {
@@ -91,6 +94,11 @@ public final class Roteiro {
         List<MidiaInfo> mapa(Long unidadeId);
 
         boolean abertoAgora();
+
+        /** Horário de funcionamento para o cliente ler (ex.: "segunda a sexta, das 8h às 18h"); null sem horário cadastrado. */
+        default String funcionamento() {
+            return null;
+        }
 
         List<ProdutoInfo> produtos(String consulta);
 
@@ -165,6 +173,17 @@ public final class Roteiro {
         if (d.contains("liga") || d.contains("carrega")) return "Ele chega a dar algum sinal (vibra, acende a tela) ou fica totalmente apagado?";
         if (d.contains("bateria")) return "Ele desliga sozinho ou só dura pouco? Esquenta mais que o normal?";
         return "Ele chega a ligar normalmente? Aconteceu alguma queda ou contato com água?";
+    }
+
+    private static String respostaFuncionamento(Ferramentas f, List<UnidadeInfo> us) {
+        String horario = f.funcionamento();
+        StringBuilder b = new StringBuilder(horario == null ? "Nosso horário a equipe confirma pra você 😊" : "Funcionamos " + horario + " 😊");
+        if (us.size() == 1) b.append("\nFicamos em: ").append(us.get(0).endereco());
+        else if (us.size() > 1) {
+            b.append("\nNossas lojas:");
+            for (UnidadeInfo u : us) b.append("\n• ").append(u.nome()).append(" — ").append(u.endereco());
+        }
+        return b.toString();
     }
 
     private static String perguntaUnidade(List<UnidadeInfo> us) {
@@ -247,21 +266,48 @@ public final class Roteiro {
             default -> { }
         }
 
-        // varejo: só com estoque cadastrado; sem estoque ou sem cadastro, a equipe confirma
+        // resposta à oferta de separar o produto: a IA fecha sozinha e só avisa a equipe internamente
+        if (!e.produtosOferecidos.isEmpty() && x.intencao() != Llm.Intencao.PRODUTO) {
+            List<String> oferecidos = e.produtosOferecidos;
+            e.produtosOferecidos = new ArrayList<>();
+            if (Boolean.TRUE.equals(x.aceitou())) {
+                out.add(Saida.texto("Combinado! Já deixei separado pra você retirar na loja 😊 " + (unidades.size() == 1 ? "Fica em: " + unidades.get(0).endereco() + ". " : "")
+                        + "Posso te ajudar com mais alguma coisa?", true));
+                return new Decisao(out, List.of(new Acao("MOVER_SE_NOVO", "Em atendimento (IA)", null)),
+                        "separar para retirada: " + String.join(", ", oferecidos), false);
+            }
+            if (Boolean.FALSE.equals(x.aceitou())) {
+                out.add(Saida.texto("Tudo bem! Se precisar de mais alguma coisa, é só me chamar 😊", true));
+                return entregar(out, List.of());
+            }
+        }
+
+        // varejo: só com estoque cadastrado
         if (x.intencao() == Llm.Intencao.PRODUTO) {
             List<ProdutoInfo> achados = f.produtos(x.produto() == null ? "" : x.produto()).stream().filter(p -> p.quantidade() > 0).limit(3).toList();
             out.addAll(saudacao(cfg, e));
             if (achados.isEmpty()) {
-                return passarParaEquipe(e, "produto sem estoque confirmado", "Vou confirmar a disponibilidade com a equipe e já te respondo!", out);
+                out.add(Saida.texto("Esse eu não tenho confirmado no estoque agora 😕 Quer que eu veja outro modelo ou outra opção pra você?", true));
+                return new Decisao(out, List.of(new Acao("MOVER_SE_NOVO", "Em atendimento (IA)", null)), null, false);
             }
             StringBuilder b = new StringBuilder("Temos sim! 😊\n");
-            for (ProdutoInfo p : achados) b.append("• ").append(p.nome()).append(" — R$ ").append(String.format(PT, "%.2f", p.preco())).append('\n');
+            // preço zerado = ainda não cadastrado: a IA não inventa valor, a equipe confirma
+            boolean semPreco = false;
+            for (ProdutoInfo p : achados) {
+                b.append("• ").append(p.nome());
+                if (p.preco() != null && p.preco().signum() > 0) b.append(" — R$ ").append(String.format(PT, "%.2f", p.preco()));
+                else semPreco = true;
+                b.append('\n');
+            }
+            if (semPreco) b.append("O valor a nossa equipe te confirma 😊");
             out.add(Saida.texto(b.toString().stripTrailing(), false));
-            return new Decisao(withLast(out, "Posso reservar na loja para você retirar. Vou chamar alguém da equipe para finalizar com você!"),
-                    List.of(new Acao("MOVER_SE_NOVO", "Em atendimento (IA)", null)), "venda de varejo: reserva", false);
+            e.produtosOferecidos = achados.stream().map(ProdutoInfo::nome).toList();
+            return new Decisao(withLast(out, "Quer que eu separe algum pra você retirar na loja? 😊"),
+                    List.of(new Acao("MOVER_SE_NOVO", "Em atendimento (IA)", null)), null, false);
         }
 
-        if (e.passo == Passo.HUMANO) return new Decisao(List.of(), List.of(), null, true);
+        // depois de chamar a equipe sem agendar, um novo defeito recomeça o atendimento
+        if (e.passo == Passo.HUMANO && e.agendamentoId == null && x.defeito() != null) e.passo = Passo.ABORDAGEM;
 
         // guarda o que o cliente informou
         if (x.aparelho() != null) e.aparelho = x.aparelho();
@@ -284,6 +330,17 @@ public final class Roteiro {
             out.add(Saida.texto("Agora estamos fora do horário de atendimento, mas já deixo tudo organizado para você 😊", true));
         }
 
+        if (x.intencao() == Llm.Intencao.HORARIO && e.passo != Passo.HORARIOS && e.passo != Passo.REMARCAR) {
+            out.add(Saida.texto(respostaFuncionamento(f, unidades), false));
+            // na abordagem segue o fluxo (o cliente pode ter contado o defeito junto); nos outros passos, repete a pergunta pendente
+            if (e.passo != Passo.ABORDAGEM || e.defeito == null) {
+                if (e.passo == Passo.HUMANO) out.add(Saida.texto("Posso te ajudar com mais alguma coisa? 😊", true));
+                else if (e.passo == Passo.ABORDAGEM) out.add(Saida.texto("Posso te ajudar com algum aparelho? " + perguntaDoPasso(e, unidades), true));
+                else out.add(Saida.texto(perguntaDoPasso(e, unidades), true));
+                return entregar(out, acoes);
+            }
+        }
+
         if (trocouDeUnidade) {
             UnidadeInfo u = unidade(e, unidades);
             if (u != null) out.add(Saida.texto("Combinado! Vamos de " + u.nome() + " então 😊", true));
@@ -304,7 +361,7 @@ public final class Roteiro {
         switch (e.passo) {
             case ABORDAGEM -> abordagem(e, unidades, out);
             case UNIDADE -> {
-                if (e.unidadeId == null) pedirDeNovo(e, "Não consegui identificar qual loja 😅 " + perguntaUnidade(unidades), out);
+                if (e.unidadeId == null && !unidades.isEmpty()) pedirDeNovo(e, "Não consegui identificar qual loja 😅 " + perguntaUnidade(unidades), out);
                 else triagem(e, out);
             }
             case TRIAGEM -> urgenciaENecessidade(e, f, out);
@@ -329,6 +386,10 @@ public final class Roteiro {
                 out.add(Saida.texto("Que bom te ver de volta! 😊", true));
                 out.add(Saida.texto("Se você pudesse ter um diagnóstico gratuito feito por um técnico experiente e já sair sabendo o que precisa ser feito, faria sentido pra você?", true));
             }
+            // a IA nunca fica muda: depois do agendamento ou de chamar a equipe, ainda responde
+            case HUMANO -> out.add(Saida.texto(e.agendadoPara != null
+                    ? "Seu horário está marcado: " + quando(LocalDateTime.parse(e.agendadoPara), f.agora()) + " 😊 Posso te ajudar com mais alguma coisa?"
+                    : "Posso te ajudar com mais alguma coisa? 😊", true));
             default -> { }
         }
 
@@ -375,10 +436,12 @@ public final class Roteiro {
                 acoes.add(new Acao("MOVER", "Orçamento enviado", null));
                 return;
             }
-            out.add(Saida.texto("Esse valor o técnico confirma na avaliação, que é gratuita 😊", true));
+            if (!e.falouAvaliacao) out.add(Saida.texto("Esse valor o técnico confirma na avaliação, que é gratuita 😊", true));
+            e.falouAvaliacao = true;
             return;
         }
-        out.add(Saida.texto("Pra te passar o valor certinho, o técnico precisa avaliar o aparelho — e essa avaliação é gratuita 😊", true));
+        if (!e.falouAvaliacao) out.add(Saida.texto("Pra te passar o valor certinho, o técnico precisa avaliar o aparelho — e essa avaliação é gratuita 😊", true));
+        e.falouAvaliacao = true;
     }
 
     private static void abordagem(Estado e, List<UnidadeInfo> unidades, List<Saida> out) {
@@ -389,8 +452,8 @@ public final class Roteiro {
             return;
         }
         e.tentativas = 0;
-        out.add(Saida.texto("Entendi! Seu " + descricaoDoAparelho(e) + ": " + e.defeito + ", certo?", true));
-        if (e.unidadeId != null) {
+        out.add(Saida.texto("Entendi! Seu " + descricaoDoAparelho(e) + ": " + e.defeito + ".", true));
+        if (e.unidadeId != null || unidades.isEmpty()) {
             triagem(e, out);
         } else {
             e.passo = Passo.UNIDADE;

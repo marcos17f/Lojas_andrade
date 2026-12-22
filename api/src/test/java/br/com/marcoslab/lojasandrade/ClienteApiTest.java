@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -68,5 +69,23 @@ class ClienteApiTest {
         mvc.perform(post("/api/clientes/999999/aparelhos").with(httpBasic("loja", "senha-teste"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"marca\":\"X\",\"modelo\":\"Y\"}")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void cadastroCompletoDeFornecedorEEdicao() throws Exception {
+        JsonNode c = criarCliente("{\"nome\":\"Distribuidora Peças\",\"whatsapp\":\"89911112222\",\"consentimento\":false,\"tipo\":\"FORNECEDOR\","
+                + "\"documento\":\"11.222.333/0001-81\",\"email\":\"vendas@pecas.test\",\"cidade\":\"Bom Jesus\",\"uf\":\"pi\",\"nascimento\":\"1990-12-05\"}");
+        assertEquals("FORNECEDOR", c.get("tipo").asText());
+        assertEquals("PI", c.get("uf").asText());
+        assertEquals("1990-12-05", c.get("nascimento").asText());
+        String r = mvc.perform(put("/api/clientes/" + c.get("id").asLong()).with(httpBasic("loja", "senha-teste")).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Distribuidora Peças Ltda\",\"whatsapp\":\"89911112222\",\"consentimento\":false,\"tipo\":\"AMBOS\",\"liberado\":true,"
+                        + "\"proximoContato\":\"2026-12-30\"}")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode editado = json.readTree(r);
+        assertEquals("Distribuidora Peças Ltda", editado.get("nome").asText());
+        assertTrue(editado.get("liberado").asBoolean());
+        assertEquals("2026-12-30", editado.get("proximoContato").asText());
+        mvc.perform(put("/api/clientes/" + c.get("id").asLong()).with(httpBasic("loja", "senha-teste")).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"X\",\"consentimento\":false,\"tipo\":\"OUTRO\"}")).andExpect(status().isBadRequest());
     }
 }

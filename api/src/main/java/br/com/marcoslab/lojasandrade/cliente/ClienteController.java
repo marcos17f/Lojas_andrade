@@ -45,10 +45,46 @@ public class ClienteController {
         }
     }
 
-    public record ClienteDto(Long id, @NotBlank String nome, String whatsapp, boolean consentimento) {
-        static ClienteDto de(Cliente c) {
-            return new ClienteDto(c.getId(), c.getNome(), c.getWhatsapp(), c.isConsentimento());
+    /** Os campos além de nome, WhatsApp e consentimento são opcionais (cadastro em etapas). */
+    public record ClienteDto(Long id, @NotBlank @jakarta.validation.constraints.Size(max = 120) String nome, String whatsapp, boolean consentimento,
+                             @jakarta.validation.constraints.Pattern(regexp = "CLIENTE|FORNECEDOR|AMBOS") String tipo,
+                             @jakarta.validation.constraints.Size(max = 20) String documento,
+                             @jakarta.validation.constraints.Email @jakarta.validation.constraints.Size(max = 120) String email,
+                             java.time.LocalDate nascimento, @jakarta.validation.constraints.Size(max = 9) String cep,
+                             @jakarta.validation.constraints.Size(max = 200) String endereco, @jakarta.validation.constraints.Size(max = 20) String numero,
+                             @jakarta.validation.constraints.Size(max = 80) String bairro, @jakarta.validation.constraints.Size(max = 80) String cidade,
+                             @jakarta.validation.constraints.Size(max = 2) String uf, @jakarta.validation.constraints.Size(max = 40) String origem,
+                             java.time.LocalDate proximoContato, Boolean liberado, @jakarta.validation.constraints.Size(max = 1000) String observacoes,
+                             java.time.LocalDateTime criadoEm) {
+        public static ClienteDto de(Cliente c) {
+            return new ClienteDto(c.getId(), c.getNome(), c.getWhatsapp(), c.isConsentimento(), c.getTipo(), c.getDocumento(), c.getEmail(),
+                    c.getNascimento(), c.getCep(), c.getEndereco(), c.getNumero(), c.getBairro(), c.getCidade(), c.getUf(), c.getOrigem(),
+                    c.getProximoContato(), c.isLiberado(), c.getObservacoes(), c.getCriadoEm());
         }
+    }
+
+    private static String limpo(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private static void copiar(ClienteDto d, Cliente c) {
+        c.setNome(d.nome().trim());
+        c.setWhatsapp(d.whatsapp() == null || d.whatsapp().isBlank() ? null : validarTelefoneComDdd(d.whatsapp()));
+        c.setConsentimento(d.consentimento());
+        c.setTipo(d.tipo() == null ? "CLIENTE" : d.tipo());
+        c.setDocumento(limpo(d.documento()));
+        c.setEmail(limpo(d.email()));
+        c.setNascimento(d.nascimento());
+        c.setCep(limpo(d.cep()));
+        c.setEndereco(limpo(d.endereco()));
+        c.setNumero(limpo(d.numero()));
+        c.setBairro(limpo(d.bairro()));
+        c.setCidade(limpo(d.cidade()));
+        c.setUf(d.uf() == null || d.uf().isBlank() ? null : d.uf().trim().toUpperCase());
+        c.setOrigem(limpo(d.origem()));
+        c.setProximoContato(d.proximoContato());
+        c.setLiberado(Boolean.TRUE.equals(d.liberado()));
+        c.setObservacoes(limpo(d.observacoes()));
     }
 
     private final ClienteRepository clientes;
@@ -85,9 +121,14 @@ public class ClienteController {
     @ResponseStatus(HttpStatus.CREATED)
     public ClienteDto criar(@Valid @RequestBody ClienteDto d) {
         Cliente c = new Cliente();
-        c.setNome(d.nome().trim());
-        c.setWhatsapp(d.whatsapp() == null || d.whatsapp().isBlank() ? null : validarTelefoneComDdd(d.whatsapp()));
-        c.setConsentimento(d.consentimento());
+        copiar(d, c);
+        return ClienteDto.de(clientes.save(c));
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/api/clientes/{id}")
+    public ClienteDto editar(@PathVariable Long id, @Valid @RequestBody ClienteDto d) {
+        Cliente c = clientes.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Cliente não encontrado."));
+        copiar(d, c);
         return ClienteDto.de(clientes.save(c));
     }
 

@@ -26,6 +26,11 @@ public class ItemOrdem {
     private BigDecimal valor;
     @Column(name = "dias_garantia")
     private Integer diasGarantia;
+    /** Peça do estoque (nulo para serviço e para itens antigos): sai do estoque na entrega. */
+    @Column(name = "produto_id")
+    private Long produtoId;
+    @Column(nullable = false)
+    private int quantidade = 1;
 
     public ItemOrdem() {
     }
@@ -44,4 +49,8 @@ public class ItemOrdem {
     public Long getCategoriaId() { return categoriaId; }
     public BigDecimal getValor() { return valor; }
     public Integer getDiasGarantia() { return diasGarantia; }
+    public Long getProdutoId() { return produtoId; }
+    public void setProdutoId(Long v) { produtoId = v; }
+    public int getQuantidade() { return quantidade; }
+    public void setQuantidade(int v) { quantidade = v; }
 }

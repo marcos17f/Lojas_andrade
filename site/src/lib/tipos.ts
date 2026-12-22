@@ -1,5 +1,26 @@
 export type Categoria = { id: number; nome: string; garantiaDias: number };
-export type Cliente = { id: number; nome: string; whatsapp: string | null; consentimento: boolean };
+export type Cliente = {
+  id: number;
+  nome: string;
+  whatsapp: string | null;
+  consentimento: boolean;
+  tipo?: "CLIENTE" | "FORNECEDOR" | "AMBOS";
+  documento?: string | null;
+  email?: string | null;
+  nascimento?: string | null;
+  cep?: string | null;
+  endereco?: string | null;
+  numero?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  uf?: string | null;
+  origem?: string | null;
+  proximoContato?: string | null;
+  liberado?: boolean;
+  observacoes?: string | null;
+  criadoEm?: string | null;
+};
+export type ClienteEntrada = Omit<Cliente, "id" | "criadoEm">;
 export type Aparelho = { id: number; marca: string; modelo: string; imei?: string | null };
 export type Produto = {
   id: number;
@@ -10,8 +31,29 @@ export type Produto = {
   ativo: boolean;
   publicado: boolean;
 };
-export type StatusOrdem = "RECEBIDO" | "ORCAMENTO" | "APROVADO" | "PRONTO" | "ENTREGUE";
-export const STATUS_ORDEM: StatusOrdem[] = ["RECEBIDO", "ORCAMENTO", "APROVADO", "PRONTO", "ENTREGUE"];
+export type StatusOrdem = "RECEBIDO" | "ORCAMENTO" | "AGUARDANDO_APROVACAO" | "APROVADO" | "RECUSADO" | "EM_CONSERTO" | "PRONTO" | "ENTREGUE";
+export const STATUS_ORDEM: StatusOrdem[] = ["RECEBIDO", "ORCAMENTO", "AGUARDANDO_APROVACAO", "APROVADO", "RECUSADO", "EM_CONSERTO", "PRONTO", "ENTREGUE"];
+export const NOME_STATUS: Record<StatusOrdem, string> = {
+  RECEBIDO: "Recebido",
+  ORCAMENTO: "Orçamento",
+  AGUARDANDO_APROVACAO: "Aguardando aprovação",
+  APROVADO: "Aprovado",
+  RECUSADO: "Recusado",
+  EM_CONSERTO: "Em conserto",
+  PRONTO: "Pronto",
+  ENTREGUE: "Entregue",
+};
+/** Para onde cada situação pode ir (igual à API). */
+export const PODE_IR: Record<StatusOrdem, StatusOrdem[]> = {
+  RECEBIDO: ["ORCAMENTO"],
+  ORCAMENTO: ["AGUARDANDO_APROVACAO", "APROVADO"],
+  AGUARDANDO_APROVACAO: ["APROVADO", "RECUSADO", "ORCAMENTO"],
+  RECUSADO: ["ORCAMENTO"],
+  APROVADO: ["EM_CONSERTO", "PRONTO"],
+  EM_CONSERTO: ["PRONTO"],
+  PRONTO: ["ENTREGUE"],
+  ENTREGUE: [],
+};
 export type Ordem = {
   id: number;
   numero?: string;
@@ -22,6 +64,102 @@ export type Ordem = {
   status: StatusOrdem;
   total: number;
   entregueEm: string | null;
+  situacaoDesde?: string | null;
+  cliente?: string | null;
+  aparelho?: string | null;
+  unidadeId?: number | null;
+  tecnico?: string | null;
+  dataPrevista?: string | null;
+  decididaEm?: string | null;
+  dataTermino?: string | null;
+  abertaEm?: string | null;
+};
+export type Servico = { id?: number; nome: string; preco: number; prazoDias: number; garantiaDias: number; ativo: boolean };
+export type FormaPagamento = "DINHEIRO" | "PIX" | "CARTAO" | "LINK";
+export const FORMAS_PAGAMENTO_OS: { id: FormaPagamento; nome: string }[] = [
+  { id: "DINHEIRO", nome: "Dinheiro" },
+  { id: "PIX", nome: "Pix" },
+  { id: "CARTAO", nome: "Cartão (maquininha)" },
+  { id: "LINK", nome: "Link de pagamento" },
+];
+export type ItemOpcaoEntrada = {
+  tipo: "PECA" | "SERVICO";
+  produtoId?: number | null;
+  servicoId?: number | null;
+  quantidade: number;
+  valorUnitario?: number | null;
+  desconto?: number | null;
+};
+export type OpcaoEntrada = { nome: string; explicacao?: string | null; prazoDias: number; garantiaDias: number; itens: ItemOpcaoEntrada[] };
+export type ItemOpcaoVisto = ItemOpcaoEntrada & { id: number; descricao: string; valorUnitario: number; desconto: number; total: number };
+export type OpcaoVista = { id: number; nome: string; explicacao: string | null; prazoDias: number; garantiaDias: number; total: number; aprovada: boolean; itens: ItemOpcaoVisto[] };
+export type DadosOs = { tecnico: string | null; numeroSerie: string | null; observacoes: string | null; abertaEm: string; dataPrevista: string | null; dataTermino: string | null };
+export type FotoResumo = { id: number; tipo: "ENTRADA" | "SAIDA"; criadaEm: string };
+export type DetalheOrdem = {
+  ordem: Ordem;
+  dados: DadosOs;
+  opcoes: OpcaoVista[];
+  fotos: FotoResumo[];
+  eventos: { tipo: string; texto: string; em: string }[];
+  linkPublico: string;
+  linkRecibo: string | null;
+  formaPagamento: FormaPagamento | null;
+  condicoes: string | null;
+  pagamentos: { provedor: string; url: string; valor: number; situacao: string; em: string }[];
+  notas: { provedor: string; numero: string | null; situacao: string; em: string }[];
+};
+export type OsPublica = {
+  numero: string;
+  loja: string;
+  endereco: string | null;
+  horario: string | null;
+  aparelho: string | null;
+  defeito: string;
+  situacao: StatusOrdem;
+  situacaoTexto: string;
+  podeDecidir: boolean;
+  opcoes: {
+    id: number;
+    nome: string;
+    explicacao: string | null;
+    itens: { descricao: string; quantidade: number; valor: number }[];
+    total: number;
+    prazoDias: number;
+    garantiaDias: number;
+    aprovada: boolean;
+    prontoAte: string;
+  }[];
+  linhaDoTempo: { texto: string; em: string }[];
+  condicoes: string | null;
+  fotosEntrada: number[];
+  linkRecibo: string | null;
+  entrada: string;
+  dataPrevista: string | null;
+};
+export type ReciboPublico = {
+  tipo: "OS" | "VENDA";
+  numero: string;
+  loja: string;
+  endereco: string | null;
+  whatsappLoja: string | null;
+  cliente: string | null;
+  aparelho: string | null;
+  itens: { descricao: string; quantidade: number; valor: number }[];
+  total: number;
+  formaPagamento: string;
+  garantiaDias: number | null;
+  data: string | null;
+};
+export type IndicadoresAssistencia = {
+  porSituacao: Record<StatusOrdem, number>;
+  orcamentosEnviados: number;
+  aprovados: number;
+  taxaAprovacao: number;
+  faturamentoOs: number;
+  faturamentoVendas: number;
+  ticketMedio: number;
+  esquecidos: number;
+  tarefas: { ordemId: number; numero: string; texto: string; desde: string | null }[];
 };
 export type StatusGarantia = "VIGENTE" | "VENCENDO" | "VENCIDA";
 export type Garantia = {
@@ -62,9 +200,11 @@ export type Loja = {
   horarioTexto: string | null;
   instagram: string | null;
   diasAvisoGarantia: number;
+  /** Condições impressas na OS e no link do cliente. */
+  condicoesOs?: string | null;
 };
 export type ItemVenda = { produtoId: number; qtd: number; diasGarantia?: number };
-export type VendaResposta = { id: number; total: number; garantias: { codigo: string; fim: string }[] };
+export type VendaResposta = { id: number; total: number; garantias: { codigo: string; fim: string }[]; codigoRecibo?: string };
 export type ConsultaResposta = { item: string; fim: string; status: StatusGarantia };
 
 export const FORMAS_PAGAMENTO = ["PIX", "DINHEIRO", "CARTAO_DEBITO", "CARTAO_CREDITO"] as const;
@@ -167,3 +307,7 @@ export type FinalidadeMidia = "PROVA_SOCIAL" | "FACHADA" | "MAPA";
 export type MidiaLoja = { id?: number; unidadeId: number | null; finalidade: FinalidadeMidia; url: string; legenda: string | null };
 export type EstoqueLinha = { produtoId: number; unidadeId: number; quantidade: number };
 export type ModeloMeta = { chave: string; descricao: string; corpo: string; botoes: string | null; nomeMeta: string | null; aprovado: boolean };
+
+/** Conexão do WhatsApp pela Evolution: estado "open" (conectado), "connecting", "close" ou "desconhecido". */
+export type ConexaoWhatsapp = { configurado: boolean; servidor: string | null; instancia: string | null; estado: string | null };
+export type QrWhatsapp = { base64: string | null; conectado: boolean };

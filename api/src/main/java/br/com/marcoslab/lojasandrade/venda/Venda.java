@@ -24,6 +24,13 @@ public class Venda {
     private BigDecimal total;
     @Column(name = "criada_em", nullable = false)
     private LocalDateTime criadaEm = LocalDateTime.now();
+    /** Código do link público do recibo. */
+    @Column(name = "codigo_recibo")
+    private String codigoRecibo;
+
+    public LocalDateTime getCriadaEm() { return criadaEm; }
+    public String getCodigoRecibo() { return codigoRecibo; }
+    public void setCodigoRecibo(String v) { codigoRecibo = v; }
 
     public Long getId() { return id; }
     public Long getClienteId() { return clienteId; }

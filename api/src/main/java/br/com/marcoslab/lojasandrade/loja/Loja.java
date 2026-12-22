@@ -21,6 +21,9 @@ public class Loja {
     private String instagram;
     @Column(name = "dias_aviso_garantia", nullable = false)
     private int diasAvisoGarantia = 15;
+    /** Condições impressas na OS e no link do cliente (retirada, o que a garantia não cobre). */
+    @jakarta.persistence.Column(name = "condicoes_os", nullable = false)
+    private String condicoesOs = "";
 
     public Long getId() { return id; }
     public String getNome() { return nome; }
@@ -36,5 +39,7 @@ public class Loja {
     public String getInstagram() { return instagram; }
     public void setInstagram(String v) { instagram = v; }
     public int getDiasAvisoGarantia() { return diasAvisoGarantia; }
+    public String getCondicoesOs() { return condicoesOs; }
+    public void setCondicoesOs(String v) { condicoesOs = v; }
     public void setDiasAvisoGarantia(int v) { diasAvisoGarantia = v; }
 }

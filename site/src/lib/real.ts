@@ -1,5 +1,5 @@
 import type { Dados } from "./dados";
-import { ErroApi, type MidiaLoja } from "./tipos";
+import { ErroApi, type FotoResumo, type MidiaLoja } from "./tipos";
 
 // No navegador, todas as chamadas vão same-origin (/api/...) via proxy do Next.js para usar cookie HttpOnly (SameSite=Lax)
 // sem jamais guardar usuário/senha em sessionStorage.
@@ -74,6 +74,7 @@ export const real: Dados = {
   salvarCategoria: (c) => (c.id ? put(`/api/categorias/${c.id}`, c) : post("/api/categorias", c)),
   clientes: (q) => get(`/api/clientes?q=${encodeURIComponent(q)}`),
   criarCliente: (c) => post("/api/clientes", c),
+  editarCliente: (id, c) => put(`/api/clientes/${id}`, c),
   aparelhos: (id) => get(`/api/clientes/${id}/aparelhos`),
   criarAparelho: (id, a) => post(`/api/clientes/${id}/aparelhos`, a),
   produtos: () => get("/api/produtos"),
@@ -177,8 +178,6 @@ export const real: Dados = {
   async responder(id, texto) {
     await post(`/api/conversas/${id}/mensagens`, { texto });
   },
-  aceitarConversa: (id) => put(`/api/conversas/${id}/aceitar`, undefined),
-  retomarIa: (id) => put(`/api/conversas/${id}/retomar-ia`, undefined),
   rascunhos: (id) => get(`/api/conversas/${id}/rascunhos`),
   aprovarRascunhos: (id) => post(`/api/conversas/${id}/rascunhos/aprovar`, undefined),
   descartarRascunhos: (id) => post(`/api/conversas/${id}/rascunhos/descartar`, undefined),
@@ -216,4 +215,42 @@ export const real: Dados = {
   menuConfig: () => get("/api/ui/menu"),
   estoque: () => get("/api/estoque"),
   definirEstoque: (e) => put("/api/estoque", e),
+  servicos: () => get("/api/servicos"),
+  salvarServico: (s) => (s.id ? put(`/api/servicos/${s.id}`, s) : post("/api/servicos", s)),
+  detalheOrdem: (id) => get(`/api/ordens/${id}`),
+  salvarOpcoes: (id, opcoes) => put(`/api/ordens/${id}/opcoes`, opcoes),
+  salvarDadosOrdem: (id, d) => put(`/api/ordens/${id}/dados`, d),
+  enviarAprovacao: (id) => post(`/api/ordens/${id}/enviar-aprovacao`, undefined),
+  decidirOrdem: (id, opcaoId, aprovar) => post(`/api/ordens/${id}/decisao`, { opcaoId, aprovar }),
+  entregarOrdem: (id, formaPagamento) => post(`/api/ordens/${id}/entregar`, { formaPagamento }),
+  async enviarFoto(id, tipo, arquivo) {
+    const corpo = new FormData();
+    corpo.append("arquivo", arquivo);
+    const r = await fetch(`/api/ordens/${id}/fotos?tipo=${tipo}`, { method: "POST", credentials: "include", body: corpo });
+    const json = lerJsonSeguro(await r.text());
+    if (!r.ok) throw new ErroApi(r.status, mensagemErro(r.status, json));
+    return json as unknown as FotoResumo;
+  },
+  urlFoto: (id, fotoId) => `/api/ordens/${id}/fotos/${fotoId}`,
+  apagarFoto: (id, fotoId) => del(`/api/ordens/${id}/fotos/${fotoId}`),
+  async gerarLinkPagamento(id) {
+    await post(`/api/ordens/${id}/link-pagamento`, undefined);
+  },
+  async emitirNota(id) {
+    await post(`/api/ordens/${id}/nota`, undefined);
+  },
+  esquecidas: () => get("/api/ordens/esquecidas"),
+  async avisarRetirada(id) {
+    await post(`/api/ordens/${id}/avisar-retirada`, undefined);
+  },
+  indicadores: (mes) => get(`/api/painel/assistencia?mes=${mes}`),
+  osPublica: (codigo) => get(`/api/publico/os/${encodeURIComponent(codigo)}`),
+  decidirPublico: (codigo, opcaoId, aprovar) => post(`/api/publico/os/${encodeURIComponent(codigo)}/decisao`, { opcaoId, aprovar }),
+  urlFotoPublica: (codigo, fotoId) => `/api/publico/os/${encodeURIComponent(codigo)}/fotos/${fotoId}`,
+  recibo: (codigo) => get(`/api/publico/recibo/${encodeURIComponent(codigo)}`),
+  whatsappStatus: () => get("/api/whatsapp/status"),
+  whatsappQr: () => get("/api/whatsapp/qr"),
+  async whatsappDesconectar() {
+    await post("/api/whatsapp/desconectar", undefined);
+  },
 };

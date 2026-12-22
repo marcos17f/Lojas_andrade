@@ -38,4 +38,12 @@ public class WebhookController {
         webhook.processar(corpo);
         return ResponseEntity.ok().build();
     }
+
+    /** Endereço que a Evolution chama (evento MESSAGES_UPSERT), com ?token= igual a EVOLUTION_WEBHOOK_TOKEN. */
+    @PostMapping("/api/whatsapp/evolution")
+    public ResponseEntity<Void> receberEvolution(@RequestBody byte[] corpo, @RequestParam(name = "token", required = false) String token) {
+        if (!webhook.tokenEvolutionConfere(token)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        webhook.processarEvolution(corpo);
+        return ResponseEntity.ok().build();
+    }
 }

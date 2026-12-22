@@ -13,6 +13,11 @@ spring:
     open-in-view: false
   jackson:
     time-zone: America/Sao_Paulo
+  servlet:
+    multipart:
+      # fotos da OS (até 5 MB cada); o filtro LimiteDeCorpo mantém 1 MB para o resto
+      max-file-size: 6MB
+      max-request-size: 6MB
 
 server:
   port: ${PORT:8080}
@@ -47,6 +52,13 @@ app:
     access-token: ${WHATSAPP_ACCESS_TOKEN:}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
     api-base: ${WHATSAPP_API_BASE:https://graph.facebook.com/v21.0}
+    # Evolution API (WhatsApp por QR code). Com EVOLUTION_URL o envio sai pela Evolution, no lugar da Meta.
+    # Webhook a cadastrar na instância (evento MESSAGES_UPSERT): {url da API}/api/whatsapp/evolution?token={EVOLUTION_WEBHOOK_TOKEN}
+    evolution:
+      url: ${EVOLUTION_URL:}
+      api-key: ${EVOLUTION_API_KEY:}
+      instancia: ${EVOLUTION_INSTANCIA:}
+      webhook-token: ${EVOLUTION_WEBHOOK_TOKEN:}
   agente:
     # Sem ANTHROPIC_API_KEY a agente usa o modelo simulado (palavras-chave e textos padrão). Nada do conteúdo da conversa vai para o log.
     anthropic-api-key: ${ANTHROPIC_API_KEY:}

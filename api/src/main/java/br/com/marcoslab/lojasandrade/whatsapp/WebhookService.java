@@ -35,13 +35,21 @@ public class WebhookService {
     private final ObjectMapper json;
     private final String appSecret;
     private final String verifyToken;
+    private final String tokenEvolution;
 
     public WebhookService(CrmService crm, ObjectMapper json, @Value("${app.whatsapp.app-secret:}") String appSecret,
-                          @Value("${app.whatsapp.verify-token:}") String verifyToken) {
+                          @Value("${app.whatsapp.verify-token:}") String verifyToken,
+                          @Value("${app.whatsapp.evolution.webhook-token:}") String tokenEvolution) {
         this.crm = crm;
         this.json = json;
         this.appSecret = appSecret;
         this.verifyToken = verifyToken;
+        this.tokenEvolution = tokenEvolution;
+    }
+
+    /** Token da URL do webhook da Evolution. Sem token configurado, nada é aceito. */
+    public boolean tokenEvolutionConfere(String token) {
+        return !tokenEvolution.isEmpty() && token != null && MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), tokenEvolution.getBytes(StandardCharsets.UTF_8));
     }
 
     public boolean configurado() {
@@ -69,12 +77,7 @@ public class WebhookService {
 
     /** Registra as mensagens do pedido; devolve quantas eram novas. Notificações de status são ignoradas. */
     public int processar(byte[] corpo) {
-        JsonNode raiz;
-        try {
-            raiz = json.readTree(corpo);
-        } catch (java.io.IOException e) {
-            throw new Erros.Validacao(Map.of("corpo", "JSON inválido."));
-        }
+        JsonNode raiz = ler(corpo);
         int novas = 0;
         for (JsonNode entrada : raiz.path("entry")) {
             for (JsonNode mudanca : entrada.path("changes")) {
@@ -107,8 +110,51 @@ public class WebhookService {
             default -> texto = "[tipo de mensagem não suportado]";
         }
         JsonNode ref = m.path("referral");
-        Entrada e = new Entrada(m.path("from").asText(), nome, m.path("id").asText(null), tipo, texto, midia,
-                m.path("context").path("id").asText(null), ref.isMissingNode() ? null : ref.toString());
+        return salvar(new Entrada(m.path("from").asText(), nome, m.path("id").asText(null), tipo, texto, midia,
+                m.path("context").path("id").asText(null), ref.isMissingNode() ? null : ref.toString()));
+    }
+
+    /**
+     * Evento da Evolution: só messages.upsert de cliente em conversa individual vira mensagem. Devolve se era nova.
+     * shortcut: mídia chega só com tipo e legenda (sem arquivo), então a agente não lê foto nem áudio; ligar o base64 do webhook se precisar.
+     */
+    public boolean processarEvolution(byte[] corpo) {
+        JsonNode raiz = ler(corpo);
+        if (!"messages.upsert".equals(raiz.path("event").asText())) return false;
+        JsonNode d = raiz.path("data");
+        JsonNode key = d.path("key");
+        String jid = key.path("remoteJid").asText("");
+        // a Evolution troca o @lid pelo número quando sabe; se ainda vier @lid, tenta o alternativo
+        if (jid.endsWith("@lid")) jid = key.path("remoteJidAlt").asText("");
+        if (key.path("fromMe").asBoolean(false) || !jid.endsWith("@s.whatsapp.net")) return false;
+        JsonNode msg = d.path("message");
+        Tipo tipo = Tipo.TEXTO;
+        String texto;
+        switch (d.path("messageType").asText("")) {
+            case "conversation" -> texto = msg.path("conversation").asText(null);
+            case "extendedTextMessage" -> texto = msg.path("extendedTextMessage").path("text").asText(null);
+            case "imageMessage" -> { tipo = Tipo.IMAGEM; texto = msg.path("imageMessage").path("caption").asText(null); }
+            case "videoMessage" -> { tipo = Tipo.VIDEO; texto = msg.path("videoMessage").path("caption").asText(null); }
+            case "documentMessage" -> { tipo = Tipo.DOCUMENTO; texto = msg.path("documentMessage").path("caption").asText(null); }
+            case "audioMessage" -> { tipo = Tipo.AUDIO; texto = null; }
+            case "buttonsResponseMessage" -> texto = msg.path("buttonsResponseMessage").path("selectedDisplayText").asText(null);
+            case "listResponseMessage" -> texto = msg.path("listResponseMessage").path("title").asText(null);
+            default -> texto = "[tipo de mensagem não suportado]";
+        }
+        String contexto = d.path("contextInfo").path("stanzaId").asText(null);
+        return salvar(new Entrada(jid.substring(0, jid.indexOf('@')), d.path("pushName").asText(null), key.path("id").asText(null),
+                tipo, texto, null, contexto, null));
+    }
+
+    private JsonNode ler(byte[] corpo) {
+        try {
+            return json.readTree(corpo);
+        } catch (java.io.IOException e) {
+            throw new Erros.Validacao(Map.of("corpo", "JSON inválido."));
+        }
+    }
+
+    private boolean salvar(Entrada e) {
         try {
             return crm.registrarEntrada(e).nova();
         } catch (DataIntegrityViolationException dup) {

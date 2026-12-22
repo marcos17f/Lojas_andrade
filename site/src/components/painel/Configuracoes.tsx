@@ -92,6 +92,9 @@ export function Configuracoes() {
           <Campo rotulo="Avisar a garantia quantos dias antes de vencer?">
             <input className={inputCls} inputMode="numeric" value={form.diasAvisoGarantia} onChange={(e) => setForm({ ...form, diasAvisoGarantia: Number(e.target.value.replace(/\D/g, "")) })} />
           </Campo>
+          <Campo rotulo="Condições da ordem de serviço (aparecem na OS e no link do cliente)">
+            <textarea className={`${inputCls} min-h-28 py-3`} maxLength={2000} value={form.condicoesOs ?? ""} onChange={(e) => setForm({ ...form, condicoesOs: e.target.value })} />
+          </Campo>
           <Campo rotulo="Instagram (sem @)">
             <input className={inputCls} value={form.instagram ?? ""} onChange={(e) => set("instagram", e.target.value)} />
           </Campo>

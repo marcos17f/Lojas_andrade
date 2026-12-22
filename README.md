@@ -11,7 +11,12 @@ lojas-andrade/
 ## O que o sistema faz
 
 - **Venda rápida:** película e acessório saem sem cliente e sem burocracia. O que tem garantia exige cliente.
-- **Ordens de serviço:** recebido → orçamento → aprovado → pronto → entregue. Ao entregar, cada serviço ou peça com prazo ganha a sua garantia.
+- **Ordens de serviço (ciclo completo, spec 006):** painel por situação (recebido, orçamento, aguardando aprovação, aprovado, recusado, em conserto, pronto, entregue), fotos de entrada e saída, orçamento em opções (ex.: tela original × compatível) com peças do estoque e serviços de mão de obra, prazo e garantia por opção.
+- **Link do cliente (`/os/{código}`):** sem senha, o cliente vê as opções, aprova ou recusa pelo celular e acompanha o conserto como um rastreio. A agente manda o link pelo WhatsApp.
+- **Entrega e recibo:** forma de pagamento (dinheiro, Pix, cartão, link), peças da opção aprovada saem do estoque, entrada no financeiro, garantia e recibo imprimível (`/recibo/{código}`), também para a venda do balcão.
+- **Aparelho esquecido:** aviso automático aos 3, 7 e 30 dias depois de pronto; entregar cancela os avisos.
+- **Link de pagamento e nota de serviço:** prontos por trás de um provedor; sem provedor contratado funcionam em modo **simulado** (nada é cobrado nem emitido).
+- **Dashboard:** OS por situação, taxa de aprovação de orçamentos, faturamento, ticket médio, esquecidos e tarefas.
 - **Garantia:** o prazo vem da **categoria** (editável em Configurações) e pode ser ajustado numa venda ou serviço específico, sem mudar o padrão.
 - **Lembrete de garantia:** lista as garantias que vencem em N dias (padrão 15, editável), com a mensagem pronta para abrir no WhatsApp. Marcar como enviado evita repetir.
 - **Consulta pública:** o cliente digita o código e os 4 últimos dígitos do telefone e vê se a garantia está valendo.
@@ -91,3 +96,5 @@ O Flyway cria as tabelas na primeira subida. O plano grátis do Render "dorme" d
 - Fotos reais dos produtos (hoje há ícones por categoria) e do atendimento.
 - WhatsApp Business oficial e modelo de mensagem aprovado, se quiserem o envio automático.
 - Senha do painel (trocar a de exemplo por `{bcrypt}`) e domínio.
+- Endereço público do site (`SITE_URL`): é o que vai nos links que o cliente recebe (orçamento, rastreio, recibo).
+- Provedor de pagamento online e de nota de serviço (e certificado da empresa), para sair do modo simulado.

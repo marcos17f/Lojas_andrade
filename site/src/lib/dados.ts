@@ -5,6 +5,7 @@ import type {
   Aparelho,
   Categoria,
   Cliente,
+  ClienteEntrada,
   ConsultaResposta,
   ItemVenda,
   Lancamento,
@@ -19,6 +20,16 @@ import type {
   ArtigoLoja,
   CardKanban,
   ConfigAgente,
+  ConexaoWhatsapp,
+  DetalheOrdem,
+  FormaPagamento,
+  FotoResumo,
+  IndicadoresAssistencia,
+  OpcaoEntrada,
+  OsPublica,
+  ReciboPublico,
+  Servico,
+  QrWhatsapp,
   EstoqueLinha,
   FinalidadeMidia,
   FunilKanban,
@@ -50,7 +61,8 @@ export interface Dados {
   categoriasPublicas(): Promise<Categoria[]>;
   salvarCategoria(c: Omit<Categoria, "id"> & { id?: number }): Promise<Categoria>;
   clientes(q: string): Promise<Cliente[]>;
-  criarCliente(c: { nome: string; whatsapp?: string; consentimento: boolean }): Promise<Cliente>;
+  criarCliente(c: { nome: string; whatsapp?: string | null; consentimento: boolean } & Partial<ClienteEntrada>): Promise<Cliente>;
+  editarCliente(id: number, c: ClienteEntrada): Promise<Cliente>;
   aparelhos(clienteId: number): Promise<Aparelho[]>;
   criarAparelho(clienteId: number, a: { marca: string; modelo: string; imei?: string }): Promise<Aparelho>;
   produtos(): Promise<Produto[]>;
@@ -58,7 +70,7 @@ export interface Dados {
   salvarProduto(p: Omit<Produto, "id"> & { id?: number }): Promise<Produto>;
   vender(v: { clienteId?: number; unidadeId?: number; formaPagamento: string; itens: ItemVenda[] }): Promise<VendaResposta>;
   ordens(): Promise<Ordem[]>;
-  abrirOrdem(o: { clienteId: number; aparelhoId: number; defeito: string }): Promise<Ordem>;
+  abrirOrdem(o: { clienteId: number; aparelhoId: number; defeito: string; unidadeId?: number | null }): Promise<Ordem>;
   itemDeOrdem(id: number, i: { descricao: string; categoriaId: number; valor: number; diasGarantia?: number }): Promise<Ordem>;
   statusDaOrdem(id: number, status: StatusOrdem): Promise<Ordem>;
   garantias(): Promise<Garantia[]>;
@@ -99,8 +111,6 @@ export interface Dados {
   conversa(id: number): Promise<ConversaKanban>;
   timeline(id: number): Promise<ItemTimeline[]>;
   responder(id: number, texto: string): Promise<void>;
-  aceitarConversa(id: number): Promise<ConversaKanban>;
-  retomarIa(id: number): Promise<ConversaKanban>;
   rascunhos(conversaId: number): Promise<ItemTimeline[]>;
   aprovarRascunhos(conversaId: number): Promise<number>;
   descartarRascunhos(conversaId: number): Promise<number>;
@@ -130,6 +140,30 @@ export interface Dados {
   menuConfig(): Promise<ConfigItem[]>;
   estoque(): Promise<EstoqueLinha[]>;
   definirEstoque(e: EstoqueLinha): Promise<EstoqueLinha>;
+  // ciclo da OS (spec 006)
+  servicos(): Promise<Servico[]>;
+  salvarServico(s: Servico): Promise<Servico>;
+  detalheOrdem(id: number): Promise<DetalheOrdem>;
+  salvarOpcoes(id: number, opcoes: OpcaoEntrada[]): Promise<DetalheOrdem>;
+  salvarDadosOrdem(id: number, d: { tecnico: string | null; numeroSerie: string | null; defeito: string; observacoes: string | null }): Promise<DetalheOrdem>;
+  enviarAprovacao(id: number): Promise<DetalheOrdem>;
+  decidirOrdem(id: number, opcaoId: number | null, aprovar: boolean): Promise<DetalheOrdem>;
+  entregarOrdem(id: number, forma: FormaPagamento): Promise<DetalheOrdem>;
+  enviarFoto(id: number, tipo: "ENTRADA" | "SAIDA", arquivo: File): Promise<FotoResumo>;
+  urlFoto(id: number, fotoId: number): string;
+  apagarFoto(id: number, fotoId: number): Promise<void>;
+  gerarLinkPagamento(id: number): Promise<void>;
+  emitirNota(id: number): Promise<void>;
+  esquecidas(): Promise<Ordem[]>;
+  avisarRetirada(id: number): Promise<void>;
+  indicadores(mes: string): Promise<IndicadoresAssistencia>;
+  osPublica(codigo: string): Promise<OsPublica>;
+  decidirPublico(codigo: string, opcaoId: number | null, aprovar: boolean): Promise<OsPublica>;
+  urlFotoPublica(codigo: string, fotoId: number): string;
+  recibo(codigo: string): Promise<ReciboPublico>;
+  whatsappStatus(): Promise<ConexaoWhatsapp>;
+  whatsappQr(): Promise<QrWhatsapp>;
+  whatsappDesconectar(): Promise<void>;
 }
 
 /** Sem NEXT_PUBLIC_API_URL o site roda em modo demonstração (é assim que se mostra para o cliente). */

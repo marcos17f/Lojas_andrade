@@ -75,6 +75,13 @@ export function VendaRapida() {
             ))}
           </div>
         )}
+        {feita.codigoRecibo && (
+          <div className="flex flex-wrap gap-2">
+            <a className="btn btn-line" href={`/recibo/${feita.codigoRecibo}`} target="_blank" rel="noreferrer">Recibo (imprimir)</a>
+            <a className="btn btn-line" target="_blank" rel="noreferrer"
+              href={`https://wa.me/?text=${encodeURIComponent(`Seu recibo: ${window.location.origin}/recibo/${feita.codigoRecibo}`)}`}>Enviar recibo no WhatsApp</a>
+          </div>
+        )}
         <button className="btn btn-blue" onClick={() => setFeita(null)}>
           Nova venda
         </button>

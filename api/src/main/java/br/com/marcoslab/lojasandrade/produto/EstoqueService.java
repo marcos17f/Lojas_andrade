@@ -51,16 +51,58 @@ public class EstoqueService {
         return Normalizer.normalize(s == null ? "" : s.toLowerCase(), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 
-    /** Até 3 produtos ativos cujo nome combina com as palavras da consulta, do que mais combina para o que menos. */
+    private static boolean temDigito(String w) {
+        return w.chars().anyMatch(Character::isDigit);
+    }
+
+    /** Palavras que fazem parte do nome do modelo: com o número, precisam bater todas ("iPhone 14 Pro Max" não é "iPhone 14"). */
+    private static final Set<String> MARCAS_DE_MODELO = Set.of("iphone", "galaxy", "moto", "redmi", "note", "poco", "edge");
+    /** Só contam depois do número ("iPhone 15 pro max"): antes dele, "pro" é "para o" ("capinha pro iPhone 15"). */
+    private static final Set<String> SUFIXOS_DE_MODELO = Set.of("pro", "max", "plus", "ultra", "mini", "lite");
+
+    /** As palavras do modelo pedido (marca, número e sufixos depois do número); vazio se a consulta não tem número. */
+    static List<String> modeloDa(List<String> palavras) {
+        int numero = -1;
+        for (int i = 0; i < palavras.size(); i++) if (temDigito(palavras.get(i))) { numero = i; break; }
+        if (numero < 0) return List.of();
+        List<String> m = new java.util.ArrayList<>();
+        for (int i = 0; i < palavras.size(); i++) {
+            String w = palavras.get(i);
+            if (temDigito(w) || MARCAS_DE_MODELO.contains(w) || (i > numero && SUFIXOS_DE_MODELO.contains(w))) m.add(w);
+        }
+        return m;
+    }
+
+    /**
+     * Até 3 produtos ativos cujo nome combina com as palavras da consulta, do que mais combina para o que menos.
+     * Se a consulta traz um número de modelo ("15", "a16", "g24"), o produto precisa ter o modelo inteiro (número e palavras como
+     * "pro max", "note"): quem pede capinha do iPhone 14 Pro Max não recebe a do iPhone 14 nem a do Redmi Note 14.
+     * "Sem fio" vira bluetooth e tira os produtos "com fio".
+     */
     public List<ProdutoEmEstoque> buscar(String consulta) {
-        List<String> palavras = java.util.Arrays.stream(norm(consulta).split("\\W+")).filter(w -> w.length() >= 4 && !PALAVRAS_VAZIAS.contains(w)).toList();
+        String q = norm(consulta);
+        boolean semFio = q.contains("sem fio");
+        if (semFio) q = q.replace("sem fio", "bluetooth");
+        List<String> palavras = java.util.Arrays.stream(q.split("\\W+"))
+                .filter(w -> (w.length() >= 4 || temDigito(w) || SUFIXOS_DE_MODELO.contains(w)) && !PALAVRAS_VAZIAS.contains(w)).toList();
         if (palavras.isEmpty()) return List.of();
+        List<String> modelo = modeloDa(palavras);
         record Pontuado(Produto p, long pontos) {
         }
         return produtos.findAll().stream().filter(Produto::isAtivo)
-                .map(p -> new Pontuado(p, palavras.stream().filter(w -> norm(p.getNome()).contains(w)).count()))
+                .filter(p -> !(semFio && norm(p.getNome()).contains("com fio")))
+                .filter(p -> {
+                    List<String> doNome = List.of(norm(p.getNome()).split("\\W+"));
+                    return doNome.containsAll(modelo);
+                })
+                .map(p -> {
+                    String nome = norm(p.getNome());
+                    List<String> doNome = List.of(nome.split("\\W+"));
+                    return new Pontuado(p, palavras.stream().filter(w -> modelo.contains(w) ? doNome.contains(w) : !SUFIXOS_DE_MODELO.contains(w) && nome.contains(w)).count());
+                })
                 .filter(x -> x.pontos() > 0)
-                .sorted(Comparator.comparingLong(Pontuado::pontos).reversed().thenComparing(x -> x.p().getNome()))
+                // empate: o nome mais curto é o modelo exato ("iPhone 16" antes de "iPhone 16 Pro Max")
+                .sorted(Comparator.comparingLong(Pontuado::pontos).reversed().thenComparing(x -> x.p().getNome().length()).thenComparing(x -> x.p().getNome()))
                 .limit(3)
                 .map(x -> new ProdutoEmEstoque(x.p().getId(), x.p().getNome(), x.p().getPreco(), quantidade(x.p().getId()))).toList();
     }
@@ -74,6 +116,22 @@ public class EstoqueService {
         EstoqueUnidade e = estoque.findByProdutoIdAndUnidadeId(produtoId, unidadeId).orElseGet(() -> new EstoqueUnidade(produtoId, unidadeId, 0));
         e.setQuantidade(quantidade);
         return estoque.save(e);
+    }
+
+    /**
+     * Para a entrega da OS: abate o que der sem lançar erro (um erro aqui desfaria a entrega inteira).
+     * Devolve false quando faltou peça; o estoque nunca fica negativo.
+     */
+    @Transactional
+    public boolean baixarSePuder(Long produtoId, Long unidadeId, int quantidade) {
+        if (unidadeId == null || quantidade <= 0) return true;
+        var linha = estoque.travar(produtoId, unidadeId);
+        if (linha.isEmpty()) return true; // sem controle de estoque para esse produto nessa loja
+        EstoqueUnidade e = linha.get();
+        boolean deu = e.getQuantidade() >= quantidade;
+        e.setQuantidade(Math.max(0, e.getQuantidade() - quantidade));
+        estoque.save(e);
+        return deu;
     }
 
     /** Se houver controle de estoque para o produto na unidade, trava a linha e abate a quantidade vendida. */

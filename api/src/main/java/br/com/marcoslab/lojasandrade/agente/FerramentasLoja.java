@@ -158,6 +158,61 @@ public class FerramentasLoja implements Ferramentas {
         });
     }
 
+    private static final String[] DIAS = {"segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"};
+
+    /** Junta os dias seguidos com o mesmo horário: "segunda a sexta, das 8h às 18h; sábado, das 8h às 13h". Lojas com horários diferentes saem uma a uma. */
+    @Override
+    public String funcionamento() {
+        java.util.Map<String, String> porLoja = new java.util.LinkedHashMap<>();
+        for (var u : unidades.findAll()) {
+            if (!u.isAtiva()) continue;
+            String h = horarioDa(regras.findByUnidadeIdOrderByDiaSemanaAscInicioAsc(u.getId()));
+            if (h != null) porLoja.put(u.getNome(), h);
+        }
+        if (porLoja.isEmpty()) return null;
+        if (new java.util.HashSet<>(porLoja.values()).size() == 1) return porLoja.values().iterator().next();
+        StringBuilder b = new StringBuilder();
+        porLoja.forEach((loja, h) -> b.append(b.isEmpty() ? "" : " | ").append(loja).append(": ").append(h));
+        return b.toString();
+    }
+
+    static String horarioDa(List<RegraVaga> rs) {
+        // por dia, os intervalos em ordem; regras que se encostam viram um intervalo só (o almoço continua separado)
+        String[] porDia = new String[8];
+        for (int d = 1; d <= 7; d++) {
+            final int dia = d;
+            List<RegraVaga> doDia = rs.stream().filter(r -> r.getDiaSemana() == dia)
+                    .sorted(java.util.Comparator.comparing(RegraVaga::getInicio)).toList();
+            List<String> faixas = new java.util.ArrayList<>();
+            java.time.LocalTime ini = null, fim = null;
+            for (RegraVaga r : doDia) {
+                if (fim != null && !r.getInicio().isAfter(fim)) {
+                    if (r.getFim().isAfter(fim)) fim = r.getFim();
+                    continue;
+                }
+                if (ini != null) faixas.add("das " + hora(ini) + " às " + hora(fim));
+                ini = r.getInicio();
+                fim = r.getFim();
+            }
+            if (ini != null) faixas.add("das " + hora(ini) + " às " + hora(fim));
+            porDia[d] = faixas.isEmpty() ? null : String.join(" e ", faixas);
+        }
+        List<String> partes = new java.util.ArrayList<>();
+        for (int d = 1; d <= 7; d++) {
+            if (porDia[d] == null) continue;
+            int ate = d;
+            while (ate < 7 && porDia[d].equals(porDia[ate + 1])) ate++;
+            String dias = ate == d ? DIAS[d - 1] : DIAS[d - 1] + " a " + DIAS[ate - 1];
+            partes.add(dias + ", " + porDia[d]);
+            d = ate;
+        }
+        return partes.isEmpty() ? null : String.join("; ", partes);
+    }
+
+    private static String hora(java.time.LocalTime t) {
+        return t.getMinute() == 0 ? t.getHour() + "h" : t.getHour() + "h" + String.format("%02d", t.getMinute());
+    }
+
     @Override
     public List<ProdutoInfo> produtos(String consulta) {
         return estoque.buscar(consulta).stream().map(p -> new ProdutoInfo(p.nome(), p.preco(), p.quantidade())).toList();

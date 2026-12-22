@@ -1,5 +1,6 @@
 package br.com.marcoslab.lojasandrade.followup;
 
+import br.com.marcoslab.lojasandrade.ordem.OrdemMensagens;
 import br.com.marcoslab.lojasandrade.agenda.Agendamento;
 import br.com.marcoslab.lojasandrade.agenda.Agendamento.Estado;
 import br.com.marcoslab.lojasandrade.agenda.AgendamentoController.AgendamentoRepository;
@@ -69,11 +70,13 @@ public class FollowupRunner {
     private final ObjectMapper json;
     private final Clock clock;
     private final String linkAvaliacao;
+    private final OrdemMensagens ordemMensagens;
 
     public FollowupRunner(JobRepository jobs, ModeloRepository modelos, ConfigRepository config, ConversaRepository conversas, MensagemRepository mensagens,
                           AgendamentoRepository agendamentos, UnidadeRepository unidades, OrdemRepository ordens, CardRepository cards,
                           CrmService crm, FollowupService servico, FerramentasLoja ferramentas, ObjectMapper json, Clock clock,
-                          @Value("${app.agente.link-avaliacao:}") String linkAvaliacao) {
+                          @Value("${app.agente.link-avaliacao:}") String linkAvaliacao, OrdemMensagens ordemMensagens) {
+        this.ordemMensagens = ordemMensagens;
         this.jobs = jobs;
         this.modelos = modelos;
         this.config = config;
@@ -142,6 +145,7 @@ public class FollowupRunner {
             case LEMBRETE_VESPERA, LEMBRETE_MANHA, LEMBRETE_1H, LEMBRETE_10MIN -> lembrar(j, c);
             case NO_SHOW_15MIN, NO_SHOW_1DIA -> falta(j, c);
             case POS_VENDA -> posVenda(j, c);
+            case ORCAMENTO_ENVIADO, OS_PRONTA, ESQUECIDO_3D, ESQUECIDO_7D, ESQUECIDO_30D -> daOrdem(j, c);
         }
     }
 
@@ -254,6 +258,18 @@ public class FollowupRunner {
         String nome = primeiroNome(c);
         enviar(c, "Oi " + nome + "! Tudo certo com o seu aparelho? Se puder, conta pra gente como foi: " + linkAvaliacao, "pos_venda", List.of(nome, linkAvaliacao), false);
         moverPara(c, "Pós-venda");
+        encerrar(j, Status.ENVIADO, null);
+    }
+
+    // ---------- ordem de serviço (spec 006) ----------
+
+    private void daOrdem(FollowupJob j, Conversa c) {
+        var m = ordemMensagens.para(j.getTipo().name(), j.getOrdemId(), primeiroNome(c)).orElse(null);
+        if (m == null) {
+            encerrar(j, Status.CANCELADO, "a ordem de serviço já mudou de situação");
+            return;
+        }
+        enviar(c, m.texto(), m.chaveModelo(), m.parametros(), true);
         encerrar(j, Status.ENVIADO, null);
     }
 }

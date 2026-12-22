@@ -20,6 +20,8 @@ app:
   whatsapp:
     verify-token: token-teste
     app-secret: segredo-teste
+    evolution:
+      webhook-token: token-evolution
   agente:
     debounce-ms: 200
     atraso-balao-ms: 0

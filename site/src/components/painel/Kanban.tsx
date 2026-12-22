@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, formatarTelefone } from "@/lib/datas";
 import type { CardKanban, ColunaKanban, FunilKanban, Quadro, TagKanban, Usuario } from "@/lib/tipos";
+import { ComoUsar } from "./Ajuda";
 import { Conversa, Etiqueta, desde } from "./Atendimentos";
 import { Aviso, Campo, Carregando, inputCls, msgErro } from "./ui";
 
@@ -270,15 +271,16 @@ function ColunaView(props: {
   editar: () => void;
   mover: (indice: number) => void;
   excluir: () => Promise<void>;
+  largura: number;
 }) {
-  const { col, cards, pos, total, selecionando, selecionados, alternar, abrir, salvarValor, editar, mover, excluir } = props;
+  const { col, cards, pos, total, selecionando, selecionados, alternar, abrir, salvarValor, editar, mover, excluir, largura } = props;
   const { setNodeRef, isOver } = useDroppable({ id: `col-${col.id}` });
   const [menu, setMenu] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const [limite, setLimite] = useState(LIMITE_COLUNA);
   const [erro, setErro] = useState("");
   return (
-    <section aria-label={col.nome} className="w-[300px] shrink-0">
+    <section aria-label={col.nome} className="shrink-0" style={{ width: largura }}>
       <div className="h-[3px] rounded-full" style={{ backgroundColor: col.cor ?? "#4b5563" }} />
       <header className="relative px-1 pb-2 pt-3">
         <div className="flex items-start justify-between gap-2">
@@ -340,6 +342,10 @@ export function Kanban() {
   const [modal, setModal] = useState<null | "coluna" | "card" | "modelo" | "funil" | { editar: ColunaKanban }>(null);
   const [funisAberto, setFunisAberto] = useState(false);
   const [arrastando, setArrastando] = useState<CardKanban | null>(null);
+  const [visao, setVisao] = useState<"kanban" | "lista">("kanban");
+  const [tamanho, setTamanho] = useState<"menor" | "padrao" | "maior">("padrao");
+  const [etapa, setEtapa] = useState("");
+  const [situacao, setSituacao] = useState<"todas" | "quentes" | "semResp" | "aguardando" | "naoLidas">("todas");
   const funilRef = useRef<number | undefined>(undefined);
   funilRef.current = funilId;
 
@@ -399,7 +405,12 @@ export function Kanban() {
     (!filtros.tag || c.tags.some((t) => t.nome === filtros.tag)) &&
     (!filtros.temperatura || c.tags.some((t) => t.nome === filtros.temperatura)) &&
     (!filtros.unidade || c.tags.some((t) => t.nome === filtros.unidade)) &&
-    (!filtros.responsavel || c.responsavel === filtros.responsavel);
+    (!filtros.responsavel || c.responsavel === filtros.responsavel) &&
+    (situacao === "todas" ||
+      (situacao === "quentes" && c.tags.some((t) => t.nome === "Lead Quente")) ||
+      (situacao === "semResp" && !c.responsavel) ||
+      (situacao === "aguardando" && c.aguardandoHumano) ||
+      (situacao === "naoLidas" && c.naoLida));
   const filtrosAtivos = Object.values(filtros).filter(Boolean).length;
 
   function aplicarMovimento(cardId: number, colunaId: number, indice: number | undefined) {
@@ -475,15 +486,102 @@ export function Kanban() {
     }
   }
 
+  function exportar() {
+    if (!quadro) return;
+    const linhas = [["Ticket", "Nome", "WhatsApp", "Etapa", "Responsável", "Valor", "Etiquetas"],
+      ...quadro.colunas.flatMap((col) => col.cards.map((c) => [String(c.ticket), c.nome, c.whatsapp, col.nome, c.responsavel ?? "", c.valor == null ? "" : c.valor.toFixed(2).replace(".", ","), c.tags.map((t) => t.nome).join(", ")]))];
+    const csv = linhas.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
+    a.download = `crm-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   if (!quadro) return <Carregando erro={erro} />;
   const cardAberto = todosOsCards.find((c) => c.id === aberto?.id) ?? null;
   const nomeUsuario = eu?.nome ?? "";
 
   return (
     <div className="grid gap-4">
-      <p className="text-[15px] text-gray-600">
-        Olá <b className="text-gray-900">{nomeUsuario}</b>, bem-vindo à <b className="text-gray-900">{loja || nomeUsuario}</b>!
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span aria-hidden className="grid size-11 place-items-center rounded-xl bg-sky text-brand"><Columns3 size={20} /></span>
+          <div>
+            <h1 className="text-3xl font-bold leading-tight">CRM</h1>
+            <p className="text-sm text-gray-500">Funis e oportunidades da {loja || "loja"}{nomeUsuario ? ` · ${nomeUsuario}` : ""}.</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <ComoUsar aba="atendimentos" acao={() => setModal("card")} />
+          <button onClick={() => setModal("coluna")} className="btn btn-line"><Workflow size={16} aria-hidden /> Configurar funil</button>
+          <button onClick={() => setModal("funil")} className="btn btn-line">+ Novo funil <span className="text-xs text-gray-500">{funis.length}/15</span></button>
+          <button onClick={exportar} className="btn btn-line">⇩ Exportar</button>
+          <button onClick={() => setModal("card")} className="btn btn-blue"><UserPlus size={16} aria-hidden /> Nova oportunidade</button>
+        </div>
+      </div>
+
+      <nav aria-label="Funis" className="flex gap-4 border-b border-line">
+        <span className="-mb-px border-b-2 border-brand px-1 pb-2 text-sm font-bold text-brand">Funil ativo</span>
+      </nav>
+
+      <div className="card flex flex-wrap items-center gap-2 p-3">
+        <span className="rounded-lg border border-line px-2 py-1 text-xs font-bold">{funis.find((f) => f.id === (funilId ?? quadro.funilId))?.nome ?? quadro.funil}</span>
+        <span className="text-sm text-gray-500">Oportunidades ligadas às conversas do WhatsApp e às ordens de serviço.</span>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <div role="group" aria-label="Visão" className="flex rounded-lg ring-1 ring-line">
+            {([["kanban", "Kanban"], ["lista", "Lista"]] as const).map(([id, nome]) => (
+              <button key={id} aria-pressed={visao === id} onClick={() => setVisao(id)} className={`h-9 px-3 text-sm font-semibold first:rounded-l-lg last:rounded-r-lg ${visao === id ? "bg-sky text-brand" : "text-gray-600"}`}>{nome}</button>
+            ))}
+          </div>
+          {visao === "kanban" && (
+            <div role="group" aria-label="Tamanho das colunas" className="flex rounded-lg ring-1 ring-line">
+              {([["menor", "Menor"], ["padrao", "Padrão"], ["maior", "Maior"]] as const).map(([id, nome]) => (
+                <button key={id} aria-pressed={tamanho === id} onClick={() => setTamanho(id)} className={`h-9 px-3 text-sm font-semibold first:rounded-l-lg last:rounded-r-lg ${tamanho === id ? "bg-sky text-brand" : "text-gray-600"}`}>{nome}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {([
+          ["todas", "Oportunidades", todosOsCards.length, "Todas as oportunidades deste funil", "bg-sky text-brand"],
+          ["quentes", "Mais quentes", todosOsCards.filter((c) => c.tags.some((t) => t.nome === "Lead Quente")).length, "Leads marcados como quentes", "bg-orange-100 text-orange-700"],
+          ["aguardando", "Aguardando a equipe", todosOsCards.filter((c) => c.aguardandoHumano).length, "A agente pediu apoio da loja", "bg-red-100 text-red-700"],
+          ["semResp", "Sem responsável", todosOsCards.filter((c) => !c.responsavel).length, "Ainda não atribuídos a ninguém", "bg-amber/30 text-[#5b3d00]"],
+        ] as const).map(([id, nome, n, nota, cor]) => (
+          <li key={id}>
+            <button aria-pressed={situacao === id} onClick={() => setSituacao(situacao === id && id !== "todas" ? "todas" : id)}
+              className={`card flex w-full items-center gap-3 p-4 text-left ${situacao === id ? "!border-brand ring-1 ring-brand" : ""}`}>
+              <span aria-hidden className={`grid size-9 place-items-center rounded-lg ${cor}`}><User size={16} /></span>
+              <span className="grid">
+                <span className="text-xs text-gray-500">{nome}</span>
+                <span className="text-xl font-bold tabular-nums">{n}</span>
+                <span className="text-[11px] text-gray-400">{nota}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
+          <input type="search" aria-label="Buscar oportunidade" placeholder="Buscar por nome, telefone ou ticket…" value={busca} onChange={(e) => setBusca(e.target.value)} className="h-10 w-72 pl-9 pr-3 text-sm" />
+        </div>
+        <select aria-label="Etapa" value={etapa} onChange={(e) => setEtapa(e.target.value)} className="h-10 text-sm">
+          <option value="">Todas as etapas</option>
+          {quadro.colunas.map((c) => <option key={c.id} value={String(c.id)}>{c.nome}</option>)}
+        </select>
+        <select aria-label="Oportunidades" value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)} className="h-10 text-sm">
+          <option value="todas">Todas as oportunidades</option>
+          <option value="naoLidas">Com mensagem nova</option>
+          <option value="quentes">Mais quentes</option>
+          <option value="aguardando">Aguardando a equipe</option>
+          <option value="semResp">Sem responsável</option>
+        </select>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
@@ -497,8 +595,7 @@ export function Kanban() {
             </div>
           )}
         </div>
-        <button onClick={() => setModal("coluna")} className="btn btn-blue"><Columns3 size={16} aria-hidden /> Nova coluna</button>
-        <button onClick={() => setModal("card")} className="btn btn-line"><UserPlus size={16} aria-hidden /> Novo card</button>
+        <button onClick={() => setModal("coluna")} className="btn btn-line"><Columns3 size={16} aria-hidden /> Nova etapa</button>
         <button onClick={() => setModal("modelo")} className="btn btn-line"><Columns3 size={16} aria-hidden /> Usar um modelo</button>
         <button onClick={() => { setSelecionando(!selecionando); setSelecionados(new Set()); }} aria-pressed={selecionando} className={`btn btn-line ${selecionando ? "!border-brand !text-brand" : ""}`}><CheckSquare size={16} className="text-brand" aria-hidden /> Selecionar</button>
 
@@ -513,10 +610,6 @@ export function Kanban() {
             <Filter size={16} />
             {filtrosAtivos > 0 && <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-brand text-[10px] text-white">{filtrosAtivos}</span>}
           </button>
-          <div className="relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-            <input type="search" aria-label="Buscar lead, nome ou telefone" placeholder="Buscar lead, nome ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} className="h-10 w-60 pl-9 pr-3 text-sm" />
-          </div>
         </div>
       </div>
 
@@ -557,11 +650,34 @@ export function Kanban() {
 
       <Aviso texto={erro} />
 
+      {visao === "lista" ? (
+        <div className="card overflow-x-auto p-2">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="text-left text-xs text-gray-500">
+              <tr><th className="p-2 font-normal">Oportunidade</th><th className="p-2 font-normal">Etapa</th><th className="p-2 font-normal">Responsável</th><th className="p-2 font-normal">Etiquetas</th><th className="p-2 font-normal">Atualizado</th><th className="p-2 text-right font-normal">Valor</th></tr>
+            </thead>
+            <tbody>
+              {quadro.colunas.filter((col) => !etapa || String(col.id) === etapa).flatMap((col) => ordenar(col.cards.filter(combina), ordem).map((c) => (
+                <tr key={c.id} className="cursor-pointer border-t border-line hover:bg-gray-50" onClick={() => abrir(c, false)}>
+                  <td className="p-2"><b>{c.nome}</b><br /><span className="text-xs text-gray-500">{formatarTelefone(c.whatsapp)} · ticket {c.ticket}</span></td>
+                  <td className="p-2">{col.nome}</td>
+                  <td className="p-2 text-gray-600">{c.responsavel ?? "—"}</td>
+                  <td className="p-2"><span className="flex flex-wrap gap-1">{c.tags.map((t) => <Etiqueta key={t.id} tag={t} />)}</span></td>
+                  <td className="p-2 text-gray-500">{desde(c.atualizadoEm)}</td>
+                  <td className="p-2 text-right tabular-nums">{c.valor == null ? "—" : brl(c.valor)}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+          {todosOsCards.filter(combina).length === 0 && <p className="p-6 text-center text-sm text-gray-500">Nenhuma oportunidade com esse filtro.</p>}
+        </div>
+      ) : (
       <DndContext sensors={sensores} collisionDetection={pointerWithin} onDragStart={(e: DragStartEvent) => setArrastando(todosOsCards.find((c) => `card-${c.id}` === e.active.id) ?? null)} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
         <div className="rolagem-fina flex items-start gap-4 overflow-x-auto pb-4" aria-label="Colunas do funil">
-          {quadro.colunas.map((col, i) => (
+          {quadro.colunas.filter((col) => !etapa || String(col.id) === etapa).map((col, i) => (
             <ColunaView
               key={col.id}
+              largura={tamanho === "menor" ? 248 : tamanho === "maior" ? 360 : 300}
               col={col}
               cards={ordenar(col.cards.filter(combina), ordem)}
               pos={i}
@@ -579,6 +695,7 @@ export function Kanban() {
         </div>
         <DragOverlay>{arrastando ? <CartaoVisual card={arrastando} /> : null}</DragOverlay>
       </DndContext>
+      )}
 
       {modal === "coluna" && <ModalColuna funilId={quadro.funilId} fechar={() => setModal(null)} pronto={() => { setModal(null); carregar(); }} />}
       {typeof modal === "object" && modal && "editar" in modal && <ModalColuna inicial={modal.editar} fechar={() => setModal(null)} pronto={() => { setModal(null); carregar(); }} />}

@@ -517,60 +517,103 @@ select {
   }
 }
 
-/* Painel no visual de CRM: claro, índigo, cantos de 10 a 12 px, sombras leves (valores aproximados da referência) */
+/* Painel no visual de CRM: DM Sans, fundo cinza-claro, azul de destaque, cantos de ~15 px, sombras longas e suaves,
+   transições de 0,2–0,3 s (medidas da referência). */
 .petshop.crm {
-  --color-brand: #4338ca;
-  --color-brand-dark: #3730a3;
-  --color-ink: #1f2937;
-  --color-paper: #f3f4f7;
-  --color-sky: #eef2ff;
+  --color-brand: #2563eb;
+  --color-brand-dark: #1d4ed8;
+  --color-ink: #0a101f;
+  --color-paper: #f3f4f6;
+  --color-sky: #eaf1fe;
   --color-amber: #f59e0b;
-  --color-line: #e5e7eb;
-  font-family: var(--font-inter), system-ui, sans-serif;
+  --color-line: #d1d4dc;
+  font-family: var(--font-dm-sans), var(--font-inter), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.crm *,
+.crm *::before,
+.crm *::after {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 0.2s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 .crm .font-display {
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-weight: 700;
+  font-family: var(--font-dm-sans), var(--font-inter), system-ui, sans-serif;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
+.crm h1 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
 .crm .card {
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
+  border: 1px solid #e4e6ec;
+  border-radius: 15px;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px rgba(15, 23, 42, 0.035);
 }
 .crm input,
 .crm select,
 .crm textarea {
-  border-radius: 10px;
+  border-radius: 13px;
   border: 1px solid var(--color-line);
   background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 .crm input:focus,
 .crm select:focus,
 .crm textarea:focus {
-  border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.15);
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+  outline: none;
 }
 .crm .btn {
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 10px;
-  font-size: 14px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 15px;
+  font-size: 13px;
   font-weight: 600;
+  gap: 6px;
+}
+.crm .btn {
+  transition-property: color, background-color, border-color, box-shadow, transform;
 }
 .crm .btn-blue {
   background: var(--color-brand);
   color: #fff;
+  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.24);
 }
 .crm .btn-line {
-  background: #fff;
+  background: transparent;
   border: 1px solid var(--color-line);
-  color: #374151;
+  color: var(--color-ink);
 }
 @media (hover: hover) and (pointer: fine) {
+  .crm .btn-blue:hover {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+  }
   .crm .btn-line:hover {
-    background: #f9fafb;
+    background: #fff;
+    border-color: #b8bcc8;
+  }
+  .crm .card:hover {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 14px 34px rgba(15, 23, 42, 0.06);
+  }
+}
+.crm aside {
+  box-shadow: 14px 0 32px rgba(15, 23, 42, 0.043);
+  border-right-color: transparent;
+}
+.crm .topo-painel {
+  box-shadow: 0 10px 34px rgba(15, 23, 42, 0.055);
+  border-bottom-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm *,
+  .crm *::before,
+  .crm *::after {
+    transition: none !important;
   }
 }
 .rolagem-fina {
@@ -584,4 +627,64 @@ select {
 .rolagem-fina::-webkit-scrollbar-thumb {
   background: #d1d5db;
   border-radius: 999px;
+}
+
+/* Tema escuro do painel (botão da lua na barra do topo). As telas usam as variáveis de cor;
+   as cores fixas mais comuns (bg-white, cinzas, céu) são ajustadas aqui para não precisar mexer em cada tela. */
+.petshop.crm.escuro {
+  --color-brand: #818cf8;
+  --color-brand-dark: #c7d2fe;
+  --color-ink: #e5e7eb;
+  --color-paper: #0f1420;
+  --color-sky: #1e2540;
+  --color-line: #2a3142;
+  color-scheme: dark;
+}
+.crm.escuro .card,
+.crm.escuro .bg-white,
+.crm.escuro aside,
+.crm.escuro .topo-painel {
+  background-color: #161c2b;
+}
+.crm.escuro input,
+.crm.escuro select,
+.crm.escuro textarea,
+.crm.escuro .btn-line {
+  background-color: #1b2233;
+  color: var(--color-ink);
+}
+.crm.escuro .btn-blue {
+  background: #6366f1;
+}
+.crm.escuro .text-gray-400,
+.crm.escuro .text-gray-500,
+.crm.escuro .text-gray-600,
+.crm.escuro .text-gray-700,
+.crm.escuro .text-gray-800,
+.crm.escuro .text-gray-900 {
+  color: #a3acbd;
+}
+.crm.escuro .bg-gray-50,
+.crm.escuro .bg-gray-100,
+.crm.escuro .bg-black\/5,
+.crm.escuro .bg-black\/\[0\.03\] {
+  background-color: #20283b;
+}
+@media (hover: hover) and (pointer: fine) {
+  .crm.escuro .hover\:bg-gray-50:hover,
+  .crm.escuro .btn-line:hover {
+    background-color: #232b40;
+  }
+}
+.crm.escuro .bg-emerald-50,
+.crm.escuro .bg-emerald-100 {
+  background-color: #0f2e25;
+}
+.crm.escuro .bg-red-50,
+.crm.escuro .bg-red-100 {
+  background-color: #3a1618;
+}
+.crm.escuro .bg-amber\/20,
+.crm.escuro .bg-amber\/30 {
+  background-color: #3a2a0c;
 }

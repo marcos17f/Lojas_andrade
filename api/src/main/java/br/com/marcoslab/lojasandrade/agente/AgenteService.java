@@ -228,7 +228,8 @@ public class AgenteService {
         ConfigAgente cfg = config.findById(1L).orElseGet(ConfigAgente::new);
         if (!cfg.isAtiva()) return;
         Conversa c = conversas.findById(conversaId).orElse(null);
-        if (c == null || c.isIaPausada()) return;
+        // a IA nunca fica pausada: a equipe responde junto quando precisar
+        if (c == null) return;
 
         long ultimo = runs.findFirstByConversaIdAndMensagemIdIsNotNullOrderByIdDesc(conversaId).map(AgenteRun::getMensagemId).orElse(0L);
         List<Mensagem> novas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream()
@@ -252,8 +253,9 @@ public class AgenteService {
 
             Extracao x = Extracao.vazia();
             if (textos.isEmpty()) {
-                decisao = new Decisao(List.of(Saida.texto("Não consegui entender a sua mensagem direitinho 😅 Vou chamar alguém da equipe para te ajudar!", true)),
-                        List.of(), "mensagem ininteligível (áudio, foto ou arquivo)", false);
+                boolean audio = novas.stream().anyMatch(m -> m.getTipo() == Mensagem.Tipo.AUDIO);
+                decisao = new Decisao(List.of(Saida.texto(audio ? "Ainda não consigo ouvir áudio por aqui 😅 Pode me escrever o que você precisa?"
+                        : "Recebi! Pode me contar por escrito o que você precisa? 😊", true)), List.of(), null, false);
             } else {
                 List<String> lojas = ferramentas.unidades().stream().map(u -> u.nome() + " — " + u.endereco()).toList();
                 ResultadoExtracao rx = llm.extrair(new PedidoExtracao(entrada, estado.passo.name(), lojas, estado.horarios, historico(conversaId, ultimo)));
@@ -362,7 +364,6 @@ public class AgenteService {
         boolean primeiro = true;
         for (Saida s : saidas) {
             Conversa c = conversas.findById(conversaId).orElseThrow();
-            if (c.isIaPausada() && automatico) return; // alguém da equipe assumiu no meio do envio: o resto não sai
             if (!primeiro && automatico && atrasoBalaoMs > 0) {
                 try {
                     Thread.sleep(atrasoBalaoMs);
