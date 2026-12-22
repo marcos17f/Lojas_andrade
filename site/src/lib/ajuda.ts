@@ -25,7 +25,7 @@ export const GUIAS: Record<string, GuiaTela> = {
   financeiro: { titulo: "Financeiro", descricao: "Entradas, saídas e contas a pagar e a receber do mês; vendas e OS entregues entram sozinhas.", passos: ["Escolha o mês no topo.", "Clique em “Novo lançamento”; desmarque “já foi paga” para virar conta a pagar.", "Nas abas de contas, clique em “Pagar” ou “Receber” quando quitar."], acao: "Novo lançamento" },
   equipe: { titulo: "Equipe", descricao: "Quem usa o painel e o que cada um pode ver.", passos: ["Crie o usuário com nome, login e senha.", "Escolha o perfil: dono, balcão ou técnico.", "Desative quem saiu da loja."] },
   whatsapp: { titulo: "Integrações", descricao: "A conexão do WhatsApp da loja por QR code.", passos: ["Clique em “Gerar QR Code”.", "No celular da loja: Aparelhos conectados › Conectar um aparelho.", "Aponte a câmera para o QR; o selo fica verde quando conectar."] },
-  config: { titulo: "Configurações", descricao: "Dados da empresa, garantias por categoria e as condições da OS.", passos: ["Preencha nome, endereço e WhatsApp da loja.", "Ajuste os dias de aviso de garantia.", "Edite as condições que aparecem na OS e no link do cliente."] },
+  config: { titulo: "Configurações", descricao: "Dados da empresa, garantias, condições da OS e o que a IA consulta (lojas e horários, preços, base técnica, mídias).", passos: ["Escolha a seção no menu da esquerda.", "Mantenha horários e preços certos: a IA responde com eles.", "Clique em “Salvar alterações” em cada seção."] },
 };
 
 export const RESPOSTAS: Record<string, Resposta[]> = {

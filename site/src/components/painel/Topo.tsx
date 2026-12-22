@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Building2, ChevronDown, LogOut, Moon, Search, Settings, Sun, User, X } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Moon, Search, Settings, Sun, User, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { ITENS } from "@/lib/menu";
@@ -185,8 +185,7 @@ export function Topo({ eu, nomePapel, liberadas, irPara, sair, escuro, alternarT
                 {([
                   ["equipe", "Minha conta", User],
                   ["whatsapp", "Notificações e WhatsApp", Bell],
-                  ["config", "Empresa", Building2],
-                  ["cadastros", "Configurações", Settings],
+                  ["config", "Configurações", Settings],
                 ] as const).filter(([aba]) => pode(aba)).map(([aba, nome, Icone]) => (
                   <button key={aba} role="menuitem" className="flex w-full items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50" onClick={() => { setConta(false); irPara(aba); }}>
                     <Icone size={16} className="text-gray-500" /> {nome}

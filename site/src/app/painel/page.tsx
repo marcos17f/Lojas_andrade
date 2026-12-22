@@ -8,7 +8,6 @@ import { Barra } from "@/components/painel/Barra";
 import { Ajuda } from "@/components/painel/Ajuda";
 import { MarcaMarcosLab } from "@/components/painel/MarcaMarcosLab";
 import { Topo, useTemaPainel } from "@/components/painel/Topo";
-import { Cadastros } from "@/components/painel/Cadastros";
 import { Chat } from "@/components/painel/Chat";
 import { Leads } from "@/components/painel/Leads";
 import { ConexaoWhatsapp } from "@/components/painel/ConexaoWhatsapp";
@@ -334,7 +333,7 @@ export default function PaginaPainel() {
 
       <div className="flex min-w-0 flex-1 flex-col">
       <Topo eu={eu} nomePapel={NOME_PAPEL[papel]} liberadas={liberadas} irPara={setAba} sair={sair} escuro={tema.escuro} alternarTema={tema.alternar} />
-      <main className="min-w-0 flex-1 p-4 pb-16 sm:p-6">
+      <main className="min-w-0 flex-1 p-4 pb-32 sm:p-6 sm:pb-32">
         {aba === "inicio" && <Inicio irPara={setAba} />}
         {aba === "venda" && <Pedidos />}
         {aba === "ordens" && <Ordens />}
@@ -343,7 +342,7 @@ export default function PaginaPainel() {
         {aba === "leads" && <Leads />}
         {aba === "whatsapp" && <ConexaoWhatsapp />}
         {aba === "agente" && <AgenteIA />}
-        {aba === "cadastros" && <Cadastros />}
+        {aba === "cadastros" && <Configuracoes inicial="lojas" />}
         {aba === "clientes" && <Clientes />}
         {aba === "produtos" && <Produtos />}
         {aba === "estoque" && <Estoque irPara={setAba} />}
