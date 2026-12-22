@@ -25,6 +25,8 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /** Regras do CRM: registrar mensagens sem duplicar, mover cards, aplicar tags e passar para atendimento humano. */
 @Service
@@ -42,6 +44,8 @@ public class CrmService {
     /** {@code nova = false} quando o wamid já tinha sido registrado. */
     public record Registro(Conversa conversa, Mensagem mensagem, boolean nova) {
     }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CrmService.class);
 
     private final ConversaRepository conversas;
     private final MensagemRepository mensagens;
@@ -87,6 +91,17 @@ public class CrmService {
                 avisarQuadro();
             }
         });
+    }
+
+    /** Etapas que a automação (agente, follow-up e OS) procura pelo nome no funil padrão: renomear ou excluir faria o card parar de andar. */
+    public static final Set<String> ETAPAS_DA_AUTOMACAO = Set.of("Em atendimento (IA)", "Orçamento enviado", "Agendado", "Não fechado", "Garantia", "Pós-venda",
+            "Na loja / em análise", "Pronto para retirada", "Retirado / venda fechada");
+
+    /** A etapa do funil padrão com esse nome. Se ela não existir mais, avisa no log em vez de deixar o card parado sem ninguém saber. */
+    public Optional<Coluna> etapa(String nome) {
+        Optional<Coluna> c = colunas.findByFunilIdOrderByPosicao(funilPadrao().getId()).stream().filter(x -> x.getNome().equals(nome)).findFirst();
+        if (c.isEmpty()) log.warn("A etapa \"{}\" não existe no funil padrão: o card não foi movido", nome);
+        return c;
     }
 
     public Funil funilPadrao() {

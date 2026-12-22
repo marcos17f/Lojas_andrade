@@ -88,22 +88,16 @@ public class AgenteService {
     private final long debounceMs;
     private final long atrasoBalaoMs;
 
-    private static final int NUM_TRAVAS = 64;
     private final ScheduledExecutorService exec = Executors.newScheduledThreadPool(4, r -> {
         Thread t = new Thread(r, "agente");
         t.setDaemon(true);
         return t;
     });
     private final Map<Long, ScheduledFuture<?>> agendados = new ConcurrentHashMap<>();
-    private final ReentrantLock[] travas = criarTravas();
+    // uma trava POR conversa: com travas compartilhadas, a conversa que cai na trava ocupada por outra fica em "pendentes" e nunca roda
+    private final Map<Long, ReentrantLock> travas = new ConcurrentHashMap<>();
     private final Set<Long> pendentes = ConcurrentHashMap.newKeySet();
     private final AtomicInteger emAndamento = new AtomicInteger();
-
-    private static ReentrantLock[] criarTravas() {
-        ReentrantLock[] r = new ReentrantLock[NUM_TRAVAS];
-        for (int i = 0; i < NUM_TRAVAS; i++) r[i] = new ReentrantLock();
-        return r;
-    }
 
     public AgenteService(ConfigRepository config, RunRepository runs, ConversaRepository conversas, MensagemRepository mensagens, CardRepository cards,
                          ColunaRepository colunas, TagRepository tags, CampoRepository campos, CrmService crm, Llm llm, FerramentasLoja ferramentas,
@@ -159,7 +153,7 @@ public class AgenteService {
 
     /** Uma execução por vez por conversa: se já há uma rodando, esta fica pendente e roda logo depois. */
     public void processar(Long conversaId) {
-        ReentrantLock trava = travas[Math.floorMod(conversaId.hashCode(), NUM_TRAVAS)];
+        ReentrantLock trava = travas.computeIfAbsent(conversaId, k -> new ReentrantLock());
         if (!trava.tryLock()) {
             pendentes.add(conversaId);
             return;
@@ -205,17 +199,13 @@ public class AgenteService {
         };
     }
 
-    private Estado lerEstado(String estadoJson) {
-        if (estadoJson == null || estadoJson.isBlank()) return new Estado();
+    private Estado lerEstado(Conversa c) {
+        if (c.getEstadoIa() == null || c.getEstadoIa().isBlank()) return new Estado();
         try {
-            return json.readValue(estadoJson, Estado.class);
+            return json.readValue(c.getEstadoIa(), Estado.class);
         } catch (JsonProcessingException e) {
             return new Estado();
         }
-    }
-
-    private Estado lerEstado(Conversa c) {
-        return lerEstado(c.getEstadoIa());
     }
 
     private void gravarEstado(Long conversaId, Estado e) {
@@ -249,8 +239,7 @@ public class AgenteService {
         AgenteRun run = new AgenteRun();
         run.setConversaId(conversaId);
         run.setModo(cfg.getModo().name());
-        String estadoAntesJson = c.getEstadoIa();
-        Estado estado = lerEstado(estadoAntesJson);
+        Estado estado = lerEstado(c);
         run.setPassoAntes(estado.passo.name());
         Uso[] uso = {Uso.ZERO};
         Decisao decisao = null;
@@ -294,8 +283,7 @@ public class AgenteService {
             else followups.cancelarReengajamento(conversaId);
         } catch (Exception e) {
             run.setErro(e.getClass().getSimpleName() + ": " + e.getMessage());
-            // em caso de falha antes de concluir, não grava avanços parciais de passo: apenas incrementa a contagem de erros no estado anterior
-            estado = lerEstado(estadoAntesJson);
+            // grava o estado como ficou: o roteiro pode já ter agendado e aberto a OS; voltar ao passo anterior faria a agente agendar de novo
             estado.erros++;
             gravarEstado(conversaId, estado);
             if (estado.erros >= 2) {
@@ -338,8 +326,8 @@ public class AgenteService {
 
     private static final Pattern NUMEROS = Pattern.compile("\\d+");
 
-    /** Palavras que afirmam algo já concluído: a reescrita não pode acrescentar nenhuma que o texto-base não tenha. */
-    private static final Pattern CONCLUIDO = Pattern.compile("\\b(feit[ao]s?|confirmad[ao]s?|agendad[ao]s?|reservad[ao]s?|garantid[ao]s?|marcad[ao]s?)\\b", Pattern.CASE_INSENSITIVE);
+    /** Palavras que afirmam algo já concluído ("reserva feita", "já agendei"): a reescrita não pode acrescentar nenhuma que o texto-base não tenha. */
+    private static final Pattern CONCLUIDO = Pattern.compile("\\b(feit[ao]s?|confirmad[ao]s?|agendad[ao]s?|reservad[ao]s?|garantid[ao]s?|marcad[ao]s?|reservei|agendei|confirmei|marquei|garanti)\\b", Pattern.CASE_INSENSITIVE);
 
     /** Mesmo número de balões, exatamente os mesmos números (horários, valores, endereços) e links, e nenhuma promessa de algo já feito que o texto-base não diga. */
     static boolean conferem(List<String> base, List<String> novo) {
@@ -396,10 +384,6 @@ public class AgenteService {
         }
     }
 
-    private Optional<Coluna> coluna(String nome) {
-        return colunas.findByFunilIdOrderByPosicao(crm.funilPadrao().getId()).stream().filter(c -> c.getNome().equals(nome)).findFirst();
-    }
-
     private void aplicarAcoes(Conversa c, List<Acao> acoes, String quem) {
         Optional<Card> achado = cards.findByConversaId(c.getId());
         if (achado.isEmpty()) return;
@@ -408,9 +392,9 @@ public class AgenteService {
             switch (a.tipo()) {
                 case "MOVER_SE_NOVO" -> {
                     List<Coluna> todas = colunas.findByFunilIdOrderByPosicao(crm.funilPadrao().getId());
-                    if (!todas.isEmpty() && todas.get(0).getId().equals(card.getColunaId())) coluna(a.a()).ifPresent(col -> crm.mover(card, col, quem));
+                    if (!todas.isEmpty() && todas.get(0).getId().equals(card.getColunaId())) crm.etapa(a.a()).ifPresent(col -> crm.mover(card, col, quem));
                 }
-                case "MOVER" -> coluna(a.a()).ifPresent(col -> crm.mover(card, col, quem));
+                case "MOVER" -> crm.etapa(a.a()).ifPresent(col -> crm.mover(card, col, quem));
                 case "AGENDOU", "REMARCOU" -> followups.agendarLembretes(Long.valueOf(a.a()));
                 case "CANCELOU" -> followups.cancelarDoAgendamento(Long.valueOf(a.a()));
                 case "TAG" -> tags.findByNome(a.a()).ifPresent(t -> crm.aplicarTag(card, t));

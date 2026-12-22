@@ -14,6 +14,7 @@ class ConferemTest {
         List<String> base = List.of("Perfeito! Vou reservar uma vaga pra você 😊");
         assertFalse(AgenteService.conferem(base, List.of("Combinado, reserva feita pra você!")));
         assertFalse(AgenteService.conferem(base, List.of("Já deixei tudo agendado pra você!")));
+        assertFalse(AgenteService.conferem(base, List.of("Pronto, já reservei sua vaga!")));
         assertTrue(AgenteService.conferem(base, List.of("Beleza! Já vou reservar uma vaga pra você 😊")));
     }
 

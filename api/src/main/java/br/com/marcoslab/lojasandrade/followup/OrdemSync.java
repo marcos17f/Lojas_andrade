@@ -6,7 +6,6 @@ import br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository
 import br.com.marcoslab.lojasandrade.crm.Card;
 import br.com.marcoslab.lojasandrade.crm.Conversa;
 import br.com.marcoslab.lojasandrade.crm.CrmRepos.CardRepository;
-import br.com.marcoslab.lojasandrade.crm.CrmRepos.ColunaRepository;
 import br.com.marcoslab.lojasandrade.crm.CrmRepos.ConversaRepository;
 import br.com.marcoslab.lojasandrade.crm.CrmService;
 import br.com.marcoslab.lojasandrade.ordem.OrdemStatusMudou;
@@ -30,15 +29,13 @@ public class OrdemSync {
     private final ClienteRepository clientes;
     private final ConversaRepository conversas;
     private final CardRepository cards;
-    private final ColunaRepository colunas;
     private final CrmService crm;
     private final FollowupService followups;
 
-    public OrdemSync(ClienteRepository clientes, ConversaRepository conversas, CardRepository cards, ColunaRepository colunas, CrmService crm, FollowupService followups) {
+    public OrdemSync(ClienteRepository clientes, ConversaRepository conversas, CardRepository cards, CrmService crm, FollowupService followups) {
         this.clientes = clientes;
         this.conversas = conversas;
         this.cards = cards;
-        this.colunas = colunas;
         this.crm = crm;
         this.followups = followups;
     }
@@ -62,8 +59,7 @@ public class OrdemSync {
                 default -> null;
             };
             if (destino != null) {
-                colunas.findByFunilIdOrderByPosicao(crm.funilPadrao().getId()).stream().filter(c -> c.getNome().equals(destino)).findFirst()
-                        .ifPresent(col -> crm.mover(card, col, "sistema (ordem de serviço)"));
+                crm.etapa(destino).ifPresent(col -> crm.mover(card, col, "sistema (ordem de serviço)"));
             }
             if ("ENTREGUE".equals(e.status())) {
                 if (e.total() != null && e.total().signum() > 0) {

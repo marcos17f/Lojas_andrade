@@ -14,7 +14,6 @@ import br.com.marcoslab.lojasandrade.agente.Roteiro.Passo;
 import br.com.marcoslab.lojasandrade.crm.Card;
 import br.com.marcoslab.lojasandrade.crm.Conversa;
 import br.com.marcoslab.lojasandrade.crm.CrmRepos.CardRepository;
-import br.com.marcoslab.lojasandrade.crm.CrmRepos.ColunaRepository;
 import br.com.marcoslab.lojasandrade.crm.CrmRepos.ConversaRepository;
 import br.com.marcoslab.lojasandrade.crm.CrmRepos.MensagemRepository;
 import br.com.marcoslab.lojasandrade.crm.CrmService;
@@ -64,7 +63,6 @@ public class FollowupRunner {
     private final UnidadeRepository unidades;
     private final OrdemRepository ordens;
     private final CardRepository cards;
-    private final ColunaRepository colunas;
     private final CrmService crm;
     private final FollowupService servico;
     private final FerramentasLoja ferramentas;
@@ -73,7 +71,7 @@ public class FollowupRunner {
     private final String linkAvaliacao;
 
     public FollowupRunner(JobRepository jobs, ModeloRepository modelos, ConfigRepository config, ConversaRepository conversas, MensagemRepository mensagens,
-                          AgendamentoRepository agendamentos, UnidadeRepository unidades, OrdemRepository ordens, CardRepository cards, ColunaRepository colunas,
+                          AgendamentoRepository agendamentos, UnidadeRepository unidades, OrdemRepository ordens, CardRepository cards,
                           CrmService crm, FollowupService servico, FerramentasLoja ferramentas, ObjectMapper json, Clock clock,
                           @Value("${app.agente.link-avaliacao:}") String linkAvaliacao) {
         this.jobs = jobs;
@@ -85,7 +83,6 @@ public class FollowupRunner {
         this.unidades = unidades;
         this.ordens = ordens;
         this.cards = cards;
-        this.colunas = colunas;
         this.crm = crm;
         this.servico = servico;
         this.ferramentas = ferramentas;
@@ -167,8 +164,7 @@ public class FollowupRunner {
     private void moverPara(Conversa c, String coluna) {
         Card card = cards.findByConversaId(c.getId()).orElse(null);
         if (card == null) return;
-        colunas.findByFunilIdOrderByPosicao(crm.funilPadrao().getId()).stream().filter(x -> x.getNome().equals(coluna)).findFirst()
-                .ifPresent(col -> crm.mover(card, col, "agente"));
+        crm.etapa(coluna).ifPresent(col -> crm.mover(card, col, "agente"));
     }
 
     // ---------- reengajamento ----------

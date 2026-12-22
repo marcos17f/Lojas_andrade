@@ -89,6 +89,20 @@ class KanbanApiTest {
     }
 
     @Test
+    void etapaDaAutomacaoNaoMudaDeNomeNemEhExcluidaMasMudaDeCor() throws Exception {
+        JsonNode agendado = coluna(lido("/api/funis/padrao/quadro"), "Agendado");
+        long id = agendado.get("id").asLong();
+        dono(put("/api/colunas/" + id), "{\"nome\":\"Agendados\",\"info\":null,\"cor\":\"#2563eb\"}").andExpect(status().isConflict());
+        dono(delete("/api/colunas/" + id), "").andExpect(status().isConflict());
+        JsonNode editada = corpo(dono(put("/api/colunas/" + id), "{\"nome\":\"Agendado\",\"info\":\"Diagnóstico marcado\",\"cor\":\"#0ea5e9\"}").andExpect(status().isOk()));
+        assertEquals("#0ea5e9", editada.get("cor").asText());
+        // devolve como estava para não mexer nos outros testes
+        String original = json.createObjectNode().put("nome", "Agendado").put("info", agendado.path("info").isNull() ? null : agendado.path("info").asText())
+                .put("cor", agendado.get("cor").asText()).toString();
+        dono(put("/api/colunas/" + id), original).andExpect(status().isOk());
+    }
+
+    @Test
     void colunaComCardsNaoPodeSerExcluida() throws Exception {
         long colId = corpo(dono(post("/api/colunas"), "{\"nome\":\"Com card\"}").andExpect(status().isCreated())).get("id").asLong();
         long card = cardDe(entrar("5589990030001"));

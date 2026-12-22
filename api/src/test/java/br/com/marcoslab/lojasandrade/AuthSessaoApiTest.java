@@ -88,6 +88,30 @@ class AuthSessaoApiTest {
     }
 
     @Test
+    void trocarASenhaDerrubaAsSessoesAbertas() throws Exception {
+        var dono = httpBasic("loja", "senha-teste");
+        String criado = mvc.perform(post("/api/usuarios").with(dono).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Troca Senha\",\"login\":\"troca-senha\",\"papel\":\"ATENDENTE\",\"ativo\":true,\"senha\":\"senha-12345\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = json.readTree(criado).get("id").asLong();
+        Cookie cookie = extrairCookie(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"troca-senha\",\"senha\":\"senha-12345\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.SET_COOKIE));
+        mvc.perform(get("/api/me").cookie(cookie)).andExpect(status().isOk());
+
+        // só mudar o nome não derruba ninguém
+        mvc.perform(put("/api/usuarios/" + id).with(dono).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Troca Senha 2\",\"login\":\"troca-senha\",\"papel\":\"ATENDENTE\",\"ativo\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/me").cookie(cookie)).andExpect(status().isOk());
+
+        mvc.perform(put("/api/usuarios/" + id).with(dono).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Troca Senha 2\",\"login\":\"troca-senha\",\"papel\":\"ATENDENTE\",\"ativo\":true,\"senha\":\"outra-senha-123\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/me").cookie(cookie)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void urlsPerigosasSaoRecusadasEmMidiaProdutoEUnidade() throws Exception {
         var dono = httpBasic("loja", "senha-teste");
         mvc.perform(post("/api/midias").with(dono).contentType(MediaType.APPLICATION_JSON)

@@ -40,6 +40,8 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,10 +64,21 @@ class AgenteIntegracaoTest {
         final LlmSimulado base = new LlmSimulado();
         volatile boolean falhar;
         volatile boolean inventarNumero;
+        /** Prende a extração das mensagens com "demorada" até soltar; {@code entrou} avisa que uma ficou presa. */
+        volatile CountDownLatch segurar;
+        volatile CountDownLatch entrou;
 
         @Override
         public ResultadoExtracao extrair(PedidoExtracao p) {
             if (falhar) throw new IllegalStateException("IA fora do ar (teste)");
+            if (segurar != null && p.mensagem().contains("demorada")) {
+                entrou.countDown();
+                try {
+                    segurar.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
             return base.extrair(p);
         }
 
@@ -295,6 +308,25 @@ class AgenteIntegracaoTest {
         esperar();
         assertEquals(1, lido("/api/agente/runs?conversaId=" + c).size());
         assertTrue(todosOsTextos(f).contains("Entendi"), "considerou as duas mensagens");
+    }
+
+    @Test
+    void conversaDemoradaNaoSeguraAsOutras() throws Exception {
+        llm.segurar = new CountDownLatch(1);
+        llm.entrou = new CountDownLatch(1);
+        try {
+            cliente("5589990010031", "mensagem demorada");
+            assertTrue(llm.entrou.await(10, TimeUnit.SECONDS), "a primeira conversa ficou presa no modelo");
+            String outra = "5589990010032";
+            cliente(outra, "meu celular não liga");
+            long fim = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+            while (enviados(outra).isEmpty() && System.nanoTime() < fim) Thread.sleep(50);
+            assertFalse(enviados(outra).isEmpty(), "a outra conversa foi atendida sem esperar a que está presa");
+        } finally {
+            llm.segurar.countDown();
+            llm.segurar = null;
+        }
+        esperar();
     }
 
     @Test

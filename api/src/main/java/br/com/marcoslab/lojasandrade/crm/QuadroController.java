@@ -33,6 +33,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -262,6 +263,9 @@ public class QuadroController {
     @PutMapping("/api/colunas/{id}")
     public ColunaDto editarColuna(@PathVariable Long id, @Valid @RequestBody EditarColuna d) {
         Coluna c = buscarColuna(id);
+        if (daAutomacao(c) && !c.getNome().equals(d.nome().trim())) {
+            throw new Erros.Conflito("A etapa \"" + c.getNome() + "\" é usada pela automação (agente, OS e follow-up): dá para mudar a cor e a descrição, mas não o nome.");
+        }
         c.setNome(d.nome().trim());
         c.setInfo(d.info() == null || d.info().isBlank() ? null : d.info().trim());
         c.setCor(d.cor());
@@ -274,9 +278,14 @@ public class QuadroController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluirColuna(@PathVariable Long id) {
         Coluna c = buscarColuna(id);
+        if (daAutomacao(c)) throw new Erros.Conflito("A etapa \"" + c.getNome() + "\" é usada pela automação (agente, OS e follow-up) e não pode ser excluída.");
         if (!cards.findByColunaId(id).isEmpty()) throw new Erros.Conflito("A coluna tem cards: mova ou exclua os cards antes.");
         colunas.delete(c);
         crm.avisarQuadro();
+    }
+
+    private boolean daAutomacao(Coluna c) {
+        return CrmService.ETAPAS_DA_AUTOMACAO.contains(c.getNome()) && c.getFunilId().equals(crm.funilPadrao().getId());
     }
 
     /** Muda a coluna de lugar dentro do funil (índice a partir de 0). */
@@ -320,14 +329,16 @@ public class QuadroController {
         boolean mudouColuna = !antes.getColunaId().equals(d.colunaId());
         Card card = crm.mover(antes, buscarColuna(d.colunaId()), auth.getName());
         if (d.indice() != null) {
-            List<Card> alvo = new ArrayList<>(cards.findByColunaId(card.getColunaId()).stream().filter(c -> !c.getId().equals(card.getId()))
+            List<Card> naColuna = cards.findByColunaId(card.getColunaId()).stream().filter(c -> !c.getId().equals(card.getId())).toList();
+            // uma consulta só para a data da última mensagem de todos (antes era uma por comparação da ordenação)
+            Map<Long, LocalDateTime> ultima = new HashMap<>();
+            conversas.findAllById(naColuna.stream().map(Card::getConversaId).toList()).forEach(v -> ultima.put(v.getId(), v.getUltimaMensagemEm()));
+            List<Card> alvo = new ArrayList<>(naColuna.stream()
                     .sorted(Comparator.comparing((Card c) -> c.getPosicao() == null ? Double.MAX_VALUE : c.getPosicao())
-                            .thenComparing(c -> conversas.findById(c.getConversaId()).orElseThrow().getUltimaMensagemEm(), Comparator.reverseOrder())).toList());
+                            .thenComparing(c -> ultima.get(c.getConversaId()), Comparator.nullsLast(Comparator.reverseOrder()))).toList());
             alvo.add(Math.max(0, Math.min(d.indice(), alvo.size())), card);
-            for (int i = 0; i < alvo.size(); i++) {
-                alvo.get(i).setPosicao((double) i);
-                cards.save(alvo.get(i));
-            }
+            for (int i = 0; i < alvo.size(); i++) alvo.get(i).setPosicao((double) i);
+            cards.saveAll(alvo);
             if (!mudouColuna) crm.avisarQuadro();
         }
         return dto(card);

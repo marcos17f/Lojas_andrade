@@ -1,5 +1,6 @@
 package br.com.marcoslab.lojasandrade.equipe;
 
+import br.com.marcoslab.lojasandrade.config.SessaoService;
 import br.com.marcoslab.lojasandrade.erro.Erros;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -48,11 +49,13 @@ public class EquipeController {
     private final UsuarioRepository repo;
     private final PasswordEncoder encoder;
     private final String loginDoDono;
+    private final SessaoService sessoes;
 
-    public EquipeController(UsuarioRepository repo, PasswordEncoder encoder, @Value("${app.painel.usuario}") String loginDoDono) {
+    public EquipeController(UsuarioRepository repo, PasswordEncoder encoder, @Value("${app.painel.usuario}") String loginDoDono, SessaoService sessoes) {
         this.repo = repo;
         this.encoder = encoder;
         this.loginDoDono = loginDoDono;
+        this.sessoes = sessoes;
     }
 
     @GetMapping("/api/me")
@@ -85,12 +88,16 @@ public class EquipeController {
     @PutMapping("/api/usuarios/{id}")
     public UsuarioDto editar(@PathVariable Long id, @Valid @RequestBody UsuarioEntrada d) {
         Usuario u = repo.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Usuário não encontrado."));
-        if (d.senha() != null && !d.senha().isEmpty()) {
+        boolean trocouSenha = d.senha() != null && !d.senha().isEmpty();
+        if (trocouSenha) {
             if (d.senha().length() < 8) throw new Erros.Validacao(Map.of("senha", SENHA_CURTA));
             u.setSenhaHash(encoder.encode(d.senha()));
         }
         aplicar(u, d);
-        return UsuarioDto.de(repo.save(u));
+        Usuario salvo = repo.save(u);
+        // senha nova derruba as sessões abertas com a antiga (ex.: funcionário que saiu da loja)
+        if (trocouSenha) sessoes.revogarTodas(salvo.getLogin());
+        return UsuarioDto.de(salvo);
     }
 
     private static void aplicar(Usuario u, UsuarioEntrada d) {

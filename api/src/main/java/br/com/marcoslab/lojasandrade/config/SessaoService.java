@@ -24,6 +24,10 @@ public class SessaoService {
         @Modifying
         @Query("delete from Sessao s where s.expiraEm < :agora")
         int removerExpiradas(@Param("agora") LocalDateTime agora);
+
+        @Modifying
+        @Query("delete from Sessao s where s.login = :login")
+        int removerDoLogin(@Param("login") String login);
     }
 
     private final SessaoRepository repo;
@@ -56,6 +60,12 @@ public class SessaoService {
     public void revogar(String token) {
         if (token == null || token.isBlank()) return;
         repo.deleteById(Tokens.sha256(token));
+    }
+
+    /** Encerra todas as sessões de um login (ex.: a senha foi trocada). */
+    @Transactional
+    public void revogarTodas(String login) {
+        repo.removerDoLogin(login);
     }
 
     @Scheduled(cron = "0 0 4 * * *")
