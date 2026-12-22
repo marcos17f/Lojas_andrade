@@ -50,8 +50,8 @@ export const ITENS: ItemMenu[] = [
   { chave: "clientes", nome: "Clientes / Fornecedores", icone: Building2, secao: "comercial", aba: "clientes" },
   { chave: "produtos", nome: "Produtos/Serviços", icone: Package, secao: "comercial", aba: "produtos" },
   { chave: "estoque", nome: "Estoque", icone: Boxes, secao: "comercial", aba: "estoque" },
-  { chave: "propostas", nome: "Propostas", icone: FileText, secao: "comercial" },
-  { chave: "contratos", nome: "Contratos", icone: ScrollText, secao: "comercial" },
+  { chave: "propostas", nome: "Propostas", icone: FileText, secao: "comercial", aba: "propostas" },
+  { chave: "contratos", nome: "Contratos", icone: ScrollText, secao: "comercial", aba: "contratos" },
   { chave: "pedidos", nome: "Pedidos de venda", icone: ShoppingCart, secao: "comercial", aba: "venda" },
   { chave: "ordens", nome: "Ordens de serviço", icone: Wrench, secao: "comercial", aba: "ordens" },
 
@@ -64,12 +64,12 @@ export const ITENS: ItemMenu[] = [
   { chave: "central", nome: "Central", icone: LayoutGrid, secao: "operacao", aba: "central" },
 
   { chave: "financeiro", nome: "Financeiro", icone: Wallet, secao: "gestao", aba: "financeiro" },
-  { chave: "notas", nome: "Notas fiscais", icone: Receipt, secao: "gestao" },
+  { chave: "notas", nome: "Notas fiscais", icone: Receipt, secao: "gestao", aba: "notas" },
   { chave: "relatorios", nome: "Relatórios", icone: ChartColumn, secao: "gestao", aba: "relatorios" },
   { chave: "metas", nome: "Metas", icone: Target, secao: "gestao", aba: "metas" },
   { chave: "equipe", nome: "Equipe", icone: UserCog, secao: "gestao", aba: "equipe" },
 
-  { chave: "chat-equipe", nome: "Chat da equipe", icone: MessagesSquare, secao: "atendimento" },
+  { chave: "chat-equipe", nome: "Chat da equipe", icone: MessagesSquare, secao: "atendimento", aba: "chatEquipe" },
   { chave: "suporte", nome: "Suporte", icone: LifeBuoy, secao: "atendimento", aba: "suporte" },
 
   { chave: "integracoes", nome: "Integrações", icone: Plug, secao: "sistema", aba: "whatsapp" },

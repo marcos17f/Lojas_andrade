@@ -246,6 +246,20 @@ export type EnvioAutomatico = {
 };
 export type IndicadorMeta = "FATURAMENTO" | "VENDAS_VALOR" | "VENDAS_QTD" | "OS_FATURAMENTO" | "APROVACAO";
 export type Meta = { id: number; mes: string; indicador: IndicadorMeta; alvo: number };
+export type MensagemEquipe = { id: number; autorLogin: string; autorNome: string; texto: string; criadaEm: string };
+export type SituacaoProposta = "ABERTA" | "ACEITA" | "RECUSADA";
+export type Proposta = {
+  id: number; numero: string; clienteId: number; clienteNome: string | null; clienteWhatsapp: string | null; titulo: string; situacao: SituacaoProposta;
+  validade: string | null; observacoes: string | null; vendaId: number | null; total: number; itens: { produtoId: number; nome: string; qtd: number; precoUnit: number }[];
+  criadaPor: string | null; criadaEm: string; decididaEm: string | null;
+};
+export type PropostaEntrada = { clienteId: number; titulo: string; validade?: string | null; observacoes?: string | null; itens: { produtoId: number; qtd: number }[] };
+export type Contrato = {
+  id: number; numero: string; clienteId: number; clienteNome: string | null; titulo: string; tipo: string; valorMensal: number | null;
+  inicio: string; fim: string | null; cancelado: boolean; texto: string | null; criadaEm: string;
+};
+export type ContratoEntrada = { clienteId: number; titulo: string; tipo: string; valorMensal?: number | null; inicio: string; fim?: string | null; texto?: string | null };
+export type LinhaNota = { ordemId: number; ordemNumero: string; cliente: string | null; entregueEm: string; total: number; nota: { provedor: string; numero: string | null; situacao: string; em: string } | null };
 export type DestinatarioDisparo = { clienteId: number; nome: string | null; status: "PENDENTE" | "ENVIADO" | "CANCELADO" | "FALHOU"; executarEm: string; executadoEm: string | null; detalhe: string | null };
 
 // ---- Atendimentos (CRM Kanban) ----

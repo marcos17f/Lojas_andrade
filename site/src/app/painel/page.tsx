@@ -26,6 +26,10 @@ import { Suporte } from "@/components/painel/Suporte";
 import { Producao } from "@/components/painel/Producao";
 import { Central } from "@/components/painel/Central";
 import { Metas } from "@/components/painel/Metas";
+import { Propostas } from "@/components/painel/Propostas";
+import { Contratos } from "@/components/painel/Contratos";
+import { Notas } from "@/components/painel/Notas";
+import { ChatEquipe } from "@/components/painel/ChatEquipe";
 import { Estoque } from "@/components/painel/Estoque";
 import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
@@ -35,8 +39,8 @@ import type { Papel, Usuario } from "@/lib/tipos";
 // Dono vê tudo; técnico fica na bancada; atendente cuida do balcão e do atendimento e não vê dinheiro nem equipe
 const PERMITIDAS: Record<Papel, string[] | "todas"> = {
   DONO: "todas",
-  TECNICO: ["ordens", "producao", "clientes", "lembretes", "suporte"],
-  ATENDENTE: ["ordens", "producao", "chat", "leads", "atendimentos", "venda", "clientes", "produtos", "estoque", "lembretes", "campanhas", "suporte"],
+  TECNICO: ["ordens", "producao", "clientes", "lembretes", "chatEquipe", "suporte"],
+  ATENDENTE: ["ordens", "producao", "chat", "leads", "atendimentos", "venda", "clientes", "produtos", "estoque", "lembretes", "campanhas", "propostas", "contratos", "chatEquipe", "suporte"],
 };
 const ABA_INICIAL: Record<Papel, string> = { DONO: "inicio", ATENDENTE: "atendimentos", TECNICO: "ordens" };
 const PERFIS_DEMO: { login: string; rotulo: string }[] = [
@@ -361,6 +365,10 @@ export default function PaginaPainel() {
         {aba === "producao" && <Producao />}
         {aba === "central" && <Central />}
         {aba === "metas" && <Metas />}
+        {aba === "propostas" && <Propostas />}
+        {aba === "contratos" && <Contratos />}
+        {aba === "notas" && <Notas />}
+        {aba === "chatEquipe" && <ChatEquipe eu={eu?.login ?? ""} />}
       </main>
       <Ajuda aba={aba} />
       </div>

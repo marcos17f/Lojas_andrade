@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 public class OrdemController {
 
     public interface OrdemRepository extends JpaRepository<OrdemServico, Long> {
+        List<OrdemServico> findByStatusAndEntregueEmBetweenOrderByEntregueEmDesc(String status, java.time.LocalDate de, java.time.LocalDate ate);
     }
 
     public interface ItemOrdemRepository extends JpaRepository<ItemOrdem, Long> {

@@ -90,6 +90,10 @@ public class OrdemCicloController {
     public record NotaVista(String provedor, String numero, String situacao, LocalDateTime em) {
     }
 
+    /** Uma OS entregue no mês e a última nota dela (nula se ainda não emitida). */
+    public record LinhaNota(Long ordemId, String ordemNumero, String cliente, java.time.LocalDate entregueEm, BigDecimal total, NotaVista nota) {
+    }
+
     public record Detalhe(OrdemDto ordem, DadosVistos dados, List<OpcaoVista> opcoes, List<FotoResumo> fotos, List<EventoVisto> eventos, String linkPublico,
                           String linkRecibo, String formaPagamento, String condicoes, List<LinkVisto> pagamentos, List<NotaVista> notas) {
     }
@@ -107,11 +111,14 @@ public class OrdemCicloController {
     private final ProvedorNota notas;
     private final LinkRepository links;
     private final NotaRepository notasRepo;
+    private final br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository clientes;
 
     public OrdemCicloController(OrdemCicloService ciclo, OrdemController ordensController, OrdemRepository ordens, OpcaoRepository opcoes,
                                 ItemOpcaoRepository itensOpcao, FotoRepository fotos, EventoRepository eventos,
                                 LojaRepository lojas, OrdemMensagens mensagens, ProvedorPagamento pagamentos, ProvedorNota notas,
-                                LinkRepository links, NotaRepository notasRepo) {
+                                LinkRepository links, NotaRepository notasRepo,
+                                br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository clientes) {
+        this.clientes = clientes;
         this.ciclo = ciclo;
         this.ordensController = ordensController;
         this.ordens = ordens;
@@ -231,6 +238,24 @@ public class OrdemCicloController {
         LinkPagamento l = links.save(new LinkPagamento(id, gerado, total));
         ciclo.evento(id, EventoOrdem.Tipo.PAGAMENTO, "Link de pagamento gerado (" + l.getProvedor().toLowerCase() + ")");
         return new LinkVisto(l.getProvedor(), l.getUrl(), l.getValor(), l.getSituacao(), l.getCriadoEm());
+    }
+
+    /** Notas fiscais: as OS entregues no mês, com a nota emitida (ou não). */
+    @GetMapping("/api/notas")
+    @Transactional(readOnly = true)
+    public List<LinhaNota> notasDoMes(@RequestParam String mes) {
+        java.time.YearMonth m = java.time.YearMonth.parse(mes);
+        List<OrdemServico> os = ordens.findByStatusAndEntregueEmBetweenOrderByEntregueEmDesc(Status.ENTREGUE.name(), m.atDay(1), m.atEndOfMonth());
+        var ultima = new java.util.HashMap<Long, NotaServico>();
+        notasRepo.findByOrdemIdIn(os.stream().map(OrdemServico::getId).toList())
+                .forEach(n -> ultima.merge(n.getOrdemId(), n, (a, b) -> a.getId() > b.getId() ? a : b));
+        var nomes = new java.util.HashMap<Long, String>();
+        clientes.findAllById(os.stream().map(OrdemServico::getClienteId).distinct().toList()).forEach(c -> nomes.put(c.getId(), c.getNome()));
+        return os.stream().map(o -> {
+            NotaServico n = ultima.get(o.getId());
+            return new LinhaNota(o.getId(), o.getNumero(), nomes.get(o.getClienteId()), o.getEntregueEm(), ciclo.totalDaOrdem(o.getId()),
+                    n == null ? null : new NotaVista(n.getProvedor(), n.getNumero(), n.getSituacao(), n.getCriadaEm()));
+        }).toList();
     }
 
     @PostMapping("/api/ordens/{id}/nota")

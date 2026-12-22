@@ -19,6 +19,12 @@ import type {
   StatusOrdem,
   Campanha,
   DestinatarioDisparo,
+  MensagemEquipe,
+  Proposta,
+  PropostaEntrada,
+  Contrato,
+  ContratoEntrada,
+  LinhaNota,
   IndicadorMeta,
   Meta,
   EnvioAutomatico,
@@ -102,6 +108,17 @@ export interface Dados {
   criarCampanha(c: { titulo: string; texto: string; clienteIds: number[]; agendarPara?: string | null }): Promise<Campanha>;
   destinatariosCampanha(id: number): Promise<DestinatarioDisparo[]>;
   tarefas(concluidas?: boolean): Promise<Tarefa[]>;
+  chatEquipe(depois?: number): Promise<MensagemEquipe[]>;
+  enviarChatEquipe(texto: string): Promise<MensagemEquipe>;
+  propostas(): Promise<Proposta[]>;
+  salvarProposta(p: PropostaEntrada & { id?: number }): Promise<Proposta>;
+  recusarProposta(id: number): Promise<Proposta>;
+  converterProposta(id: number, c: { formaPagamento: string; unidadeId?: number | null }): Promise<Proposta>;
+  excluirProposta(id: number): Promise<void>;
+  contratos(): Promise<Contrato[]>;
+  salvarContrato(c: ContratoEntrada & { id?: number }): Promise<Contrato>;
+  cancelarContrato(id: number, cancelado: boolean): Promise<Contrato>;
+  notasDoMes(mes: string): Promise<LinhaNota[]>;
   metas(mes: string): Promise<Meta[]>;
   definirMeta(m: { mes: string; indicador: IndicadorMeta; alvo: number }): Promise<Meta>;
   excluirMeta(id: number): Promise<void>;

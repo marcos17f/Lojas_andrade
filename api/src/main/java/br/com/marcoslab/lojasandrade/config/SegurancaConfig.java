@@ -55,7 +55,7 @@ public class SegurancaConfig {
                         .requestMatchers("/api/whatsapp/**").hasRole("DONO")
                         // dono: dinheiro, equipe e configurações; atendente: balcão (venda, produtos, campanhas);
                         // técnico: só o que sobra (ordens, clientes, garantias, lembretes, leitura de categorias e da loja)
-                        .requestMatchers("/api/usuarios/**", "/api/financeiro/**", "/api/metas/**").hasRole("DONO")
+                        .requestMatchers("/api/usuarios/**", "/api/financeiro/**", "/api/metas/**", "/api/notas/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/loja").hasRole("DONO")
                         // o que o agente consulta (unidades, vagas, preços, artigos, mídias): todos leem, só o dono escreve
                         .requestMatchers(HttpMethod.POST, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
@@ -72,7 +72,7 @@ public class SegurancaConfig {
                         .requestMatchers("/api/painel/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
-                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**", "/api/agendamentos/**").hasAnyRole("DONO", "ATENDENTE")
+                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**", "/api/agendamentos/**", "/api/propostas/**", "/api/contratos/**").hasAnyRole("DONO", "ATENDENTE")
                         // barra lateral: só o dono muda quais itens aparecem; o estado de cada usuário é dele
                         .requestMatchers(HttpMethod.PUT, "/api/ui/menu").hasRole("DONO")
                         // agente de atendimento: configuração, execuções e indicadores só do dono

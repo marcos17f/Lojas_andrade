@@ -26,6 +26,7 @@ import {
   type DestinatarioDisparo,
   type Tarefa,
   type Meta,
+  type MensagemEquipe,
   type ArtigoLoja,
   type CardKanban,
   type FunilKanban,
@@ -140,6 +141,7 @@ const camps: Campanha[] = [];
 const destDemo = new Map<number, DestinatarioDisparo[]>();
 const tarefasDemo: Tarefa[] = [];
 const metasDemo: Meta[] = [];
+const chatDemo: MensagemEquipe[] = [];
 let atual = equipeDemo[0];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
@@ -718,6 +720,22 @@ export const demo: Dados = {
   },
   destinatariosCampanha: async (id) => structuredClone(destDemo.get(id) ?? []),
   filaAutomatica: async () => [],
+  chatEquipe: async (depois) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0))),
+  async enviarChatEquipe(texto) {
+    const m: MensagemEquipe = { id: novoId(), autorLogin: "dono", autorNome: "Dono da loja", texto, criadaEm: new Date().toISOString() };
+    chatDemo.push(m);
+    return structuredClone(m);
+  },
+  // demonstração: propostas, contratos e notas ficam vazios (só existem com a API)
+  propostas: async () => [],
+  salvarProposta: async () => { throw new ErroApi(400, "Propostas só funcionam com a API ligada."); },
+  recusarProposta: async () => { throw new ErroApi(400, "Propostas só funcionam com a API ligada."); },
+  converterProposta: async () => { throw new ErroApi(400, "Propostas só funcionam com a API ligada."); },
+  excluirProposta: async () => undefined,
+  contratos: async () => [],
+  salvarContrato: async () => { throw new ErroApi(400, "Contratos só funcionam com a API ligada."); },
+  cancelarContrato: async () => { throw new ErroApi(400, "Contratos só funcionam com a API ligada."); },
+  notasDoMes: async () => [],
   metas: async (mes) => structuredClone(metasDemo.filter((m) => m.mes === mes)),
   async definirMeta(m) {
     const atual = metasDemo.find((x) => x.mes === m.mes && x.indicador === m.indicador);
