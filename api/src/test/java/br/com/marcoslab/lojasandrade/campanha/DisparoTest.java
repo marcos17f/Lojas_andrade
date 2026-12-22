@@ -75,6 +75,23 @@ class DisparoTest {
     }
 
     @Test
+    void centralListaOEnvioComOContatoEPermiteCancelar() throws Exception {
+        long a = cliente("Na Central", "89981110004");
+        long id = json.readTree(mvc.perform(post("/api/campanhas").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titulo\":\"Central\",\"texto\":\"Oi\",\"clienteIds\":[" + a + "]}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        long job = jobs.findByCampanhaId(id).get(0).getId();
+        var fila = json.readTree(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/agente/fila")
+                .with(httpBasic("loja", "senha-teste"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        boolean achou = false;
+        for (var e : fila) if (e.get("id").asLong() == job) achou = "Na Central".equals(e.get("contato").asText()) && "DISPARO".equals(e.get("tipo").asText());
+        assertTrue(achou);
+        mvc.perform(post("/api/agente/fila/" + job + "/cancelar").with(httpBasic("loja", "senha-teste"))).andExpect(status().isOk());
+        assertEquals(FollowupJob.Status.CANCELADO, jobs.findById(job).orElseThrow().getStatus());
+        mvc.perform(post("/api/agente/fila/" + job + "/cancelar").with(httpBasic("loja", "senha-teste"))).andExpect(status().isConflict());
+    }
+
+    @Test
     void responderSairTiraOConsentimentoECancelaOsPendentes() throws Exception {
         long a = cliente("Quer Sair", "89981110003");
         mvc.perform(post("/api/campanhas").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)

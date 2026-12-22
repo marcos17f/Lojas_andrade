@@ -107,6 +107,8 @@ export const real: Dados = {
   criarCampanha: (c) => post("/api/campanhas", c),
   destinatariosCampanha: (id) => get(`/api/campanhas/${id}/destinatarios`),
   tarefas: (concluidas) => get(`/api/tarefas?concluidas=${!!concluidas}`),
+  filaAutomatica: (dias) => get(`/api/agente/fila?dias=${dias}`),
+  cancelarEnvio: (id) => post(`/api/agente/fila/${id}/cancelar`, {}),
   salvarTarefa: ({ id, ...t }) => (id ? put(`/api/tarefas/${id}`, t) : post("/api/tarefas", t)),
   concluirTarefa: (id, feita) => post(`/api/tarefas/${id}/concluir?feita=${feita}`, {}),
   excluirTarefa: (id) => del(`/api/tarefas/${id}`),

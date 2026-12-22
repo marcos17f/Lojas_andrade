@@ -25,6 +25,8 @@ public final class FollowupRepos {
 
         List<FollowupJob> findByCampanhaId(Long campanhaId);
 
+        List<FollowupJob> findTop300ByExecutarEmAfterOrderByExecutarEmDesc(LocalDateTime desde);
+
         List<FollowupJob> findByClienteIdAndTipoAndStatus(Long clienteId, String tipo, String status);
     }
 

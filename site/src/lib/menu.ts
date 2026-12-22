@@ -61,7 +61,7 @@ export const ITENS: ItemMenu[] = [
   { chave: "tarefas", nome: "Tarefas", icone: ListChecks, secao: "operacao", aba: "lembretes" },
   { chave: "producao", nome: "Produção", icone: Factory, secao: "operacao", aba: "producao" },
   { chave: "automacoes", nome: "Automações", icone: Bot, secao: "operacao", aba: "agente" },
-  { chave: "central", nome: "Central", icone: LayoutGrid, secao: "operacao" },
+  { chave: "central", nome: "Central", icone: LayoutGrid, secao: "operacao", aba: "central" },
 
   { chave: "financeiro", nome: "Financeiro", icone: Wallet, secao: "gestao", aba: "financeiro" },
   { chave: "notas", nome: "Notas fiscais", icone: Receipt, secao: "gestao" },

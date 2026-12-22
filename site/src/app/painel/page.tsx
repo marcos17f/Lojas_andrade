@@ -24,6 +24,7 @@ import { Pedidos } from "@/components/painel/Pedidos";
 import { Relatorios } from "@/components/painel/Relatorios";
 import { Suporte } from "@/components/painel/Suporte";
 import { Producao } from "@/components/painel/Producao";
+import { Central } from "@/components/painel/Central";
 import { Estoque } from "@/components/painel/Estoque";
 import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
@@ -357,6 +358,7 @@ export default function PaginaPainel() {
         {aba === "relatorios" && <Relatorios />}
         {aba === "suporte" && <Suporte irPara={setAba} />}
         {aba === "producao" && <Producao />}
+        {aba === "central" && <Central />}
       </main>
       <Ajuda aba={aba} />
       </div>

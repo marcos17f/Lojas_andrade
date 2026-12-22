@@ -715,6 +715,8 @@ export const demo: Dados = {
     return { ...nova };
   },
   destinatariosCampanha: async (id) => structuredClone(destDemo.get(id) ?? []),
+  filaAutomatica: async () => [],
+  cancelarEnvio: async () => undefined,
   tarefas: async (concluidas) => structuredClone(tarefasDemo.filter((t) => t.concluida === !!concluidas)),
   async salvarTarefa({ id, ...t }) {
     const clienteNome = clis.find((c) => c.id === t.clienteId)?.nome ?? null;
