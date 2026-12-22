@@ -5,6 +5,7 @@ import type {
   Aparelho,
   Categoria,
   Cliente,
+  ClienteEntrada,
   ConsultaResposta,
   ItemVenda,
   Lancamento,
@@ -60,7 +61,8 @@ export interface Dados {
   categoriasPublicas(): Promise<Categoria[]>;
   salvarCategoria(c: Omit<Categoria, "id"> & { id?: number }): Promise<Categoria>;
   clientes(q: string): Promise<Cliente[]>;
-  criarCliente(c: { nome: string; whatsapp?: string; consentimento: boolean }): Promise<Cliente>;
+  criarCliente(c: { nome: string; whatsapp?: string | null; consentimento: boolean } & Partial<ClienteEntrada>): Promise<Cliente>;
+  editarCliente(id: number, c: ClienteEntrada): Promise<Cliente>;
   aparelhos(clienteId: number): Promise<Aparelho[]>;
   criarAparelho(clienteId: number, a: { marca: string; modelo: string; imei?: string }): Promise<Aparelho>;
   produtos(): Promise<Produto[]>;

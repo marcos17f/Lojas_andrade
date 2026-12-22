@@ -49,7 +49,7 @@ public class CampanhaController {
     @GetMapping("/api/campanhas/publico")
     public List<ClienteDto> publico() {
         return clientes.findByConsentimentoTrueAndWhatsappIsNotNullOrderByNome().stream()
-                .map(c -> new ClienteDto(c.getId(), c.getNome(), c.getWhatsapp(), c.isConsentimento())).toList();
+                .map(ClienteDto::de).toList();
     }
 
     @GetMapping("/api/campanhas")

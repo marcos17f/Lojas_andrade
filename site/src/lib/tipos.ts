@@ -1,5 +1,26 @@
 export type Categoria = { id: number; nome: string; garantiaDias: number };
-export type Cliente = { id: number; nome: string; whatsapp: string | null; consentimento: boolean };
+export type Cliente = {
+  id: number;
+  nome: string;
+  whatsapp: string | null;
+  consentimento: boolean;
+  tipo?: "CLIENTE" | "FORNECEDOR" | "AMBOS";
+  documento?: string | null;
+  email?: string | null;
+  nascimento?: string | null;
+  cep?: string | null;
+  endereco?: string | null;
+  numero?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  uf?: string | null;
+  origem?: string | null;
+  proximoContato?: string | null;
+  liberado?: boolean;
+  observacoes?: string | null;
+  criadoEm?: string | null;
+};
+export type ClienteEntrada = Omit<Cliente, "id" | "criadoEm">;
 export type Aparelho = { id: number; marca: string; modelo: string; imei?: string | null };
 export type Produto = {
   id: number;

@@ -529,9 +529,15 @@ export const demo: Dados = {
     return espera(clis.filter((c) => !t || c.nome.toLowerCase().includes(t) || (d && c.whatsapp?.includes(d))));
   },
   async criarCliente(c) {
-    const novo: Cliente = { id: novoId(), nome: c.nome.trim(), whatsapp: c.whatsapp?.replace(/\D/g, "") || null, consentimento: c.consentimento };
+    const novo: Cliente = { ...c, id: novoId(), nome: c.nome.trim(), whatsapp: c.whatsapp?.replace(/\D/g, "") || null, consentimento: c.consentimento, tipo: c.tipo ?? "CLIENTE", criadoEm: new Date().toISOString() };
     clis.push(novo);
     return structuredClone(novo);
+  },
+  async editarCliente(id, c) {
+    const ex = clis.find((x) => x.id === id);
+    if (!ex) throw new ErroApi(404, "Cliente não encontrado.");
+    Object.assign(ex, c, { whatsapp: c.whatsapp?.replace(/\D/g, "") || null });
+    return structuredClone(ex);
   },
   aparelhos: (id) => espera(aps.filter((a) => a.clienteId === id)),
   async criarAparelho(id, a) {

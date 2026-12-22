@@ -74,6 +74,7 @@ export const real: Dados = {
   salvarCategoria: (c) => (c.id ? put(`/api/categorias/${c.id}`, c) : post("/api/categorias", c)),
   clientes: (q) => get(`/api/clientes?q=${encodeURIComponent(q)}`),
   criarCliente: (c) => post("/api/clientes", c),
+  editarCliente: (id, c) => put(`/api/clientes/${id}`, c),
   aparelhos: (id) => get(`/api/clientes/${id}/aparelhos`),
   criarAparelho: (id, a) => post(`/api/clientes/${id}/aparelhos`, a),
   produtos: () => get("/api/produtos"),
