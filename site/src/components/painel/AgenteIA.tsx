@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { formatarTelefone } from "@/lib/datas";
 import type { CardKanban, ConfigAgente, Metricas, ModeloMeta, ModoAgente, RunAgente } from "@/lib/tipos";
-import { Aviso, Campo, Carregando, Kpi, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
+import { Bot, FileText, Gauge, MessagesSquare } from "lucide-react";
+import { ComoUsar } from "./Ajuda";
+import { Aviso, Campo, Carregando, Kpi, Painel, inputCls, msgErro, useCarregar } from "./ui";
 
 const MODOS: { id: ModoAgente; nome: string; texto: string }[] = [
   { id: "SOMBRA", nome: "Sombra", texto: "A agente escreve, mas nada sai: a equipe aprova cada resposta com um clique. Comece por aqui." },
@@ -245,22 +247,56 @@ function ModelosMeta() {
 }
 
 /** Configuração, indicadores e replay da agente de IA. Só o dono. */
+const ABAS = [
+  { id: "geral", nome: "Visão geral", Icone: Gauge },
+  { id: "atendimentos", nome: "Atendimentos", Icone: MessagesSquare },
+  { id: "modelos", nome: "Mensagens automáticas", Icone: FileText },
+] as const;
+
+/** Automações: a agente de IA que atende o WhatsApp (configuração, indicadores, histórico de atendimentos e mensagens automáticas). */
 export function AgenteIA() {
   const carregar = useCallback(() => api.configAgente(), []);
   const { dados, erro, recarregar } = useCarregar(carregar);
+  const [aba, setAba] = useState<(typeof ABAS)[number]["id"]>("geral");
   if (!dados) return <Carregando erro={erro} />;
+  const modo = MODOS.find((m) => m.id === dados.modo)?.nome ?? dados.modo;
   return (
     <div className="grid gap-4">
-      <Titulo sub="Atendimento automático no WhatsApp">Agente de IA</Titulo>
-      {dados.ativa ? (
-        <Aviso tipo="ok" texto={`Agente ligada em modo ${MODOS.find((m) => m.id === dados.modo)?.nome.toLowerCase()}.`} />
-      ) : (
-        <Aviso texto="A agente está desligada: nenhuma conversa é respondida por ela." />
+      <div className="card grid gap-3 p-5 pb-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="grid size-11 place-items-center rounded-xl bg-sky text-brand"><Bot size={20} /></span>
+            <div>
+              <h1 className="text-3xl font-semibold leading-tight">Automações</h1>
+              <p className="text-sm text-gray-500">A agente de IA que atende o WhatsApp da loja: entende o cliente, responde com os dados cadastrados e agenda.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${dados.ativa ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+              <span aria-hidden className={`size-2 rounded-full ${dados.ativa ? "bg-emerald-500" : "bg-red-500"}`} />
+              {dados.ativa ? `Ligada · modo ${modo.toLowerCase()}` : "Desligada"}
+            </span>
+            <ComoUsar aba="agente" />
+          </div>
+        </div>
+        <nav className="flex gap-4" aria-label="Automações">
+          {ABAS.map((a) => (
+            <button key={a.id} aria-current={aba === a.id} onClick={() => setAba(a.id)}
+              className={`flex items-center gap-1.5 border-b-2 pb-3 text-sm font-semibold ${aba === a.id ? "border-brand text-brand" : "border-transparent text-gray-500 hover:text-gray-800"}`}>
+              <a.Icone size={15} aria-hidden /> {a.nome}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {!dados.ativa && <Aviso texto="A agente está desligada: nenhuma conversa é respondida por ela." />}
+      {aba === "geral" && (
+        <>
+          <Indicadores />
+          <Configuracao inicial={dados} salvou={recarregar} />
+        </>
       )}
-      <Configuracao inicial={dados} salvou={recarregar} />
-      <Indicadores />
-      <ModelosMeta />
-      <Replay />
+      {aba === "atendimentos" && <Replay />}
+      {aba === "modelos" && <ModelosMeta />}
     </div>
   );
 }
