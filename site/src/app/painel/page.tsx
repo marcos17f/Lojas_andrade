@@ -38,11 +38,46 @@ const PERFIS_DEMO: { login: string; rotulo: string }[] = [
   { login: "ana", rotulo: "Balcão" },
 ];
 
-const DESTAQUES = [
-  { Icone: MessageCircle, texto: "Conversas do WhatsApp atendidas pela IA e organizadas no funil." },
-  { Icone: Wrench, texto: "Ordens de serviço com orçamento aprovado pelo cliente no celular." },
-  { Icone: ShieldCheck, texto: "Garantia, estoque e financeiro no mesmo lugar." },
-];
+type Idioma = "pt" | "en" | "es";
+const IDIOMA_KEY = "painel-idioma";
+const MARCOSLAB = "5561999075453";
+const zap = (texto: string) => `https://wa.me/${MARCOSLAB}?text=${encodeURIComponent(texto)}`;
+
+/** Textos da tela de entrada nos três idiomas (o resto do painel é em português). */
+const TEXTOS: Record<Idioma, {
+  selo: string; titulo1: string; titulo2: string; sub: string; destaques: string[]; acesso: string; entrar: string; entrarSub: string;
+  usuario: string; usuarioPh: string; senha: string; senhaPh: string; esqueci: string; esqueciMsg: string; botao: string; entrando: string;
+  mostrar: string; esconder: string; naoCliente: string; planos: string; ajuda: string; suporte: string; demo: string; desenvolvido: string;
+}> = {
+  pt: {
+    selo: "Painel da assistência técnica e da loja", titulo1: "Sua loja organizada", titulo2: "do primeiro contato à entrega do aparelho.",
+    sub: "Atendimento, funil, ordens de serviço, estoque e caixa no mesmo sistema.",
+    destaques: ["Conversas do WhatsApp atendidas pela IA e organizadas no funil.", "Ordens de serviço com orçamento aprovado pelo cliente no celular.", "Garantia, estoque e financeiro no mesmo lugar."],
+    acesso: "ACESSO AO PAINEL", entrar: "Entrar na conta", entrarSub: "Use o usuário e a senha da sua conta.", usuario: "Usuário", usuarioPh: "seu usuário",
+    senha: "Senha", senhaPh: "Digite sua senha", esqueci: "Esqueci minha senha", esqueciMsg: "Peça ao dono da loja para criar uma senha nova em Equipe.",
+    botao: "Entrar", entrando: "Entrando…", mostrar: "Mostrar senha", esconder: "Esconder senha", naoCliente: "Ainda não é cliente?", planos: "Conheça os planos",
+    ajuda: "Precisa de ajuda?", suporte: "Falar com o suporte", demo: "Modo demonstração: entre com qualquer usuário e senha. Nada fica salvo.", desenvolvido: "Desenvolvido por",
+  },
+  en: {
+    selo: "Repair shop and store dashboard", titulo1: "Your store organized", titulo2: "from the first contact to the device pickup.",
+    sub: "Customer service, pipeline, service orders, stock and cash register in one system.",
+    destaques: ["WhatsApp conversations answered by AI and organized in the pipeline.", "Service orders with quotes approved by the customer on their phone.", "Warranty, stock and finances in one place."],
+    acesso: "DASHBOARD ACCESS", entrar: "Sign in", entrarSub: "Use your account username and password.", usuario: "Username", usuarioPh: "your username",
+    senha: "Password", senhaPh: "Enter your password", esqueci: "Forgot my password", esqueciMsg: "Ask the store owner to set a new password in Team.",
+    botao: "Sign in", entrando: "Signing in…", mostrar: "Show password", esconder: "Hide password", naoCliente: "Not a customer yet?", planos: "See the plans",
+    ajuda: "Need help?", suporte: "Talk to support", demo: "Demo mode: sign in with any username and password. Nothing is saved.", desenvolvido: "Developed by",
+  },
+  es: {
+    selo: "Panel de la asistencia técnica y la tienda", titulo1: "Tu tienda organizada", titulo2: "del primer contacto a la entrega del equipo.",
+    sub: "Atención, embudo, órdenes de servicio, stock y caja en el mismo sistema.",
+    destaques: ["Conversaciones de WhatsApp atendidas por IA y organizadas en el embudo.", "Órdenes de servicio con presupuesto aprobado por el cliente en el móvil.", "Garantía, stock y finanzas en un solo lugar."],
+    acesso: "ACCESO AL PANEL", entrar: "Iniciar sesión", entrarSub: "Usa el usuario y la contraseña de tu cuenta.", usuario: "Usuario", usuarioPh: "tu usuario",
+    senha: "Contraseña", senhaPh: "Escribe tu contraseña", esqueci: "Olvidé mi contraseña", esqueciMsg: "Pide al dueño de la tienda que cree una contraseña nueva en Equipo.",
+    botao: "Entrar", entrando: "Entrando…", mostrar: "Mostrar contraseña", esconder: "Ocultar contraseña", naoCliente: "¿Aún no eres cliente?", planos: "Conoce los planes",
+    ajuda: "¿Necesitas ayuda?", suporte: "Hablar con soporte", demo: "Modo demostración: entra con cualquier usuario y contraseña. Nada se guarda.", desenvolvido: "Desarrollado por",
+  },
+};
+const ICONES_DESTAQUE = [MessageCircle, Wrench, ShieldCheck];
 
 /** Tela de entrada do painel: apresentação da loja à esquerda e o cartão de acesso à direita. */
 function Login({ entrou }: { entrou: () => void }) {
@@ -50,6 +85,24 @@ function Login({ entrou }: { entrou: () => void }) {
   const [senha, setSenha] = useState("");
   const [verSenha, setVerSenha] = useState(false);
   const [esqueci, setEsqueci] = useState(false);
+  const [idioma, setIdioma] = useState<Idioma>("pt");
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(IDIOMA_KEY);
+      if (v === "en" || v === "es" || v === "pt") setIdioma(v);
+    } catch {
+      // sem armazenamento: fica em português
+    }
+  }, []);
+  function trocarIdioma(i: Idioma) {
+    setIdioma(i);
+    try {
+      localStorage.setItem(IDIOMA_KEY, i);
+    } catch {
+      // vale só nesta visita
+    }
+  }
+  const t = TEXTOS[idioma];
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 
@@ -76,14 +129,14 @@ function Login({ entrou }: { entrou: () => void }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="Lojas Andrade" className="h-12 w-auto justify-self-start" />
           <span className="flex w-fit items-center gap-2 rounded-full border border-line bg-white/80 px-3 py-1 text-xs text-gray-600">
-            <MessageCircle size={13} className="text-emerald-600" aria-hidden /> Painel da assistência técnica e da loja
+            <MessageCircle size={13} className="text-emerald-600" aria-hidden /> {t.selo}
           </span>
           <h1 className="text-[44px] font-bold leading-[1.08] tracking-tight text-ink">
-            Sua loja organizada <span className="bg-gradient-to-r from-blue-600 to-violet-700 bg-clip-text text-transparent">do primeiro contato à entrega do aparelho.</span>
+            {t.titulo1} <span className="bg-gradient-to-r from-blue-600 to-violet-700 bg-clip-text text-transparent">{t.titulo2}</span>
           </h1>
-          <p className="max-w-[440px] text-base text-gray-600">Atendimento, funil, ordens de serviço, estoque e caixa no mesmo sistema.</p>
+          <p className="max-w-[440px] text-base text-gray-600">{t.sub}</p>
           <ul className="grid gap-2.5">
-            {DESTAQUES.map(({ Icone, texto }) => (
+            {t.destaques.map((texto, i) => ({ Icone: ICONES_DESTAQUE[i], texto })).map(({ Icone, texto }) => (
               <li key={texto} className="flex items-center gap-3 rounded-xl border border-line bg-white/80 px-4 py-3 text-sm shadow-sm backdrop-blur">
                 <Icone size={16} className="shrink-0 text-blue-600" aria-hidden /> {texto}
               </li>
@@ -97,38 +150,55 @@ function Login({ entrou }: { entrou: () => void }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="Lojas Andrade" className="h-10 w-auto justify-self-center lg:hidden" />
           <form onSubmit={entrar} className="card grid gap-4 p-7">
-            <span className="w-fit rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-blue-700">ACESSO AO PAINEL</span>
+            <span className="w-fit rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-blue-700">{t.acesso}</span>
             <div>
-              <h2 className="text-2xl font-semibold tracking-tight">Entrar na conta</h2>
-              <p className="text-sm text-gray-500">Use o usuário e a senha da sua conta.</p>
+              <h2 className="text-2xl font-semibold tracking-tight">{t.entrar}</h2>
+              <p className="text-sm text-gray-500">{t.entrarSub}</p>
             </div>
-            {api.modoDemo && <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900 ring-1 ring-blue-100">Modo demonstração: entre com qualquer usuário e senha. Nada fica salvo.</p>}
+            {api.modoDemo && <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900 ring-1 ring-blue-100">{t.demo}</p>}
             <label className="grid gap-1.5 text-sm font-semibold">
-              Usuário
-              <input className={inputCls} value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none" placeholder="seu usuário" required />
+              {t.usuario}
+              <input className={inputCls} value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none" placeholder={t.usuarioPh} required />
             </label>
             <div className="grid gap-1.5">
               <div className="flex items-center justify-between text-sm font-semibold">
-                <label htmlFor="senha-painel">Senha</label>
-                <button type="button" className="text-xs font-semibold text-blue-700 hover:underline" onClick={() => setEsqueci((v) => !v)}>Esqueci minha senha</button>
+                <label htmlFor="senha-painel">{t.senha}</label>
+                <button type="button" className="text-xs font-semibold text-blue-700 hover:underline" onClick={() => setEsqueci((v) => !v)}>{t.esqueci}</button>
               </div>
               <div className="relative">
-                <input id="senha-painel" className={`${inputCls} pr-12`} type={verSenha ? "text" : "password"} value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" placeholder="Digite sua senha" required />
-                <button type="button" aria-label={verSenha ? "Esconder senha" : "Mostrar senha"} onClick={() => setVerSenha((v) => !v)}
+                <input id="senha-painel" className={`${inputCls} pr-12`} type={verSenha ? "text" : "password"} value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" placeholder={t.senhaPh} required />
+                <button type="button" aria-label={verSenha ? t.esconder : t.mostrar} onClick={() => setVerSenha((v) => !v)}
                   className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-gray-500 hover:bg-gray-50">
                   {verSenha ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
-              {esqueci && <p className="rounded-lg bg-amber/20 px-3 py-2 text-xs text-[#5b3d00]">Peça ao dono da loja para criar uma senha nova em <b>Equipe</b>.</p>}
+              {esqueci && <p className="rounded-lg bg-amber/20 px-3 py-2 text-xs text-[#5b3d00]">{t.esqueciMsg}</p>}
             </div>
             <Aviso texto={erro} />
             <button className="min-h-12 rounded-[15px] bg-gradient-to-r from-blue-600 to-violet-700 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(79,70,229,0.28)] hover:brightness-110 disabled:opacity-60" disabled={enviando}>
-              {enviando ? "Entrando…" : "Entrar"}
+              {enviando ? t.entrando : t.botao}
             </button>
           </form>
-          <p className="text-center text-xs text-gray-500">Precisa de ajuda? Fale com o dono da loja.</p>
           <p className="text-center text-xs text-gray-500">
-            Desenvolvido por <b className="text-gray-700">MarcosLab</b> ·{" "}
+            {t.naoCliente}{" "}
+            <a className="font-semibold text-blue-700 hover:underline" href={zap("Olá! Quero conhecer os planos do painel para a minha loja.")} target="_blank" rel="noreferrer">{t.planos}</a>
+          </p>
+          <p className="flex items-center justify-center gap-1 text-center text-xs text-gray-500">
+            {t.ajuda}{" "}
+            <a className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline" href={zap("Olá! Preciso de ajuda com o painel da loja.")} target="_blank" rel="noreferrer">
+              <MessageCircle size={13} className="text-emerald-600" aria-hidden /> {t.suporte}
+            </a>
+          </p>
+          <div role="group" aria-label="Idioma" className="flex justify-center gap-1">
+            {(["pt", "en", "es"] as const).map((i) => (
+              <button key={i} type="button" aria-pressed={idioma === i} onClick={() => trocarIdioma(i)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${idioma === i ? "bg-white text-blue-700 ring-1 ring-blue-200" : "text-gray-500 hover:text-gray-800"}`}>
+                {i}
+              </button>
+            ))}
+          </div>
+          <p className="text-center text-xs text-gray-500">
+            {t.desenvolvido} <b className="text-gray-700">MarcosLab</b> ·{" "}
             <a className="font-semibold text-blue-700 hover:underline" href="https://wa.me/5561999075453" target="_blank" rel="noreferrer">(61) 99907-5453</a>
           </p>
         </div>
