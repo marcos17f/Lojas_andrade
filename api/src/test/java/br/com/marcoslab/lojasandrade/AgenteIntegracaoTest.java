@@ -297,7 +297,7 @@ class AgenteIntegracaoTest {
         dono(post("/api/conversas/" + c + "/mensagens"), "{\"texto\":\"Já te ajudo por aqui!\"}").andExpect(status().isCreated());
         assertEquals(0, lido("/api/conversas/" + c + "/rascunhos").size(), "a resposta da equipe descartou os rascunhos");
         assertEquals(antes + 1, enviados(f).size());
-        assertTrue(lido("/api/conversas/" + c).get("iaPausada").asBoolean());
+        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "a resposta da equipe não pausa a IA");
     }
 
     @Test
@@ -341,32 +341,31 @@ class AgenteIntegracaoTest {
     }
 
     @Test
-    void clienteIrritadoPausaAIaMarcaEAvisaAEquipe() throws Exception {
+    void clienteIrritadoAvisaAEquipeSemPausarAIa() throws Exception {
         String f = "5589990010005";
         long c = cliente(f, "isso é um absurdo, péssimo atendimento");
         esperar();
         JsonNode conv = lido("/api/conversas/" + c);
-        assertTrue(conv.get("iaPausada").asBoolean() && conv.get("aguardandoHumano").asBoolean());
-        assertTrue(card(c).get("card").get("tags").findValuesAsText("nome").contains("IA Pausada"));
+        assertTrue(!conv.get("iaPausada").asBoolean() && conv.get("aguardandoHumano").asBoolean());
         assertTrue(todosOsTextos(f).contains("equipe"));
         assertTrue(lido("/api/agente/runs?conversaId=" + c).get(0).get("handoff").asBoolean());
     }
 
     @Test
-    void equipeAssumindoNoMeioFazAIaParar() throws Exception {
+    void respostaDaEquipeNaoFazAIaParar() throws Exception {
         String f = "5589990010006";
         long c = cliente(f, "meu celular não liga");
         esperar();
+        dono(post("/api/conversas/" + c + "/mensagens"), "{\"texto\":\"Oi, sou da loja!\"}").andExpect(status().isCreated());
         int antes = enviados(f).size();
-        dono(put("/api/conversas/" + c + "/aceitar"), "").andExpect(status().isOk());
         cliente(f, "a primeira");
         esperar();
-        assertEquals(antes, enviados(f).size(), "a IA não responde depois que a equipe assumiu");
-        assertEquals(1, lido("/api/agente/runs?conversaId=" + c).size());
+        assertTrue(enviados(f).size() > antes, "a IA continua respondendo");
+        assertEquals(2, lido("/api/agente/runs?conversaId=" + c).size());
     }
 
     @Test
-    void duasFalhasSeguidasPausamAIaEAvisamAEquipe() throws Exception {
+    void duasFalhasSeguidasAvisamAEquipeSemPausar() throws Exception {
         llm.falhar = true;
         String f = "5589990010007";
         long c = cliente(f, "meu celular não liga");
@@ -377,14 +376,15 @@ class AgenteIntegracaoTest {
 
         cliente(f, "alô?");
         esperar();
-        assertTrue(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "a segunda falha seguida pausa");
+        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "a IA nunca pausa");
+        assertTrue(lido("/api/conversas/" + c).get("aguardandoHumano").asBoolean(), "a segunda falha seguida avisa a equipe");
         boolean avisou = false;
         for (JsonNode i : lido("/api/conversas/" + c + "/timeline")) if (i.path("texto").asText().contains("duas falhas seguidas")) avisou = true;
         assertTrue(avisou);
     }
 
     @Test
-    void audioTranscritoEhEntendidoEAudioIlegivelVaiParaAEquipe() throws Exception {
+    void audioTranscritoEhEntendidoEAudioIlegivelPedeParaEscrever() throws Exception {
         String f = "5589990010008";
         cliente(f, Tipo.AUDIO, null, "wa:media:AUDIO-OK");
         esperar();
@@ -393,8 +393,8 @@ class AgenteIntegracaoTest {
         String g = "5589990010009";
         long c = cliente(g, Tipo.AUDIO, null, "wa:media:AUDIO-RUIM");
         esperar();
-        assertTrue(lido("/api/conversas/" + c).get("iaPausada").asBoolean());
-        assertTrue(todosOsTextos(g).contains("Não consegui entender"));
+        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean());
+        assertTrue(todosOsTextos(g).contains("Pode me escrever"));
     }
 
     @Test
@@ -427,7 +427,7 @@ class AgenteIntegracaoTest {
     }
 
     @Test
-    void varejoUsaOEstoqueDaLojaEPassaParaAEquipeFechar() throws Exception {
+    void varejoUsaOEstoqueDaLojaEOfereceSeparar() throws Exception {
         long categoria = lido("/api/categorias").get(0).get("id").asLong();
         long produto = json.readTree(dono(post("/api/produtos"), "{\"nome\":\"Capinha Agentex Turbo\",\"categoriaId\":" + categoria + ",\"preco\":39.90,\"ativo\":true,\"publicado\":true}")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
@@ -437,7 +437,8 @@ class AgenteIntegracaoTest {
         long c = cliente(f, "vocês têm a capinha agentex?");
         esperar();
         assertTrue(todosOsTextos(f).contains("Capinha Agentex Turbo") && todosOsTextos(f).contains("39,90"), todosOsTextos(f));
-        assertTrue(lido("/api/conversas/" + c).get("iaPausada").asBoolean());
+        assertTrue(todosOsTextos(f).contains("Quer que eu separe"));
+        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean());
 
         // sem estoque cadastrado a agente não afirma que tem
         dono(put("/api/estoque"), "{\"produtoId\":" + produto + ",\"unidadeId\":" + unidadeId + ",\"quantidade\":0}").andExpect(status().isOk());
@@ -445,7 +446,7 @@ class AgenteIntegracaoTest {
         cliente(g, "vocês têm a capinha agentex?");
         esperar();
         assertFalse(todosOsTextos(g).contains("Temos sim"));
-        assertTrue(todosOsTextos(g).contains("confirmar a disponibilidade"));
+        assertTrue(todosOsTextos(g).contains("não tenho confirmado"));
     }
 
     @Test

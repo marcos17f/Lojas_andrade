@@ -38,4 +38,8 @@ public class ItemVenda {
     }
 
     public Long getId() { return id; }
+    public Long getProdutoId() { return produtoId; }
+    public int getQtd() { return qtd; }
+    public BigDecimal getPrecoUnit() { return precoUnit; }
+    public Integer getDiasGarantia() { return diasGarantia; }
 }

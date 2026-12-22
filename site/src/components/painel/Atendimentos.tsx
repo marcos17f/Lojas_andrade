@@ -73,7 +73,7 @@ function Balao({ item }: { item: ItemTimeline }) {
 }
 
 /** Painel da conversa: linha do tempo, resposta, aceitar atendimento e dados do card. */
-export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos }: { card: CardKanban; quadro: Quadro; tags: TagKanban[]; fechar: () => void; mudou: () => void; detalhesAbertos?: boolean }) {
+export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos, embutido }: { card: CardKanban; quadro: Quadro; tags: TagKanban[]; fechar: () => void; mudou: () => void; detalhesAbertos?: boolean; embutido?: boolean }) {
   const [conversa, setConversa] = useState<ConversaKanban | null>(null);
   const [itens, setItens] = useState<ItemTimeline[]>([]);
   const [texto, setTexto] = useState("");
@@ -146,18 +146,17 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos }:
 
   const rascunhos = itens.filter((i) => i.status === "RASCUNHO");
   const colunaAtual = quadro.colunas.find((c) => c.cards.some((x) => x.id === card.id));
-  const pausada = conversa?.iaPausada ?? card.iaPausada;
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/40" onClick={fechar} aria-hidden />
-      <aside role="dialog" aria-label={`Conversa com ${card.nome}`} className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col bg-white shadow-2xl">
+      {!embutido && <div className="fixed inset-0 z-40 bg-black/40" onClick={fechar} aria-hidden />}
+      <aside role={embutido ? undefined : "dialog"} aria-label={`Conversa com ${card.nome}`}
+        className={embutido ? "flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line" : "fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col bg-white shadow-2xl"}>
         <header className="flex items-start justify-between gap-3 border-b border-line p-4">
           <div>
             <h2 className="font-display text-xl leading-tight">{card.nome}</h2>
             <p className="text-sm text-ink/70">{formatarTelefone(card.whatsapp)} · Ticket #{card.ticket}</p>
             <p className="mt-1 flex flex-wrap gap-1">
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${pausada ? "bg-violet-100 text-violet-900" : "bg-emerald-100 text-emerald-900"}`}>{pausada ? "IA pausada" : "IA ativa"}</span>
               {card.tags.filter((t) => t.nome !== "IA Pausada").map((t) => <Etiqueta key={t.id} tag={t} />)}
             </p>
           </div>
@@ -165,11 +164,6 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos }:
         </header>
 
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-          {pausada ? (
-            <button className="btn btn-line !min-h-11" onClick={() => acao(() => api.retomarIa(card.conversaId), "A IA voltou a atender esta conversa.")}>Devolver para a IA</button>
-          ) : (
-            <button className="btn btn-blue !min-h-11" onClick={() => acao(() => api.aceitarConversa(card.conversaId), "Você assumiu o atendimento. A IA está pausada.")}>Aceitar e responder</button>
-          )}
           <label className="flex items-center gap-2 text-sm font-bold">
             Etapa
             <select className="min-h-11 rounded-xl border border-line bg-white px-3 font-normal" value={colunaAtual?.id ?? ""} onChange={(e) => acao(() => api.moverCard(card.id, Number(e.target.value)))}>

@@ -45,8 +45,14 @@ public class SegurancaConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/publico/**", "/api/saude", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/publico/garantia", "/api/auth/login", "/api/auth/logout").permitAll()
+                        // link do cliente: aprova ou recusa o orçamento pelo código secreto da OS (sem login)
+                        .requestMatchers(HttpMethod.POST, "/api/publico/os/*/decisao").permitAll()
                         // webhook da Meta: sem login, protegido pela assinatura do corpo
                         .requestMatchers("/api/whatsapp/webhook").permitAll()
+                        // webhook da Evolution: sem login, protegido pelo token na URL
+                        .requestMatchers(HttpMethod.POST, "/api/whatsapp/evolution").permitAll()
+                        // conexão do WhatsApp (status, QR, desconectar): só o dono
+                        .requestMatchers("/api/whatsapp/**").hasRole("DONO")
                         // dono: dinheiro, equipe e configurações; atendente: balcão (venda, produtos, campanhas);
                         // técnico: só o que sobra (ordens, clientes, garantias, lembretes, leitura de categorias e da loja)
                         .requestMatchers("/api/usuarios/**", "/api/financeiro/**").hasRole("DONO")
@@ -56,6 +62,14 @@ public class SegurancaConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.PATCH, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.DELETE, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
+                        // ciclo da OS (spec 006): serviços e nota só o dono; orçamento dono e técnico; link de pagamento dono e atendente
+                        .requestMatchers(HttpMethod.POST, "/api/servicos/**").hasRole("DONO")
+                        .requestMatchers(HttpMethod.PUT, "/api/servicos/**").hasRole("DONO")
+                        .requestMatchers(HttpMethod.PUT, "/api/ordens/*/opcoes").hasAnyRole("DONO", "TECNICO")
+                        .requestMatchers(HttpMethod.DELETE, "/api/ordens/*/fotos/*").hasAnyRole("DONO", "TECNICO")
+                        .requestMatchers(HttpMethod.POST, "/api/ordens/*/nota").hasRole("DONO")
+                        .requestMatchers(HttpMethod.POST, "/api/ordens/*/link-pagamento").hasAnyRole("DONO", "ATENDENTE")
+                        .requestMatchers("/api/painel/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
                         .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**", "/api/agendamentos/**").hasAnyRole("DONO", "ATENDENTE")

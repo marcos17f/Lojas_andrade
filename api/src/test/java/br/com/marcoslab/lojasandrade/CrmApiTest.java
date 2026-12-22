@@ -183,9 +183,9 @@ class CrmApiTest {
         assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean());
         assertFalse(cardDaConversa(c).get("tags").findValuesAsText("nome").contains("IA Pausada"));
 
-        // responder como equipe pausa de novo
+        // responder como equipe não pausa: a IA segue junto
         enviar(post("/api/conversas/" + c + "/mensagens"), "{\"texto\":\"Já te ajudo!\"}").andExpect(status().isCreated());
-        assertTrue(lido("/api/conversas/" + c).get("iaPausada").asBoolean());
+        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean());
         boolean achou = false;
         for (JsonNode i : lido("/api/conversas/" + c + "/timeline")) {
             if ("EQUIPE".equals(i.get("autor").asText()) && "Já te ajudo!".equals(i.get("texto").asText())) achou = true;

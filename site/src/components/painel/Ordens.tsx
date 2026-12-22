@@ -1,68 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl } from "@/lib/datas";
-import { STATUS_ORDEM, type Aparelho, type Categoria, type Cliente, type Ordem } from "@/lib/tipos";
+import { NOME_STATUS, type Aparelho, type Cliente, type Ordem, type StatusOrdem, type UnidadeLoja } from "@/lib/tipos";
+import { OrdemDetalhe } from "./OrdemDetalhe";
 import { Aviso, Campo, Carregando, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
-
-const NOME: Record<string, string> = { RECEBIDO: "Recebido", ORCAMENTO: "Orçamento", APROVADO: "Aprovado", PRONTO: "Pronto", ENTREGUE: "Entregue" };
-
-function NovoItem({ ordem, categorias, depois }: { ordem: Ordem; categorias: Categoria[]; depois: () => void }) {
-  const [descricao, setDescricao] = useState("");
-  const [categoriaId, setCategoriaId] = useState(categorias[0]?.id ?? 0);
-  const [valor, setValor] = useState("");
-  const [dias, setDias] = useState("");
-  const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
-
-  async function salvar(e: React.FormEvent) {
-    e.preventDefault();
-    if (enviando) return;
-    setErro("");
-    setEnviando(true);
-    try {
-      await api.itemDeOrdem(ordem.id, { descricao, categoriaId, valor: Number(valor.replace(",", ".")), diasGarantia: dias === "" ? undefined : Number(dias) });
-      setDescricao("");
-      setValor("");
-      setDias("");
-      depois();
-    } catch (x) {
-      setErro(msgErro(x));
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  return (
-    <form onSubmit={salvar} className="grid gap-3 rounded-xl bg-sky p-3 sm:grid-cols-2">
-      <Campo rotulo="Serviço ou peça">
-        <input className={inputCls} value={descricao} onChange={(e) => setDescricao(e.target.value)} required />
-      </Campo>
-      <Campo rotulo="Categoria (define a garantia)">
-        <select className={inputCls} value={categoriaId} onChange={(e) => setCategoriaId(Number(e.target.value))}>
-          {categorias.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome} ({c.garantiaDias} dias)
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Campo rotulo="Valor (R$)">
-        <input className={inputCls} inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} required />
-      </Campo>
-      <Campo rotulo="Garantia em dias (opcional)">
-        <input className={inputCls} inputMode="numeric" value={dias} onChange={(e) => setDias(e.target.value.replace(/\D/g, ""))} placeholder="usar o da categoria" />
-      </Campo>
-      <div className="sm:col-span-2">
-        <Aviso texto={erro} />
-      </div>
-      <button className="btn btn-blue sm:col-span-2" disabled={enviando}>
-        {enviando ? "Adicionando…" : "Adicionar"}
-      </button>
-    </form>
-  );
-}
 
 function NovaOrdem({ depois }: { depois: () => void }) {
   const [q, setQ] = useState("");
@@ -74,6 +17,15 @@ function NovaOrdem({ depois }: { depois: () => void }) {
   const [modelo, setModelo] = useState("");
   const [defeito, setDefeito] = useState("");
   const [erro, setErro] = useState("");
+  const [unidades, setUnidades] = useState<UnidadeLoja[]>([]);
+  const [unidadeId, setUnidadeId] = useState<number | null>(null);
+  useEffect(() => {
+    api.unidades().then((u) => {
+      const ativas = u.filter((x) => x.ativa);
+      setUnidades(ativas);
+      setUnidadeId(ativas[0]?.id ?? null);
+    }).catch(() => undefined);
+  }, []);
 
   async function escolher(c: Cliente) {
     setCliente(c);
@@ -94,7 +46,7 @@ function NovaOrdem({ depois }: { depois: () => void }) {
     try {
       let id = aparelhoId;
       if (!id) id = (await api.criarAparelho(cliente!.id, { marca, modelo })).id;
-      await api.abrirOrdem({ clienteId: cliente!.id, aparelhoId: id, defeito });
+      await api.abrirOrdem({ clienteId: cliente!.id, aparelhoId: id, defeito, unidadeId });
       setCliente(null);
       setQ("");
       setDefeito("");
@@ -153,6 +105,13 @@ function NovaOrdem({ depois }: { depois: () => void }) {
               </Campo>
             </div>
           )}
+          {unidades.length > 1 && (
+            <Campo rotulo="Loja">
+              <select className={inputCls} value={unidadeId ?? ""} onChange={(e) => setUnidadeId(Number(e.target.value))}>
+                {unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+              </select>
+            </Campo>
+          )}
           <Campo rotulo="Defeito relatado">
             <textarea className={`${inputCls} min-h-24 py-3`} value={defeito} onChange={(e) => setDefeito(e.target.value)} required />
           </Campo>
@@ -164,81 +123,79 @@ function NovaOrdem({ depois }: { depois: () => void }) {
   );
 }
 
+const COLUNAS: StatusOrdem[] = ["RECEBIDO", "ORCAMENTO", "AGUARDANDO_APROVACAO", "APROVADO", "EM_CONSERTO", "PRONTO", "ENTREGUE", "RECUSADO"];
+
+function diasDesde(iso?: string | null): number {
+  if (!iso) return 0;
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
+}
+
+/** Painel das OS por situação (spec 006): busca, contagem por coluna, dias na situação, esquecidos e o detalhe de cada OS. */
 export function Ordens() {
   const carregar = useCallback(async () => {
-    const [ordens, clientes, categorias] = await Promise.all([api.ordens(), api.clientes(""), api.categorias()]);
-    return { ordens, clientes, categorias };
+    const [ordens, esquecidas] = await Promise.all([api.ordens(), api.esquecidas().catch(() => [] as Ordem[])]);
+    return { ordens, esquecidas };
   }, []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const [aberta, setAberta] = useState<number | null>(null);
-  const [avancandoId, setAvancandoId] = useState<number | null>(null);
-  const [msg, setMsg] = useState("");
+  const [busca, setBusca] = useState("");
+  const [verEntregues, setVerEntregues] = useState(false);
   if (!dados) return <Carregando erro={erro} />;
 
-  async function avancar(o: Ordem) {
-    if (avancandoId !== null) return;
-    setMsg("");
-    setAvancandoId(o.id);
-    try {
-      await api.statusDaOrdem(o.id, STATUS_ORDEM[STATUS_ORDEM.indexOf(o.status) + 1]);
-      recarregar();
-    } catch (e) {
-      setMsg(msgErro(e));
-    } finally {
-      setAvancandoId(null);
-    }
-  }
+  const termo = busca.trim().toLowerCase();
+  const filtradas = dados.ordens.filter((o) => !termo || [o.numero, o.cliente, o.aparelho, o.defeito].some((x) => x?.toLowerCase().includes(termo)));
+  const colunas = COLUNAS.filter((c) => verEntregues || (c !== "ENTREGUE" && c !== "RECUSADO"));
 
   return (
     <div className="grid gap-4">
-      <Titulo sub="Ordens de serviço por fase">Ordens & Kanban</Titulo>
-      <Aviso texto={msg} />
-      {/* shortcut: avançar por botão, sem arrastar e soltar; upgrade se a bancada pedir */}
+      <Titulo sub="Do orçamento à retirada">Ordens de serviço</Titulo>
+      {dados.esquecidas.length > 0 && (
+        <p role="status" className="rounded-xl bg-amber/20 p-3 text-sm ring-1 ring-amber">
+          <b>{dados.esquecidas.length} aparelho(s) pronto(s) há 3 dias ou mais</b> e ainda não retirado(s): {dados.esquecidas.map((o) => o.numero).join(", ")}. O cliente é lembrado automaticamente aos 3, 7 e 30 dias.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="search" aria-label="Buscar OS" className={`${inputCls} max-w-sm`} placeholder="Buscar por cliente, aparelho ou número" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
+          <input type="checkbox" checked={verEntregues} onChange={(e) => setVerEntregues(e.target.checked)} className="size-5" /> Mostrar entregues e recusadas
+        </label>
+      </div>
       <div className="flex gap-3 overflow-x-auto pb-2">
-        {STATUS_ORDEM.map((st) => {
-          const doStatus = dados.ordens.filter((o) => o.status === st).reverse();
-          const proximo = STATUS_ORDEM[STATUS_ORDEM.indexOf(st) + 1];
+        {colunas.map((st) => {
+          const daColuna = filtradas.filter((o) => o.status === st).sort((a, b) => (a.situacaoDesde ?? "").localeCompare(b.situacaoDesde ?? ""));
           return (
-            <section key={st} aria-label={NOME[st]} className="card min-w-[260px] flex-1 bg-sky/40 p-3">
-              <h2 className="flex items-center justify-between font-display text-sm uppercase tracking-wide">
-                {NOME[st]}
-                <span className="rounded-full bg-white px-2 py-0.5 text-xs tabular-nums">{doStatus.length}</span>
+            <section key={st} aria-label={NOME_STATUS[st]} className="card min-w-[250px] flex-1 bg-sky/40 p-3">
+              <h2 className="flex items-center justify-between gap-2 font-display text-sm uppercase tracking-wide">
+                {NOME_STATUS[st]}
+                <span className="rounded-full bg-white px-2 py-0.5 text-xs tabular-nums">{daColuna.length}</span>
               </h2>
-              <ul className="mt-3 grid gap-3">
-                {doStatus.length === 0 && <li className="text-xs text-ink/50">Nenhuma ordem.</li>}
-                {doStatus.map((o) => (
-                  <li key={o.id} className="grid gap-2 rounded-2xl border border-line bg-white p-3 text-sm">
-                    <p className="flex flex-wrap items-center gap-1.5 font-bold [overflow-wrap:anywhere]">
-                      <span>{o.numero ?? `#${o.id}`} · {dados.clientes.find((c) => c.id === o.clienteId)?.nome ?? "Cliente"}</span>
-                      {o.rascunho && <span className="rounded-full bg-amber/30 px-2 py-0.5 text-[10px] font-bold text-[#5b3d00]">Rascunho</span>}
-                    </p>
-                    <p className="text-ink/70 [overflow-wrap:anywhere]">{o.defeito}</p>
-                    <p className="tabular-nums">Total: {brl(o.total)}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {proximo && (
-                        <button className="btn btn-blue !min-h-10 !px-4 !text-sm" disabled={avancandoId === o.id} onClick={() => avancar(o)}>
-                          {avancandoId === o.id ? "Salvando…" : `${NOME[proximo]} →`}
-                        </button>
-                      )}
-                      {st !== "ENTREGUE" && (
-                        <button className="btn btn-line !min-h-10 !px-4 !text-sm" onClick={() => setAberta(aberta === o.id ? null : o.id)}>
-                          + Serviço
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
+              <ul className="mt-3 grid gap-2">
+                {daColuna.length === 0 && <li className="text-xs text-ink/50">Nenhuma ordem.</li>}
+                {daColuna.map((o) => {
+                  const dias = diasDesde(o.situacaoDesde);
+                  return (
+                    <li key={o.id}>
+                      <button className="grid w-full gap-1 rounded-2xl border border-line bg-white p-3 text-left text-sm hover:border-brand" onClick={() => setAberta(o.id)}>
+                        <span className="flex flex-wrap items-center gap-1.5 font-bold [overflow-wrap:anywhere]">
+                          {o.numero} · {o.cliente ?? "Cliente"}
+                          {o.rascunho && <span className="rounded-full bg-amber/30 px-2 py-0.5 text-[10px] font-bold text-[#5b3d00]">Rascunho</span>}
+                        </span>
+                        <span className="text-ink/70 [overflow-wrap:anywhere]">{o.aparelho} · {o.defeito}</span>
+                        <span className="flex justify-between gap-2 text-xs">
+                          <span className="tabular-nums">{brl(o.total)}</span>
+                          <span className={dias >= 3 && st !== "ENTREGUE" ? "font-bold text-red-700" : "text-ink/50"}>{dias === 0 ? "hoje" : `há ${dias} d`}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           );
         })}
       </div>
-      {aberta && dados.ordens.find((o) => o.id === aberta) && (
-        <Painel titulo={`Adicionar serviço ou peça · ordem #${aberta}`}>
-          <NovoItem ordem={dados.ordens.find((o) => o.id === aberta)!} categorias={dados.categorias} depois={recarregar} />
-        </Painel>
-      )}
       <NovaOrdem depois={recarregar} />
+      {aberta !== null && <OrdemDetalhe ordemId={aberta} fechar={() => setAberta(null)} mudou={recarregar} />}
     </div>
   );
 }

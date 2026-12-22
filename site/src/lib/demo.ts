@@ -2,7 +2,15 @@ import type { Dados } from "./dados";
 import { diasAte, hojeISO, iso, somarDias } from "./datas";
 import {
   ErroApi,
-  STATUS_ORDEM,
+  NOME_STATUS,
+  type DetalheOrdem,
+  type FormaPagamento,
+  type FotoResumo,
+  type OpcaoVista,
+  type OsPublica,
+  type Servico,
+  type StatusOrdem,
+  PODE_IR,
   type Aparelho,
   type Categoria,
   type Cliente,
@@ -313,13 +321,6 @@ const conversaK = (v: ConversaDemo): ConversaKanban => {
 const tocarK = (c: CardDemo) => {
   c.atualizadoEm = agoraISO();
 };
-function pausarK(conv: ConversaDemo, motivo: string) {
-  conv.iaPausada = true;
-  conv.aguardandoHumano = false;
-  const card = cardsK.find((c) => c.conversaId === conv.id);
-  if (card && !card.tags.includes(TAG_IA_PAUSADA)) card.tags.push(TAG_IA_PAUSADA);
-  itemK(conv, "SISTEMA", `IA pausada: ${motivo}`);
-}
 
 // ---- Agente de IA e cadastros do atendimento em demonstração: tudo de exemplo ----
 const configDemo: ConfigAgente = { ativa: false, modo: "SOMBRA", nomeAgente: "Assistente da Lojas Andrade", avisaAssistenteVirtual: true, orcamentoDireto: false, pilotoForaDoHorario: true };
@@ -366,6 +367,125 @@ const mudarRascunhos = (conversaId: number, para: "ENVIADA" | "DESCARTADA") => {
   }
   return n;
 };
+
+let estadoWhatsDemo = "open";
+
+// ---------- ciclo da OS na demonstração (spec 006) ----------
+const servicosDemo: Servico[] = [
+  { id: 501, nome: "Troca de tela", preco: 80, prazoDias: 1, garantiaDias: 90, ativo: true },
+  { id: 502, nome: "Troca de bateria", preco: 50, prazoDias: 1, garantiaDias: 90, ativo: true },
+  { id: 503, nome: "Diagnóstico", preco: 0, prazoDias: 0, garantiaDias: 0, ativo: true },
+];
+type CicloDemo = {
+  codigo: string;
+  opcoes: OpcaoVista[];
+  fotos: (FotoResumo & { url: string })[];
+  eventos: { tipo: string; texto: string; em: string }[];
+  forma: FormaPagamento | null;
+  recibo: string | null;
+  situacaoDesde: string;
+};
+const ciclos = new Map<number, CicloDemo>();
+const origem = () => (typeof window === "undefined" ? "" : window.location.origin);
+function ciclo(id: number): CicloDemo {
+  let c = ciclos.get(id);
+  if (!c) {
+    c = { codigo: `demo${String(id).padStart(18, "0")}`, opcoes: [], fotos: [], eventos: [], forma: null, recibo: null, situacaoDesde: agoraISO() };
+    ciclos.set(id, c);
+  }
+  return c;
+}
+function ordemDemo(id: number) {
+  const o = ords.find((x) => x.id === id);
+  if (!o) throw new ErroApi(404, "Ordem de serviço não encontrada.");
+  return o;
+}
+function mudarDemo(id: number, para: StatusOrdem) {
+  const o = ordemDemo(id);
+  if (!PODE_IR[o.status].includes(para)) throw new ErroApi(409, `A ordem está em ${NOME_STATUS[o.status]} e não pode ir para ${NOME_STATUS[para]}.`);
+  o.status = para;
+  const c = ciclo(id);
+  c.situacaoDesde = agoraISO();
+  c.eventos.push({ tipo: "SITUACAO", texto: NOME_STATUS[para], em: agoraISO() });
+}
+function listarDemo(o: (typeof ords)[number]): Ordem {
+  const { itens, ...resto } = o;
+  const ap = aps.find((a) => a.id === o.aparelhoId);
+  return {
+    ...resto,
+    total: itens.reduce((s, i) => s + i.valor, 0),
+    situacaoDesde: ciclo(o.id).situacaoDesde,
+    cliente: clis.find((c) => c.id === o.clienteId)?.nome ?? null,
+    aparelho: ap ? `${ap.marca} ${ap.modelo}` : null,
+  };
+}
+function detalheDemo(id: number): Promise<DetalheOrdem> {
+  const o = ordemDemo(id);
+  const c = ciclo(id);
+  return espera({
+    ordem: listarDemo(o),
+    opcoes: c.opcoes,
+    fotos: c.fotos.map((f) => ({ id: f.id, tipo: f.tipo, criadaEm: f.criadaEm })),
+    eventos: c.eventos,
+    linkPublico: `${origem()}/os/${c.codigo}`,
+    linkRecibo: c.recibo ? `${origem()}/recibo/${c.recibo}` : null,
+    formaPagamento: c.forma,
+    condicoes: "O aparelho deve ser retirado em até 90 dias depois de pronto. A garantia cobre só a peça e o serviço feitos.",
+    pagamentos: [],
+    notas: [],
+  });
+}
+function publicaDemo(codigo: string): OsPublica {
+  const achado = [...ciclos.entries()].find(([, c]) => c.codigo === codigo);
+  // na demonstração, link desconhecido mostra a primeira OS (o estado fica só nesta aba do navegador)
+  const id = achado ? achado[0] : ords[0].id;
+  const o = ordemDemo(id);
+  const c = ciclo(id);
+  const ap = aps.find((a) => a.id === o.aparelhoId);
+  return {
+    numero: `OS-${String(id).padStart(5, "0")}`,
+    loja: lojaDemo.nome,
+    endereco: lojaDemo.endereco,
+    horario: "segunda a sexta, das 8h às 12h e das 14h às 18h; sábado, das 8h às 12h",
+    aparelho: ap ? `${ap.marca} ${ap.modelo}` : null,
+    defeito: o.defeito,
+    situacao: o.status,
+    situacaoTexto: NOME_STATUS[o.status],
+    podeDecidir: o.status === "AGUARDANDO_APROVACAO",
+    opcoes: c.opcoes
+      .filter((x) => o.status === "AGUARDANDO_APROVACAO" || x.aprovada)
+      .map((x) => ({
+        id: x.id,
+        nome: x.nome,
+        total: x.total,
+        prazoDias: x.prazoDias,
+        garantiaDias: x.garantiaDias,
+        aprovada: x.aprovada,
+        itens: x.itens.map((i) => ({ descricao: i.descricao, quantidade: i.quantidade, valor: i.total })),
+      })),
+    linhaDoTempo: c.eventos.filter((e) => ["SITUACAO", "APROVACAO", "RECUSA"].includes(e.tipo)).map((e) => ({ texto: e.texto, em: e.em })),
+    condicoes: "O aparelho deve ser retirado em até 90 dias depois de pronto.",
+    fotosEntrada: c.fotos.filter((f) => f.tipo === "ENTRADA").map((f) => f.id),
+    linkRecibo: c.recibo ? `/recibo/${c.recibo}` : null,
+  };
+}
+function decidirDemo(id: number, opcaoId: number | null, aprovar: boolean, quem: string) {
+  const o = ordemDemo(id);
+  const c = ciclo(id);
+  if (o.status === "ORCAMENTO") o.status = "AGUARDANDO_APROVACAO";
+  if (o.status !== "AGUARDANDO_APROVACAO") throw new ErroApi(409, "Esse orçamento já foi respondido.");
+  if (aprovar) {
+    const op = c.opcoes.find((x) => x.id === opcaoId);
+    if (!op) throw new ErroApi(400, "Escolha uma das opções do orçamento.");
+    op.aprovada = true;
+    o.itens = op.itens.map((i) => ({ valor: i.total, descricao: i.descricao, categoriaId: cats[0].id, dias: op.garantiaDias })) as typeof o.itens;
+    mudarDemo(id, "APROVADO");
+    c.eventos.push({ tipo: "APROVACAO", texto: `Orçamento aprovado (${op.nome}) por ${quem}`, em: agoraISO() });
+  } else {
+    mudarDemo(id, "RECUSADO");
+    c.eventos.push({ tipo: "RECUSA", texto: `Orçamento recusado por ${quem}`, em: agoraISO() });
+  }
+}
 
 export const demo: Dados = {
   modoDemo: true,
@@ -433,7 +553,7 @@ export const demo: Dados = {
     lancs.push({ id: novoId(), tipo: "ENTRADA", descricao: `Venda #${id}`, valor: total, data: hoje, origem: "VENDA", origemId: id });
     return { id, total, garantias: geradas };
   },
-  ordens: () => espera(ords.map(({ itens, ...o }) => ({ ...o, total: itens.reduce((s, i) => s + i.valor, 0) }))),
+  ordens: () => espera(ords.map(listarDemo)),
   async abrirOrdem(o) {
     const nova = { id: novoId(), ...o, status: "RECEBIDO" as const, total: 0, entregueEm: null, itens: [] };
     ords.push(nova);
@@ -452,8 +572,8 @@ export const demo: Dados = {
   },
   async statusDaOrdem(id, novo) {
     const o = ords.find((x) => x.id === id)!;
-    if (STATUS_ORDEM.indexOf(novo) !== STATUS_ORDEM.indexOf(o.status) + 1) {
-      throw new ErroApi(409, `A ordem está em ${o.status} e só pode ir para o próximo passo.`);
+    if (!PODE_IR[o.status].includes(novo)) {
+      throw new ErroApi(409, `A ordem está em ${NOME_STATUS[o.status]} e não pode ir para ${NOME_STATUS[novo]}.`);
     }
     o.status = novo;
     if (novo === "ENTREGUE") {
@@ -679,22 +799,8 @@ export const demo: Dados = {
   async responder(id, texto) {
     const v = buscarConvK(id);
     itemK(v, "EQUIPE", texto.trim());
-    if (!v.iaPausada) pausarK(v, `${atual.login} respondeu a conversa`);
     const card = cardsK.find((c) => c.conversaId === id);
     if (card) tocarK(card);
-  },
-  async aceitarConversa(id) {
-    const v = buscarConvK(id);
-    pausarK(v, `${atual.login} assumiu o atendimento`);
-    return conversaK(v);
-  },
-  async retomarIa(id) {
-    const v = buscarConvK(id);
-    v.iaPausada = false;
-    const card = cardsK.find((c) => c.conversaId === id);
-    if (card) card.tags = card.tags.filter((t) => t !== TAG_IA_PAUSADA);
-    itemK(v, "SISTEMA", `IA retomada por ${atual.login}`);
-    return conversaK(v);
   },
   async rascunhos(id) {
     return structuredClone(buscarConvK(id).itens.filter((i) => i.status === "RASCUNHO"));
@@ -821,4 +927,122 @@ export const demo: Dados = {
     else estoqueDemo.push({ ...e });
     return { ...e };
   },
+  whatsappStatus: () => espera({ configurado: true, servidor: "demonstração", instancia: "Lojas andrade", estado: estadoWhatsDemo }),
+  // sem Evolution não há QR de verdade: a tela mostra o aviso de demonstração
+  whatsappQr: () => espera({ base64: null, conectado: estadoWhatsDemo === "open" }),
+  async whatsappDesconectar() {
+    estadoWhatsDemo = "close";
+  },
+  servicos: () => espera(servicosDemo),
+  async salvarServico(sv) {
+    const ex = sv.id ? servicosDemo.find((x) => x.id === sv.id) : undefined;
+    if (ex) {
+      Object.assign(ex, sv);
+      return structuredClone(ex);
+    }
+    const novo = { ...sv, id: novoId() };
+    servicosDemo.push(novo);
+    return structuredClone(novo);
+  },
+  detalheOrdem: (id) => detalheDemo(id),
+  async salvarOpcoes(id, opcoes) {
+    const o = ordemDemo(id);
+    if (!["RECEBIDO", "ORCAMENTO", "RECUSADO", "AGUARDANDO_APROVACAO"].includes(o.status)) throw new ErroApi(409, "O orçamento só pode mudar antes da aprovação.");
+    ciclo(id).opcoes = opcoes.map((op) => {
+      const itens = op.itens.map((i) => {
+        const p = i.tipo === "PECA" ? prods.find((x) => x.id === i.produtoId) : undefined;
+        const sv = i.tipo === "SERVICO" ? servicosDemo.find((x) => x.id === i.servicoId) : undefined;
+        const unit = i.valorUnitario ?? p?.preco ?? sv?.preco ?? 0;
+        return { ...i, id: novoId(), descricao: p?.nome ?? sv?.nome ?? "Item", valorUnitario: unit, total: unit * i.quantidade };
+      });
+      return { id: novoId(), nome: op.nome, prazoDias: op.prazoDias, garantiaDias: op.garantiaDias, aprovada: false, itens, total: itens.reduce((t, x) => t + x.total, 0) };
+    });
+    if (o.status !== "ORCAMENTO") {
+      o.status = "ORCAMENTO";
+      ciclo(id).eventos.push({ tipo: "SITUACAO", texto: NOME_STATUS.ORCAMENTO, em: agoraISO() });
+    }
+    return detalheDemo(id);
+  },
+  async enviarAprovacao(id) {
+    if (ciclo(id).opcoes.length === 0) throw new ErroApi(409, "Monte ao menos uma opção antes de enviar.");
+    if (ordemDemo(id).status !== "AGUARDANDO_APROVACAO") mudarDemo(id, "AGUARDANDO_APROVACAO");
+    ciclo(id).eventos.push({ tipo: "ENVIO", texto: "Orçamento enviado pelo WhatsApp (demonstração)", em: agoraISO() });
+    return detalheDemo(id);
+  },
+  async decidirOrdem(id, opcaoId, aprovar) {
+    decidirDemo(id, opcaoId, aprovar, `loja (${atual.login})`);
+    return detalheDemo(id);
+  },
+  async entregarOrdem(id, forma) {
+    const o = ordemDemo(id);
+    mudarDemo(id, "ENTREGUE");
+    o.entregueEm = hoje;
+    const c = ciclo(id);
+    c.forma = forma;
+    c.recibo = `rec${String(id).padStart(19, "0")}`;
+    const total = o.itens.reduce((t, i) => t + i.valor, 0);
+    lancs.push({ id: novoId(), tipo: "ENTRADA", descricao: `Ordem de serviço #${id} (${forma})`, valor: total, data: hoje, origem: "ORDEM", origemId: id });
+    return detalheDemo(id);
+  },
+  async enviarFoto(id, tipo, arquivo) {
+    const f = { id: novoId(), tipo, criadaEm: agoraISO(), url: URL.createObjectURL(arquivo) };
+    ciclo(id).fotos.push(f);
+    return { id: f.id, tipo: f.tipo, criadaEm: f.criadaEm };
+  },
+  urlFoto: (id, fotoId) => ciclo(id).fotos.find((f) => f.id === fotoId)?.url ?? "",
+  async apagarFoto(id, fotoId) {
+    ciclo(id).fotos = ciclo(id).fotos.filter((f) => f.id !== fotoId);
+  },
+  async gerarLinkPagamento(id) {
+    ciclo(id).eventos.push({ tipo: "PAGAMENTO", texto: "Link de pagamento gerado (simulado)", em: agoraISO() });
+  },
+  async emitirNota(id) {
+    if (ordemDemo(id).status !== "ENTREGUE") throw new ErroApi(409, "A nota é emitida depois da entrega.");
+    ciclo(id).eventos.push({ tipo: "NOTA", texto: "Nota de serviço simulada", em: agoraISO() });
+  },
+  esquecidas: () => espera(ords.filter((o) => o.status === "PRONTO" && diasAte(ciclo(o.id).situacaoDesde.slice(0, 10)) <= -3).map(listarDemo)),
+  async indicadores() {
+    const porSituacao = Object.fromEntries(Object.keys(NOME_STATUS).map((k) => [k, ords.filter((o) => o.status === k).length])) as Record<StatusOrdem, number>;
+    const eventos = [...ciclos.values()].flatMap((c) => c.eventos);
+    const enviados = eventos.filter((e) => e.texto === NOME_STATUS.AGUARDANDO_APROVACAO).length;
+    const aprovados = eventos.filter((e) => e.tipo === "APROVACAO").length;
+    const fatOs = lancs.filter((l) => l.origem === "ORDEM").reduce((t, l) => t + l.valor, 0);
+    const fatVendas = lancs.filter((l) => l.origem === "VENDA").reduce((t, l) => t + l.valor, 0);
+    const n = lancs.filter((l) => l.origem === "ORDEM" || l.origem === "VENDA").length;
+    return {
+      porSituacao,
+      orcamentosEnviados: enviados,
+      aprovados,
+      taxaAprovacao: enviados ? Math.round((aprovados * 1000) / enviados) / 10 : 0,
+      faturamentoOs: fatOs,
+      faturamentoVendas: fatVendas,
+      ticketMedio: n ? Math.round(((fatOs + fatVendas) / n) * 100) / 100 : 0,
+      esquecidos: 0,
+      tarefas: ords
+        .filter((o) => o.status === "AGUARDANDO_APROVACAO")
+        .map((o) => ({ ordemId: o.id, numero: `OS-${String(o.id).padStart(5, "0")}`, texto: "Aguardando aprovação do cliente", desde: ciclo(o.id).situacaoDesde })),
+    };
+  },
+  osPublica: (codigo) => espera(publicaDemo(codigo)),
+  async decidirPublico(codigo, opcaoId, aprovar) {
+    const achado = [...ciclos.entries()].find(([, c]) => c.codigo === codigo);
+    decidirDemo(achado ? achado[0] : ords[0].id, opcaoId, aprovar, "cliente");
+    return publicaDemo(codigo);
+  },
+  urlFotoPublica: (codigo, fotoId) => [...ciclos.values()].find((c) => c.codigo === codigo)?.fotos.find((f) => f.id === fotoId)?.url ?? "",
+  recibo: (codigo) =>
+    espera({
+      tipo: "OS" as const,
+      numero: "OS-00001",
+      loja: lojaDemo.nome,
+      endereco: lojaDemo.endereco,
+      whatsappLoja: lojaDemo.whatsapp,
+      cliente: "Cliente",
+      aparelho: "Aparelho de exemplo",
+      itens: [{ descricao: `Serviço de exemplo (${codigo.slice(0, 4)})`, quantidade: 1, valor: 150 }],
+      total: 150,
+      formaPagamento: "Pix",
+      garantiaDias: 90,
+      data: agoraISO(),
+    }),
 };

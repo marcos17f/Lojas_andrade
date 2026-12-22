@@ -35,14 +35,16 @@ public class LimiteDeCorpo extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
-        if (req.getContentLengthLong() > maxBytes) {
+        // foto da OS: até 5 MB de imagem mais o envelope do envio
+        long max = "POST".equals(req.getMethod()) && req.getRequestURI().matches("/api/ordens/\\d+/fotos") ? Math.max(maxBytes, 6L * 1024 * 1024) : maxBytes;
+        if (req.getContentLengthLong() > max) {
             res.setStatus(HttpStatus.PAYLOAD_TOO_LARGE.value());
             res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
             res.setCharacterEncoding("UTF-8");
             res.getWriter().write("{\"status\":413,\"detail\":\"Requisição grande demais.\"}");
             return;
         }
-        chain.doFilter(req.getContentLengthLong() < 0 ? new Limitado(req, maxBytes) : req, res);
+        chain.doFilter(req.getContentLengthLong() < 0 ? new Limitado(req, max) : req, res);
     }
 
     /** Corpo sem tamanho declarado: conta o que lê e falha ao passar do limite (vira 400 na leitura do JSON). */

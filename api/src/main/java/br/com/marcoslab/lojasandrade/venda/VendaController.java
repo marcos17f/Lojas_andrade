@@ -35,9 +35,11 @@ import java.util.List;
 public class VendaController {
 
     public interface VendaRepository extends JpaRepository<Venda, Long> {
+        java.util.Optional<Venda> findByCodigoRecibo(String codigo);
     }
 
     public interface ItemVendaRepository extends JpaRepository<ItemVenda, Long> {
+        List<ItemVenda> findByVendaId(Long vendaId);
     }
 
     public record ItemDto(@NotNull Long produtoId, @Min(1) int qtd, @Min(0) Integer diasGarantia) {
@@ -49,7 +51,7 @@ public class VendaController {
     public record GarantiaGerada(String codigo, LocalDate fim) {
     }
 
-    public record VendaResposta(Long id, BigDecimal total, List<GarantiaGerada> garantias) {
+    public record VendaResposta(Long id, BigDecimal total, List<GarantiaGerada> garantias, String codigoRecibo) {
     }
 
     private final VendaRepository vendas;
@@ -92,6 +94,7 @@ public class VendaController {
         v.setClienteId(d.clienteId());
         v.setFormaPagamento(d.formaPagamento());
         v.setTotal(BigDecimal.ZERO);
+        v.setCodigoRecibo(br.com.marcoslab.lojasandrade.ordem.CodigoPublico.novo());
         v = vendas.save(v);
 
         BigDecimal total = BigDecimal.ZERO;
@@ -114,6 +117,6 @@ public class VendaController {
         v.setTotal(total);
         vendas.save(v);
         financeiro.registrarEntrada("Venda #" + v.getId(), total, "VENDA", v.getId());
-        return new VendaResposta(v.getId(), total, geradas);
+        return new VendaResposta(v.getId(), total, geradas, v.getCodigoRecibo());
     }
 }

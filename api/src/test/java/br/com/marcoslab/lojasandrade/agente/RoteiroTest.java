@@ -131,6 +131,13 @@ class RoteiroTest {
             return aberto;
         }
 
+        String funcionamento = "segunda a sexta, das 8h às 12h e das 14h às 18h; sábado, das 8h às 12h";
+
+        @Override
+        public String funcionamento() {
+            return funcionamento;
+        }
+
         @Override
         public List<ProdutoInfo> produtos(String consulta) {
             return produtos;
@@ -320,7 +327,21 @@ class RoteiroTest {
         s.f.produtos = List.of(new ProdutoInfo("Película 3D Premium", new BigDecimal("25.00"), 5));
         Decisao d = s.diz("tem película pro iPhone 11?");
         assertTrue(s.texto().contains("Película 3D Premium") && s.texto().contains("25,00"));
-        assertEquals("venda de varejo: reserva", d.handoff());
+        assertTrue(s.texto().contains("Quer que eu separe"));
+        assertFalse(s.texto().contains("equipe"), "só a IA conversa: não promete chamar ninguém");
+        assertEquals(null, d.handoff());
+        d = s.diz("sim, quero");
+        assertTrue(s.texto().contains("separado"));
+        assertEquals("separar para retirada: Película 3D Premium", d.handoff());
+    }
+
+    @Test
+    void produtoSemPrecoCadastradoNaoInventaValor() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("Capinha iPhone 15", BigDecimal.ZERO, 5));
+        s.diz("tem capinha pro iPhone 15?");
+        assertTrue(s.texto().contains("Capinha iPhone 15") && s.texto().contains("equipe te confirma"));
+        assertFalse(s.texto().contains("R$"));
     }
 
     @Test
@@ -328,9 +349,9 @@ class RoteiroTest {
         Sim s = nova();
         s.f.produtos = List.of(new ProdutoInfo("Película 3D Premium", new BigDecimal("25.00"), 0));
         Decisao d = s.diz("tem película pro iPhone 11?");
-        assertEquals("produto sem estoque confirmado", d.handoff());
+        assertEquals(null, d.handoff());
         assertFalse(s.texto().contains("Temos sim"));
-        assertTrue(s.texto().contains("confirmar a disponibilidade"));
+        assertTrue(s.texto().contains("não tenho confirmado"));
     }
 
     // ---------- comportamento do cliente ----------
@@ -421,11 +442,11 @@ class RoteiroTest {
     }
 
     @Test
-    void depoisDeConcluirAAgenteNaoResponde() {
+    void depoisDeAgendarAAgenteContinuaRespondendo() {
         Sim s = nova().ateOsHorarios();
         s.diz("o primeiro");
-        Decisao d = s.diz("ok obrigado");
-        assertTrue(d.saidas().isEmpty() && d.aguardandoHumano());
+        s.diz("ok obrigado");
+        assertTrue(s.texto().contains("Seu horário está marcado") && s.texto().contains("10:00"), s.texto());
     }
 
     // ---------- passagens para a equipe ----------
@@ -598,5 +619,70 @@ class RoteiroTest {
         Decisao d = s.diz("Maria");
         assertEquals(Passo.HUMANO, s.e.passo);
         assertEquals("sem unidade ativa", d.handoff());
+    }
+
+    // ---------- horário, endereço e repetição ----------
+
+    @Test
+    void perguntaDeHorarioRespondeOFuncionamentoEAsLojas() {
+        Sim s = nova();
+        s.diz("Bom dia, que horas vocês abrem?");
+        assertTrue(s.texto().contains("segunda a sexta, das 8h às 12h e das 14h às 18h; sábado, das 8h às 12h"));
+        assertTrue(s.texto().contains("Loja Centro — Praça 7 de Setembro, 100") && s.texto().contains("Loja Norte"));
+        assertEquals(Passo.ABORDAGEM, s.e.passo);
+    }
+
+    @Test
+    void horarioNoMeioDoAtendimentoRespondeEVoltaParaAPerguntaPendente() {
+        Sim s = nova();
+        s.diz("Oi, quebrei a tela do meu iPhone 11");
+        assertEquals(Passo.UNIDADE, s.e.passo);
+        s.diz("vocês abrem sábado?");
+        assertTrue(s.texto().contains("sábado, das 8h às 12h") && s.texto().contains("Qual fica mais perto"));
+        assertFalse(s.texto().contains("Não consegui identificar"));
+        assertEquals(Passo.UNIDADE, s.e.passo);
+        assertEquals(0, s.e.tentativas);
+    }
+
+    @Test
+    void avisoDaAvaliacaoGratuitaSaiUmaVezSo() {
+        Sim s = nova();
+        s.diz("quanto custa trocar a tela do iphone 11?");
+        assertTrue(s.texto().contains("gratuita"));
+        s.diz("mas quanto fica o valor?");
+        assertFalse(s.texto().contains("gratuita"), "não repete o aviso");
+    }
+
+    @Test
+    void semLojaCadastradaNaoFalaEmZeroLojas() {
+        Sim s = nova();
+        s.f.unidades = List.of();
+        s.diz("Oi, quebrei a tela do meu iPhone 11");
+        assertFalse(String.join("\n", s.textos).contains("0 lojas"));
+        assertEquals(Passo.TRIAGEM, s.e.passo);
+    }
+
+    static br.com.marcoslab.lojasandrade.agenda.RegraVaga regra(int dia, int de, int ate) {
+        var r = new br.com.marcoslab.lojasandrade.agenda.RegraVaga();
+        r.setDiaSemana(dia);
+        r.setInicio(java.time.LocalTime.of(de, 0));
+        r.setFim(java.time.LocalTime.of(ate, 0));
+        return r;
+    }
+
+    @Test
+    void funcionamentoJuntaOsDiasSeguidosEMostraOIntervaloDoAlmoco() {
+        List<br.com.marcoslab.lojasandrade.agenda.RegraVaga> rs = new ArrayList<>();
+        for (int d = 1; d <= 5; d++) {
+            rs.add(regra(d, 14, 18));
+            rs.add(regra(d, 8, 12));
+        }
+        rs.add(regra(6, 8, 12));
+        assertEquals("segunda a sexta, das 8h às 12h e das 14h às 18h; sábado, das 8h às 12h", FerramentasLoja.horarioDa(rs));
+    }
+
+    @Test
+    void funcionamentoJuntaRegrasEmendadas() {
+        assertEquals("segunda, das 8h às 18h", FerramentasLoja.horarioDa(List.of(regra(1, 8, 12), regra(1, 12, 18))));
     }
 }

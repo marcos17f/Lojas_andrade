@@ -6,6 +6,8 @@ import { AgenteIA } from "@/components/painel/AgenteIA";
 import { Kanban } from "@/components/painel/Kanban";
 import { Barra } from "@/components/painel/Barra";
 import { Cadastros } from "@/components/painel/Cadastros";
+import { Chat } from "@/components/painel/Chat";
+import { ConexaoWhatsapp } from "@/components/painel/ConexaoWhatsapp";
 import { Campanhas } from "@/components/painel/Campanhas";
 import { Clientes } from "@/components/painel/Clientes";
 import { Configuracoes } from "@/components/painel/Configuracoes";
@@ -25,7 +27,7 @@ import type { Papel, Usuario } from "@/lib/tipos";
 const PERMITIDAS: Record<Papel, string[] | "todas"> = {
   DONO: "todas",
   TECNICO: ["ordens", "clientes", "lembretes"],
-  ATENDENTE: ["ordens", "atendimentos", "venda", "clientes", "produtos", "lembretes", "campanhas"],
+  ATENDENTE: ["ordens", "chat", "atendimentos", "venda", "clientes", "produtos", "lembretes", "campanhas"],
 };
 const ABA_INICIAL: Record<Papel, string> = { DONO: "atendimentos", ATENDENTE: "atendimentos", TECNICO: "ordens" };
 const PERFIS_DEMO: { login: string; rotulo: string }[] = [
@@ -194,6 +196,8 @@ export default function PaginaPainel() {
         {aba === "venda" && <VendaRapida />}
         {aba === "ordens" && <Ordens />}
         {aba === "atendimentos" && <Kanban />}
+        {aba === "chat" && <Chat />}
+        {aba === "whatsapp" && <ConexaoWhatsapp />}
         {aba === "agente" && <AgenteIA />}
         {aba === "cadastros" && <Cadastros />}
         {aba === "clientes" && <Clientes />}

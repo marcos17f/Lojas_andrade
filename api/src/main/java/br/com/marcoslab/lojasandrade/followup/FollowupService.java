@@ -136,6 +136,20 @@ public class FollowupService {
         criar(conversaId, Tipo.NO_SHOW_1DIA, agora().plusDays(1), agendamentoId, null);
     }
 
+    // ---------- ordem de serviço ----------
+
+    /** Mensagem ligada a uma OS (orçamento enviado, pronto, esquecido), agora ou no futuro. */
+    @Transactional
+    public void agendarDaOrdem(Long conversaId, Long ordemId, Tipo tipo, java.time.Duration daqui) {
+        criar(conversaId, tipo, agora().plus(daqui), null, ordemId);
+    }
+
+    /** Cancela as mensagens pendentes da OS dos tipos dados (ex.: avisos de esquecido quando o cliente retira). */
+    @Transactional
+    public void cancelarDaOrdem(Long ordemId, java.util.Set<Tipo> tipos, String motivo) {
+        cancelar(jobs.findByOrdemIdAndStatus(ordemId, Status.PENDENTE.name()).stream().filter(j -> tipos.contains(j.getTipo())).toList(), motivo);
+    }
+
     // ---------- pós-venda ----------
 
     @Transactional

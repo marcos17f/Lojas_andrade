@@ -14,8 +14,22 @@ import java.time.LocalDateTime;
 @Table(name = "ordem_servico")
 public class OrdemServico {
 
-    /** Ordem em que a OS anda: cada status só avança para o seguinte. */
-    public enum Status { RECEBIDO, ORCAMENTO, APROVADO, PRONTO, ENTREGUE }
+    /** Situações da OS (spec 006). A tabela {@link #PODE_IR} diz para onde cada uma pode ir. */
+    public enum Status { RECEBIDO, ORCAMENTO, AGUARDANDO_APROVACAO, APROVADO, RECUSADO, EM_CONSERTO, PRONTO, ENTREGUE }
+
+    public static final java.util.Map<Status, java.util.Set<Status>> PODE_IR = java.util.Map.of(
+            Status.RECEBIDO, java.util.Set.of(Status.ORCAMENTO),
+            Status.ORCAMENTO, java.util.Set.of(Status.AGUARDANDO_APROVACAO, Status.APROVADO),
+            Status.AGUARDANDO_APROVACAO, java.util.Set.of(Status.APROVADO, Status.RECUSADO, Status.ORCAMENTO),
+            Status.RECUSADO, java.util.Set.of(Status.ORCAMENTO),
+            Status.APROVADO, java.util.Set.of(Status.EM_CONSERTO, Status.PRONTO),
+            Status.EM_CONSERTO, java.util.Set.of(Status.PRONTO),
+            Status.PRONTO, java.util.Set.of(Status.ENTREGUE),
+            Status.ENTREGUE, java.util.Set.of());
+
+    public static boolean podeIr(Status de, Status para) {
+        return PODE_IR.get(de).contains(para);
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,6 +53,34 @@ public class OrdemServico {
     private String origem = "BALCAO";
     @Column(name = "prazo_garantia_dias")
     private Integer prazoGarantiaDias;
+    @Column(name = "unidade_id")
+    private Long unidadeId;
+    @Column(name = "codigo_publico")
+    private String codigoPublico;
+    @Column(name = "situacao_desde")
+    private LocalDateTime situacaoDesde = LocalDateTime.now();
+    @Column(name = "opcao_aprovada_id")
+    private Long opcaoAprovadaId;
+    @Column(name = "decidida_em")
+    private LocalDateTime decididaEm;
+    @Column(name = "forma_pagamento")
+    private String formaPagamento;
+    @Column(name = "codigo_recibo")
+    private String codigoRecibo;
+
+    public Long getUnidadeId() { return unidadeId; }
+    public void setUnidadeId(Long v) { unidadeId = v; }
+    public String getCodigoPublico() { return codigoPublico; }
+    public void setCodigoPublico(String v) { codigoPublico = v; }
+    public LocalDateTime getSituacaoDesde() { return situacaoDesde; }
+    public Long getOpcaoAprovadaId() { return opcaoAprovadaId; }
+    public void setOpcaoAprovadaId(Long v) { opcaoAprovadaId = v; }
+    public LocalDateTime getDecididaEm() { return decididaEm; }
+    public void setDecididaEm(LocalDateTime v) { decididaEm = v; }
+    public String getFormaPagamento() { return formaPagamento; }
+    public void setFormaPagamento(String v) { formaPagamento = v; }
+    public String getCodigoRecibo() { return codigoRecibo; }
+    public void setCodigoRecibo(String v) { codigoRecibo = v; }
 
     /** Número que o cliente e a equipe veem: OS-00042. */
     public String getNumero() { return String.format("OS-%05d", id); }
@@ -57,7 +99,11 @@ public class OrdemServico {
     public String getDefeito() { return defeito; }
     public void setDefeito(String v) { defeito = v; }
     public Status getStatus() { return Status.valueOf(status); }
-    public void setStatus(Status v) { status = v.name(); }
+    /** Muda a situação e reinicia a contagem de "dias na situação". */
+    public void setStatus(Status v) {
+        if (!v.name().equals(status)) situacaoDesde = LocalDateTime.now();
+        status = v.name();
+    }
     public LocalDate getEntregueEm() { return entregueEm; }
     public void setEntregueEm(LocalDate v) { entregueEm = v; }
 }

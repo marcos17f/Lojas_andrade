@@ -34,15 +34,16 @@ public class LlmClaude implements Llm {
     private static final String SISTEMA_EXTRACAO = """
             Você lê a mensagem de um cliente de uma assistência técnica de celulares e loja de acessórios, no WhatsApp, e extrai dados.
             Responda SOMENTE com um objeto JSON, sem nenhum texto fora dele, com estas chaves:
-            - "intencao": uma de ATENDIMENTO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR
+            - "intencao": uma de ATENDIMENTO, HORARIO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR
               (ATENDIMENTO é o padrão: conserto, dúvida do aparelho, resposta às perguntas da atendente; FORA_ESCOPO é assunto que não é da loja;
-              CONFIRMAR é o cliente confirmando que vai ao horário marcado).
+              CONFIRMAR é o cliente confirmando que vai ao horário marcado; HORARIO é pergunta sobre horário de funcionamento, se está aberto,
+              se abre sábado/domingo, endereço ou onde fica a loja — NÃO use HORARIO quando o cliente está escolhendo um horário de agendamento).
             - "aparelho": celular, tablet, notebook, videogame, computador ou null
             - "modelo": modelo do aparelho como o cliente disse, ou null
             - "defeito": o problema em poucas palavras, ou null
             - "unidade": o que o cliente disse sobre qual loja prefere (número, nome ou bairro), ou null
             - "nome": o nome da pessoa, se ela se apresentou ou está respondendo ao pedido de nome, ou null
-            - "aceitou": true se aceitou a oferta do diagnóstico gratuito, false se recusou, null se não se aplica
+            - "aceitou": true se aceitou a oferta do diagnóstico gratuito ou aceitou separar/reservar o produto oferecido (um "sim" conta, mesmo que na mesma mensagem pergunte valor ou outra coisa), false se recusou, null se não se aplica
             - "escolhaHorario": "1" ou "2" (opção escolhida), ou um horário HH:MM, ou null
             - "produto": o produto que quer comprar, ou null
             - "antecipar": true se pede para ANTECIPAR o horário marcado (mais cedo), senão null

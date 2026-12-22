@@ -17,6 +17,7 @@ import {
   MessageCircle,
   MessageSquareText,
   Package,
+  QrCode,
   Receipt,
   Send,
   Settings,
@@ -46,7 +47,7 @@ export const SECOES: SecaoMenu[] = [
 
 /** Ordem e nomes iguais ao painel de referência; os que já têm tela apontam para a aba correspondente. */
 export const ITENS: ItemMenu[] = [
-  { chave: "atendimentos", nome: "Atendimentos", icone: Headset, secao: "atendimento" },
+  { chave: "atendimentos", nome: "Atendimentos", icone: Headset, secao: "atendimento", aba: "chat" },
   { chave: "kanban", nome: "Kanban", icone: Columns3, secao: "atendimento", aba: "atendimentos" },
   { chave: "contatos", nome: "Contatos", icone: BookUser, secao: "atendimento", aba: "clientes" },
   { chave: "agendamentos", nome: "Agendamentos", icone: CalendarDays, secao: "atendimento" },
@@ -77,6 +78,7 @@ export const ITENS: ItemMenu[] = [
   { chave: "sms", nome: "SMS", icone: MessageSquareText, secao: "marketing" },
 
   { chave: "agente", nome: "Agente de IA", icone: Bot, secao: "config", aba: "agente" },
+  { chave: "whatsapp", nome: "Conexão WhatsApp", icone: QrCode, secao: "config", aba: "whatsapp" },
   { chave: "cadastros", nome: "Cadastros do atendimento", icone: FolderCog, secao: "config", aba: "cadastros" },
   { chave: "equipe", nome: "Usuários & Equipe", icone: UserCog, secao: "config", aba: "equipe" },
   { chave: "configuracoes", nome: "Configurações", icone: Settings, secao: "config", aba: "config" },

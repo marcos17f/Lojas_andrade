@@ -20,6 +20,8 @@ public final class FollowupRepos {
         List<FollowupJob> findByAgendamentoIdAndStatus(Long agendamentoId, String status);
 
         List<FollowupJob> findByConversaIdOrderByIdDesc(Long conversaId);
+
+        List<FollowupJob> findByOrdemIdAndStatus(Long ordemId, String status);
     }
 
     public interface ModeloRepository extends JpaRepository<ModeloWhatsapp, Long> {

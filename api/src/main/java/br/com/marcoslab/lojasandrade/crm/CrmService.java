@@ -183,6 +183,7 @@ public class CrmService {
     }
 
     public boolean janelaAberta(Conversa c) {
+        if (!enviador.temJanela24h()) return true;
         return c.getJanelaExpiraEm() != null && c.getJanelaExpiraEm().isAfter(agora());
     }
 
@@ -207,7 +208,7 @@ public class CrmService {
 
     /** Modelo aprovado pela Meta: único tipo de mensagem que pode sair com a janela de 24 h fechada. */
     public Mensagem enviarModelo(Conversa c, String nomeMeta, java.util.List<String> parametros, String textoRenderizado) {
-        String wamid = enviador.enviarModelo(c.getWhatsapp(), nomeMeta, parametros);
+        String wamid = enviador.enviarModelo(c.getWhatsapp(), nomeMeta, parametros, textoRenderizado);
         return tx.execute(s -> gravarSaida(c, Autor.IA, Tipo.TEXTO, textoRenderizado, null, wamid));
     }
 
@@ -245,8 +246,6 @@ public class CrmService {
         return tx.execute(s -> {
             descartarRascunhos(c.getId());
             Mensagem m = gravarSaida(c, Autor.EQUIPE, Tipo.TEXTO, texto, null, wamid);
-            Conversa fresca = conversas.findById(c.getId()).orElseThrow();
-            if (!fresca.isIaPausada()) pausarIa(fresca, quem + " respondeu a conversa");
             return m;
         });
     }
@@ -318,14 +317,26 @@ public class CrmService {
         return r.size();
     }
 
-    /** A agente passou o atendimento para a equipe: IA pausada e conversa marcada como aguardando uma pessoa. */
+    /** A agente chamou a equipe: a conversa fica marcada como aguardando uma pessoa, mas a IA continua respondendo. */
     @Transactional
     public void passarParaEquipe(Conversa c, String motivo) {
-        pausarIa(c, motivo);
+        evento(c.getId(), "Equipe avisada: " + motivo);
+        avisarQuadro();
         Conversa fresca = conversas.findById(c.getId()).orElseThrow();
         fresca.setAguardandoHumano(true);
         conversas.save(fresca);
         c.setAguardandoHumano(true);
+    }
+
+    /** Aviso interno na conversa do cliente (se ele já conversou pelo WhatsApp), para a equipe ver no painel. */
+    @Transactional
+    public void avisarNaConversaDoCliente(Long clienteId, String texto) {
+        clientes.findById(clienteId).filter(cl -> cl.getWhatsapp() != null && !cl.getWhatsapp().isBlank())
+                .flatMap(cl -> conversas.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(cl.getWhatsapp().replaceAll("\\D", ""))))
+                .ifPresent(c -> {
+                    evento(c.getId(), texto);
+                    avisarQuadro();
+                });
     }
 
     @Transactional

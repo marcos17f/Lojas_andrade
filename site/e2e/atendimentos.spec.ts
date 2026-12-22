@@ -235,19 +235,17 @@ test("usar um modelo cria o funil de assistência com colunas por loja", async (
 
 // ---------- conversa (painel lateral) ----------
 
-test("aceitar o atendimento pausa a IA e a resposta da equipe entra na conversa", async ({ page }) => {
+test("a resposta da equipe entra na conversa sem pausar a IA", async ({ page }) => {
   await entrar(page);
   await card(page, "João Pereira").getByRole("button", { name: "Conversa" }).click();
   const d = page.getByRole("dialog");
-  await expect(d.getByText("IA ativa")).toBeVisible();
-  await d.getByRole("button", { name: "Aceitar e responder" }).click();
-  await expect(d.getByText("IA pausada", { exact: true })).toBeVisible();
-  await expect(d.getByText(/IA pausada: dono assumiu o atendimento/)).toBeVisible();
+  // a IA nunca pausa: não há botão de assumir nem de devolver; a equipe só responde junto
+  await expect(d.getByRole("button", { name: "Aceitar e responder" })).toHaveCount(0);
+  await expect(d.getByRole("button", { name: "Devolver para a IA" })).toHaveCount(0);
   await d.getByLabel("Resposta").fill("Pode vir amanhã, te esperamos!");
   await d.getByLabel("Resposta").press("Enter");
   await expect(d.getByText("Pode vir amanhã, te esperamos!")).toBeVisible();
-  await d.getByRole("button", { name: "Devolver para a IA" }).click();
-  await expect(d.getByText("IA ativa")).toBeVisible();
+  await expect(d.getByText(/IA pausada/)).toHaveCount(0);
 });
 
 test("o botão Detalhes abre o painel já com os campos do card", async ({ page }) => {

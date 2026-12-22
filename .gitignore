@@ -13,3 +13,4 @@ playwright-report/
 # chave da IA para testes reais (nunca vai para o Git)
 .chave-anthropic.local
 *.local
+*.local.sh

@@ -15,10 +15,10 @@ import java.util.Map;
 public class LojaController {
 
     public record LojaDto(@NotBlank String nome, String whatsapp, String cidade, String endereco, String horarioTexto,
-                          String instagram, @Min(0) @Max(365) int diasAvisoGarantia) {
+                          String instagram, @Min(0) @Max(365) int diasAvisoGarantia, @jakarta.validation.constraints.Size(max = 2000) String condicoesOs) {
         static LojaDto de(Loja l) {
             return new LojaDto(l.getNome(), l.getWhatsapp(), l.getCidade(), l.getEndereco(), l.getHorarioTexto(),
-                    l.getInstagram(), l.getDiasAvisoGarantia());
+                    l.getInstagram(), l.getDiasAvisoGarantia(), l.getCondicoesOs());
         }
     }
 
@@ -53,6 +53,7 @@ public class LojaController {
         l.setHorarioTexto(d.horarioTexto());
         l.setInstagram(d.instagram());
         l.setDiasAvisoGarantia(d.diasAvisoGarantia());
+        if (d.condicoesOs() != null) l.setCondicoesOs(d.condicoesOs().trim());
         return LojaDto.de(repo.save(l));
     }
 }

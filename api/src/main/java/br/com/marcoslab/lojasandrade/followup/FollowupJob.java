@@ -15,7 +15,12 @@ import java.time.LocalDateTime;
 public class FollowupJob {
 
     public enum Tipo { REENGAJAMENTO_1, REENGAJAMENTO_2, REENGAJAMENTO_3, REENGAJAMENTO_4, REENGAJAMENTO_5,
-        LEMBRETE_VESPERA, LEMBRETE_MANHA, LEMBRETE_1H, LEMBRETE_10MIN, NO_SHOW_15MIN, NO_SHOW_1DIA, POS_VENDA;
+        LEMBRETE_VESPERA, LEMBRETE_MANHA, LEMBRETE_1H, LEMBRETE_10MIN, NO_SHOW_15MIN, NO_SHOW_1DIA, POS_VENDA,
+        ORCAMENTO_ENVIADO, OS_PRONTA, ESQUECIDO_3D, ESQUECIDO_7D, ESQUECIDO_30D;
+
+        public boolean daOrdem() {
+            return this == ORCAMENTO_ENVIADO || this == OS_PRONTA || name().startsWith("ESQUECIDO");
+        }
 
         public boolean reengajamento() {
             return name().startsWith("REENGAJAMENTO");

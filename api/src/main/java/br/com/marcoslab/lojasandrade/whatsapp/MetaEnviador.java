@@ -15,9 +15,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
-/** Envio pela Cloud API da Meta. Só existe quando há WHATSAPP_ACCESS_TOKEN; sem ele vale o {@link EnviadorSimulado}. */
+/** Envio pela Cloud API da Meta. Só existe quando há WHATSAPP_ACCESS_TOKEN (e não há EVOLUTION_URL, que tem prioridade). */
 @Component
-@ConditionalOnExpression("!'${app.whatsapp.access-token:}'.isEmpty()")
+@ConditionalOnExpression("!'${app.whatsapp.access-token:}'.isEmpty() and '${app.whatsapp.evolution.url:}'.isEmpty()")
 public class MetaEnviador implements EnviadorWhatsApp {
 
     private final RestClient http;
@@ -57,7 +57,7 @@ public class MetaEnviador implements EnviadorWhatsApp {
     }
 
     @Override
-    public String enviarModelo(String para, String nomeModelo, List<String> parametros) {
+    public String enviarModelo(String para, String nomeModelo, List<String> parametros, String textoRenderizado) {
         List<Map<String, String>> params = parametros.stream().map(p -> Map.of("type", "text", "text", p)).toList();
         Map<String, Object> modelo = Map.of("name", nomeModelo, "language", Map.of("code", "pt_BR"),
                 "components", List.of(Map.of("type", "body", "parameters", params)));
