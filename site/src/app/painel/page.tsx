@@ -21,6 +21,7 @@ import { Inicio } from "@/components/painel/Inicio";
 import { Lembretes } from "@/components/painel/Lembretes";
 import { Ordens } from "@/components/painel/Ordens";
 import { Produtos } from "@/components/painel/Produtos";
+import { Estoque } from "@/components/painel/Estoque";
 import { VendaRapida } from "@/components/painel/VendaRapida";
 import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
@@ -31,7 +32,7 @@ import type { Papel, Usuario } from "@/lib/tipos";
 const PERMITIDAS: Record<Papel, string[] | "todas"> = {
   DONO: "todas",
   TECNICO: ["ordens", "clientes", "lembretes"],
-  ATENDENTE: ["ordens", "chat", "leads", "atendimentos", "venda", "clientes", "produtos", "lembretes", "campanhas"],
+  ATENDENTE: ["ordens", "chat", "leads", "atendimentos", "venda", "clientes", "produtos", "estoque", "lembretes", "campanhas"],
 };
 const ABA_INICIAL: Record<Papel, string> = { DONO: "inicio", ATENDENTE: "atendimentos", TECNICO: "ordens" };
 const PERFIS_DEMO: { login: string; rotulo: string }[] = [
@@ -345,6 +346,7 @@ export default function PaginaPainel() {
         {aba === "cadastros" && <Cadastros />}
         {aba === "clientes" && <Clientes />}
         {aba === "produtos" && <Produtos />}
+        {aba === "estoque" && <Estoque irPara={setAba} />}
         {aba === "lembretes" && <Lembretes />}
         {aba === "campanhas" && <Campanhas />}
         {aba === "financeiro" && <Financeiro />}

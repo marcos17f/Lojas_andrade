@@ -4,7 +4,7 @@ export type GuiaTela = { titulo: string; descricao: string; passos: [string, str
 
 export const NOME_TELA: Record<string, string> = {
   inicio: "Dashboard", atendimentos: "CRM", leads: "Leads", clientes: "Clientes e fornecedores", produtos: "Produtos/Serviços",
-  cadastros: "Estoque e cadastros", venda: "Pedidos de venda", ordens: "Ordens de serviço", chat: "WhatsApp", campanhas: "Disparos e Programações",
+  estoque: "Estoque", cadastros: "Cadastros do atendimento", venda: "Pedidos de venda", ordens: "Ordens de serviço", chat: "WhatsApp", campanhas: "Disparos e Programações",
   lembretes: "Tarefas", agente: "Automações (agente de IA)", financeiro: "Financeiro", equipe: "Equipe", whatsapp: "Integrações", config: "Configurações",
 };
 
@@ -14,7 +14,8 @@ export const GUIAS: Record<string, GuiaTela> = {
   leads: { titulo: "Leads", descricao: "Guarde e qualifique os contatos interessados antes de virarem clientes.", passos: ["Cadastre um lead ou deixe a IA trazer pelo WhatsApp.", "Defina o responsável, a prioridade e a próxima ação.", "Acompanhe os retornos atrasados pelos cartões do topo."], acao: "Criar meu primeiro lead" },
   clientes: { titulo: "Clientes e fornecedores", descricao: "Cadastro completo de quem compra e de quem fornece, com aparelhos e garantias.", passos: ["Clique em “Novo cliente” ou “Novo fornecedor”.", "Preencha as etapas que precisar; só o nome é obrigatório.", "Marque o próximo contato para não perder o retorno."], acao: "Novo cliente" },
   produtos: { titulo: "Produtos e serviços", descricao: "O catálogo da loja: produtos da venda e do site, e os serviços de mão de obra da OS.", passos: ["Clique em “Novo item” e escolha Produto ou Serviço.", "Preencha nome e preço (produto: categoria; serviço: prazo e garantia).", "Clique num item da lista para editar ou desativar."], acao: "Novo item" },
-  cadastros: { titulo: "Estoque e cadastros", descricao: "Lojas e horários, preços, serviços, base técnica, mídias e estoque por loja.", passos: ["Escolha a seção no topo da tela.", "Mantenha horários e preços certos: a IA responde com eles.", "Ajuste a quantidade de cada produto por loja em “Estoque”."] },
+  estoque: { titulo: "Estoque", descricao: "O saldo de cada produto em cada loja. A IA só confirma que tem quando há saldo.", passos: ["Clique em “Lançar movimento” (ou num produto da lista).", "Escolha a loja e o tipo: entrada, saída/perda ou balanço.", "Informe a quantidade e salve; o saldo é atualizado na hora."], acao: "Lançar movimento" },
+  cadastros: { titulo: "Cadastros do atendimento", descricao: "Lojas e horários, preços, serviços, base técnica e mídias que a IA consulta.", passos: ["Escolha a seção no topo da tela.", "Mantenha horários e preços certos: a IA responde com eles.", "O saldo dos produtos fica em Estoque."] },
   venda: { titulo: "Pedidos de venda", descricao: "Venda no balcão: escolha os produtos, a forma de pagamento e gere o recibo.", passos: ["Toque nos produtos para adicionar ao carrinho.", "Escolha o cliente (obrigatório quando tem garantia) e a forma de pagamento.", "Conclua e imprima ou envie o recibo pelo WhatsApp."] },
   ordens: { titulo: "Ordens de serviço", descricao: "Do orçamento à retirada: fotos, opções de orçamento, aprovação pelo celular e recibo.", passos: ["Abra a OS com cliente, aparelho e defeito.", "Monte o orçamento com opções e envie o link para o cliente aprovar.", "Marque “Pronto”, entregue com a forma de pagamento e gere o recibo."], acao: "Nova OS" },
   chat: { titulo: "WhatsApp", descricao: "Todas as conversas da loja; a IA responde e a equipe pode responder junto.", passos: ["Escolha a conversa na lista da esquerda.", "Leia o histórico e responda pelo campo de baixo.", "Use “Não lidas” para ver quem está esperando."] },
@@ -56,6 +57,10 @@ export const RESPOSTAS: Record<string, Resposta[]> = {
   produtos: [
     { pergunta: "Como cadastrar um produto ou serviço?", resumo: "Clique em “Novo item” e escolha o tipo.", caminho: "Menu lateral › Comercial › Produtos/Serviços", passos: ["Clique em “Novo item”.", "Escolha Produto ou Serviço.", "Preencha nome e preço; no produto, a categoria; no serviço, prazo e garantia.", "Clique em “Cadastrar”."], notas: ["Serviços aparecem no orçamento da OS; produtos, na venda e no site."], palavras: ["cadastrar", "produto", "servico", "item", "novo"] },
     { pergunta: "Como tirar um produto do site?", resumo: "Edite o item e desmarque “Mostrar no site”.", caminho: "Menu lateral › Comercial › Produtos/Serviços", passos: ["Clique no produto na lista.", "Desmarque “Mostrar no site” (ou “Ativo” para parar de vender).", "Clique em “Salvar”."], palavras: ["site", "esconder", "tirar", "desativar", "inativo"] },
+  ],
+  estoque: [
+    { pergunta: "Como dar entrada de mercadoria?", resumo: "Use “Lançar movimento” com o tipo Entrada.", caminho: "Menu lateral › Comercial › Estoque", passos: ["Clique em “Lançar movimento”.", "Busque o produto e escolha a loja.", "Deixe “Entrada”, informe a quantidade e salve."], palavras: ["entrada", "chegou", "mercadoria", "repor", "estoque"] },
+    { pergunta: "Como acertar o estoque depois de contar?", resumo: "Use o tipo Balanço com o saldo contado.", caminho: "Menu lateral › Comercial › Estoque", passos: ["Clique no produto na lista.", "Escolha a loja e o tipo “Balanço”.", "Digite a quantidade contada e salve."], notas: ["Vendas e OS entregues já tiram do estoque sozinhas."], palavras: ["balanço", "contagem", "contar", "acertar", "corrigir"] },
   ],
   venda: [
     { pergunta: "Como fazer uma venda no balcão?", resumo: "Adicione os produtos, escolha o pagamento e conclua.", caminho: "Menu lateral › Comercial › Pedidos de venda", passos: ["Toque nos produtos para pôr no carrinho.", "Escolha o cliente e a forma de pagamento.", "Conclua e use “Recibo” para imprimir ou enviar."], palavras: ["venda", "vender", "balcão", "caixa", "pedido"] },

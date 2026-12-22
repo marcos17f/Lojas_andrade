@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl } from "@/lib/datas";
-import type { ArtigoLoja, EstoqueLinha, FinalidadeMidia, MidiaLoja, PrecoLoja, RegraVagaLoja, Servico, UnidadeLoja } from "@/lib/tipos";
+import type { ArtigoLoja, FinalidadeMidia, MidiaLoja, PrecoLoja, RegraVagaLoja, Servico, UnidadeLoja } from "@/lib/tipos";
 import { Aviso, Campo, Carregando, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
 
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
@@ -266,69 +266,6 @@ function Midias() {
 
 // ---------- Estoque ----------
 
-function Estoque() {
-  const carregar = useCallback(async () => ({ produtos: await api.produtos(), lojas: await api.unidades(), linhas: await api.estoque() }), []);
-  const { dados, erro, recarregar } = useCarregar(carregar);
-  const [falha, setFalha] = useState("");
-  const [ok, setOk] = useState("");
-  if (!dados) return <Carregando erro={erro} />;
-  const quantidade = (produtoId: number, unidadeId: number) => dados.linhas.find((l: EstoqueLinha) => l.produtoId === produtoId && l.unidadeId === unidadeId)?.quantidade;
-  async function gravar(produtoId: number, unidadeId: number, texto: string) {
-    setFalha("");
-    setOk("");
-    const q = Number(texto);
-    if (texto.trim() === "" || !Number.isInteger(q) || q < 0) return setFalha("Informe uma quantidade inteira, a partir de 0.");
-    try {
-      await api.definirEstoque({ produtoId, unidadeId, quantidade: q });
-      setOk("Estoque salvo.");
-      recarregar();
-    } catch (x) {
-      setFalha(msgErro(x));
-    }
-  }
-  return (
-    <Painel titulo="Estoque por loja">
-      <p className="text-sm text-ink/70">A agente só diz que tem o produto se houver quantidade aqui. Produto sem número conta como “sem estoque confirmado”: ela chama alguém da equipe para confirmar.</p>
-      <Aviso texto={falha} />
-      <Aviso tipo="ok" texto={ok} />
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[480px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-line">
-              <th className="py-2 pr-3">Produto</th>
-              {dados.lojas.map((l) => <th key={l.id} className="py-2 pr-3">{l.nome}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {dados.produtos.map((p) => (
-              <tr key={p.id} className="border-b border-line/60">
-                <td className="py-2 pr-3 font-bold">{p.nome}</td>
-                {dados.lojas.map((l) => (
-                  <td key={l.id} className="py-1 pr-3">
-                    <input
-                      aria-label={`Estoque de ${p.nome} em ${l.nome}`}
-                      className="min-h-11 w-24 rounded-xl border border-line bg-white px-3"
-                      type="number"
-                      min={0}
-                      defaultValue={quantidade(p.id, l.id!) ?? ""}
-                      placeholder="—"
-                      onBlur={(e) => {
-                        const atual = quantidade(p.id, l.id!);
-                        if (e.target.value !== String(atual ?? "")) void gravar(p.id, l.id!, e.target.value);
-                      }}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {dados.lojas.length === 0 && <p className="text-sm text-ink/70">Cadastre as lojas primeiro.</p>}
-    </Painel>
-  );
-}
-
 const SERVICO_VAZIO: Servico = { nome: "", preco: 0, prazoDias: 1, garantiaDias: 90, ativo: true };
 
 /** Mão de obra usada nos orçamentos das OS (spec 006). */
@@ -384,7 +321,6 @@ const SECOES = [
   { id: "servicos", nome: "Serviços" },
   { id: "base", nome: "Base técnica" },
   { id: "midias", nome: "Mídias" },
-  { id: "estoque", nome: "Estoque" },
 ] as const;
 
 /** Tudo que a agente consulta para nunca inventar nada. Só o dono. */
@@ -405,7 +341,6 @@ export function Cadastros() {
       {secao === "servicos" && <Servicos />}
       {secao === "base" && <BaseTecnica />}
       {secao === "midias" && <Midias />}
-      {secao === "estoque" && <Estoque />}
     </div>
   );
 }
