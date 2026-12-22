@@ -30,7 +30,7 @@ const PERMITIDAS: Record<Papel, string[] | "todas"> = {
   TECNICO: ["ordens", "clientes", "lembretes"],
   ATENDENTE: ["ordens", "chat", "atendimentos", "venda", "clientes", "produtos", "lembretes", "campanhas"],
 };
-const ABA_INICIAL: Record<Papel, string> = { DONO: "atendimentos", ATENDENTE: "atendimentos", TECNICO: "ordens" };
+const ABA_INICIAL: Record<Papel, string> = { DONO: "inicio", ATENDENTE: "atendimentos", TECNICO: "ordens" };
 const PERFIS_DEMO: { login: string; rotulo: string }[] = [
   { login: "dono", rotulo: "Dono" },
   { login: "carlos", rotulo: "Técnico" },
