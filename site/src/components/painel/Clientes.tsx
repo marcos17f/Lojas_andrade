@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { formatarData, formatarTelefone } from "@/lib/datas";
 import type { Aparelho, Cliente, ClienteEntrada, Garantia } from "@/lib/tipos";
+import { ComoUsar } from "./Ajuda";
 import { Aviso, ChipGarantia, Carregando, inputCls, msgErro, useCarregar } from "./ui";
 
 const ORIGENS = ["WhatsApp", "Instagram", "Indicação", "Loja física", "Anúncio", "Site", "Cadastro manual"];
@@ -256,6 +257,7 @@ export function Clientes() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ComoUsar aba="clientes" acao={() => setEditando({ inicial: vazio("CLIENTE") })} />
           <button className="btn btn-line" onClick={exportar}>⇩ Exportar</button>
           <button className="btn btn-line" onClick={() => setEditando({ inicial: vazio("FORNECEDOR") })}><Truck size={16} aria-hidden /> Novo fornecedor</button>
           <button className="btn btn-blue" onClick={() => setEditando({ inicial: vazio("CLIENTE") })}><UserPlus size={16} aria-hidden /> Novo cliente</button>

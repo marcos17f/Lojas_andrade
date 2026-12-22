@@ -1,0 +1,83 @@
+/** Base de ajuda do painel: perguntas por tela (aba), com caminho no menu, passos e observações. Texto próprio do MarcosLab CRM. */
+export type Resposta = { pergunta: string; resumo: string; caminho: string; passos: string[]; notas?: string[]; palavras: string[] };
+export type GuiaTela = { titulo: string; descricao: string; passos: [string, string, string]; acao?: string };
+
+export const NOME_TELA: Record<string, string> = {
+  inicio: "Dashboard", atendimentos: "CRM", leads: "Leads", clientes: "Clientes e fornecedores", produtos: "Produtos/Serviços",
+  cadastros: "Estoque e cadastros", venda: "Pedidos de venda", ordens: "Ordens de serviço", chat: "WhatsApp", campanhas: "Disparos e Programações",
+  lembretes: "Tarefas", agente: "Automações (agente de IA)", financeiro: "Financeiro", equipe: "Equipe", whatsapp: "Integrações", config: "Configurações",
+};
+
+export const GUIAS: Record<string, GuiaTela> = {
+  inicio: { titulo: "Dashboard", descricao: "O resumo da loja: vendas, funil, financeiro, WhatsApp e o seu dia.", passos: ["Escolha a aba: Comercial, Financeiro, WhatsApp, Base e rotina ou Meu dia.", "Clique no rodapé de um cartão para abrir a tela daquele número.", "Use “Atualizar” para trazer os números mais recentes."] },
+  atendimentos: { titulo: "CRM e funil", descricao: "Cada conversa do WhatsApp vira uma oportunidade que anda pelas etapas do funil.", passos: ["Arraste o cartão para a etapa certa ou use “Mover para”.", "Clique em “Conversa” para responder e ver o que a IA já falou.", "Use os cartões do topo para achar quem precisa de atenção."], acao: "Nova oportunidade" },
+  leads: { titulo: "Leads", descricao: "Guarde e qualifique os contatos interessados antes de virarem clientes.", passos: ["Cadastre um lead ou deixe a IA trazer pelo WhatsApp.", "Defina o responsável, a prioridade e a próxima ação.", "Acompanhe os retornos atrasados pelos cartões do topo."], acao: "Criar meu primeiro lead" },
+  clientes: { titulo: "Clientes e fornecedores", descricao: "Cadastro completo de quem compra e de quem fornece, com aparelhos e garantias.", passos: ["Clique em “Novo cliente” ou “Novo fornecedor”.", "Preencha as etapas que precisar; só o nome é obrigatório.", "Marque o próximo contato para não perder o retorno."], acao: "Novo cliente" },
+  produtos: { titulo: "Produtos/Serviços", descricao: "Os produtos que a loja vende, com preço e categoria.", passos: ["Cadastre o produto com nome, categoria e preço.", "Marque “publicado” para aparecer no site.", "Os serviços de mão de obra ficam em Estoque › Serviços."] },
+  cadastros: { titulo: "Estoque e cadastros", descricao: "Lojas e horários, preços, serviços, base técnica, mídias e estoque por loja.", passos: ["Escolha a seção no topo da tela.", "Mantenha horários e preços certos: a IA responde com eles.", "Ajuste a quantidade de cada produto por loja em “Estoque”."] },
+  venda: { titulo: "Pedidos de venda", descricao: "Venda no balcão: escolha os produtos, a forma de pagamento e gere o recibo.", passos: ["Toque nos produtos para adicionar ao carrinho.", "Escolha o cliente (obrigatório quando tem garantia) e a forma de pagamento.", "Conclua e imprima ou envie o recibo pelo WhatsApp."] },
+  ordens: { titulo: "Ordens de serviço", descricao: "Do orçamento à retirada: fotos, opções de orçamento, aprovação pelo celular e recibo.", passos: ["Abra a OS com cliente, aparelho e defeito.", "Monte o orçamento com opções e envie o link para o cliente aprovar.", "Marque “Pronto”, entregue com a forma de pagamento e gere o recibo."], acao: "Nova OS" },
+  chat: { titulo: "WhatsApp", descricao: "Todas as conversas da loja; a IA responde e a equipe pode responder junto.", passos: ["Escolha a conversa na lista da esquerda.", "Leia o histórico e responda pelo campo de baixo.", "Use “Não lidas” para ver quem está esperando."] },
+  campanhas: { titulo: "Disparos e Programações", descricao: "Mensagens para vários clientes de uma vez, só para quem aceitou receber.", passos: ["Escreva o título e o texto da campanha.", "Confira quem vai receber (só quem deu consentimento).", "Envie e acompanhe pelo WhatsApp."] },
+  lembretes: { titulo: "Tarefas", descricao: "Os avisos do dia: garantias perto de vencer para avisar o cliente.", passos: ["Veja a lista de garantias que vencem em breve.", "Abra a mensagem pronta no WhatsApp.", "Marque como enviado para não repetir."] },
+  agente: { titulo: "Automações (agente de IA)", descricao: "A IA que atende o WhatsApp da loja: modo, nome e o histórico do que ela fez.", passos: ["Deixe a agente ativa e escolha o modo (automático responde sozinho).", "Veja, conversa por conversa, o que ela entendeu e respondeu.", "Mantenha horários, preços e estoque certos nos cadastros."] },
+  financeiro: { titulo: "Financeiro", descricao: "Entradas e saídas do mês; vendas e OS entregues entram sozinhas.", passos: ["Escolha o mês.", "Lance as despesas à mão (saídas).", "Confira o saldo no resumo."] },
+  equipe: { titulo: "Equipe", descricao: "Quem usa o painel e o que cada um pode ver.", passos: ["Crie o usuário com nome, login e senha.", "Escolha o perfil: dono, balcão ou técnico.", "Desative quem saiu da loja."] },
+  whatsapp: { titulo: "Integrações", descricao: "A conexão do WhatsApp da loja por QR code.", passos: ["Clique em “Gerar QR Code”.", "No celular da loja: Aparelhos conectados › Conectar um aparelho.", "Aponte a câmera para o QR; o selo fica verde quando conectar."] },
+  config: { titulo: "Configurações", descricao: "Dados da empresa, garantias por categoria e as condições da OS.", passos: ["Preencha nome, endereço e WhatsApp da loja.", "Ajuste os dias de aviso de garantia.", "Edite as condições que aparecem na OS e no link do cliente."] },
+};
+
+export const RESPOSTAS: Record<string, Resposta[]> = {
+  leads: [
+    { pergunta: "Como cadastrar um lead?", resumo: "Em Leads, clique em “Novo lead”.", caminho: "Menu lateral › Comercial › Leads", passos: ["Clique em “Novo lead”.", "Preencha o nome do cliente, o WhatsApp e a etapa do funil.", "Complete o que tiver: prioridade, responsável, origem, valor e próxima ação.", "Clique em “Criar lead”."], notas: ["O lead também aparece no CRM, na etapa escolhida."], palavras: ["cadastrar", "novo", "criar", "lead"] },
+    { pergunta: "Como marcar um retorno?", resumo: "Use o campo “Retorno” no cadastro do lead.", caminho: "Menu lateral › Comercial › Leads", passos: ["Abra o lead ou crie um novo.", "Em “Oportunidade”, preencha “Retorno” e “Próxima ação”.", "Quando a data passar, ele entra em “Retornos atrasados”."], palavras: ["retorno", "lembrar", "data", "atrasado"] },
+    { pergunta: "Como exportar os leads?", resumo: "Clique em “Exportar” no topo da tela.", caminho: "Menu lateral › Comercial › Leads", passos: ["Aplique os filtros, se quiser.", "Clique em “Exportar”.", "Abra a planilha (CSV) no Excel ou Google Planilhas."], palavras: ["exportar", "planilha", "excel", "csv"] },
+  ],
+  atendimentos: [
+    { pergunta: "Como mover uma oportunidade de etapa?", resumo: "Arraste o cartão ou use “Mover para”.", caminho: "Menu lateral › Principal › CRM", passos: ["Encontre o cartão no funil.", "Arraste para a coluna certa.", "Ou abra a conversa e troque a “Etapa”."], palavras: ["mover", "etapa", "arrastar", "coluna"] },
+    { pergunta: "Como criar uma etapa nova?", resumo: "Use “Nova etapa” ou “Configurar funil”.", caminho: "Menu lateral › Principal › CRM", passos: ["Clique em “Nova etapa”.", "Dê um nome, uma cor e uma explicação.", "Salve; a coluna aparece no fim do funil."], palavras: ["etapa", "coluna", "funil", "configurar"] },
+    { pergunta: "O que é “Aguardando a equipe”?", resumo: "A IA atendeu, mas pediu apoio de alguém da loja.", caminho: "Menu lateral › Principal › CRM", passos: ["Clique no cartão “Aguardando a equipe”.", "Abra a conversa e veja o motivo no histórico.", "Responda; a IA continua atendendo junto."], palavras: ["aguardando", "equipe", "humano", "ajuda"] },
+  ],
+  ordens: [
+    { pergunta: "Como abrir uma ordem de serviço?", resumo: "Em Ordens de serviço, clique em “+ Nova OS”.", caminho: "Menu lateral › Comercial › Ordens de serviço", passos: ["Clique em “+ Nova OS”.", "Busque o cliente e escolha o aparelho (ou cadastre um novo).", "Descreva o defeito e clique em “Abrir ordem”.", "A OS abre na página inteira para fotos e orçamento."], palavras: ["abrir", "nova", "os", "ordem"] },
+    { pergunta: "Como mandar o orçamento para o cliente aprovar?", resumo: "Monte as opções e clique em “Salvar e enviar para aprovação”.", caminho: "Ordens de serviço › abrir a OS › Orçamento com opções", passos: ["Monte uma ou mais opções com peças e serviços.", "Clique em “Salvar e enviar para aprovação”.", "O cliente recebe o link pelo WhatsApp, escolhe e aprova pelo celular."], notas: ["Se ele responder no balcão, use “Aprovou a opção…”."], palavras: ["orçamento", "aprovar", "enviar", "link", "cliente"] },
+    { pergunta: "Como entregar e gerar o recibo?", resumo: "Marque “Pronto” e depois “Entregar e gerar recibo”.", caminho: "Ordens de serviço › abrir a OS", passos: ["Com a OS aprovada, mova para “Pronto” (o cliente é avisado).", "Na retirada, escolha a forma de pagamento.", "Clique em “Entregar e gerar recibo” e imprima ou envie pelo WhatsApp."], notas: ["As peças saem do estoque e a entrada vai para o Financeiro."], palavras: ["entregar", "recibo", "pagamento", "retirada", "pronto"] },
+  ],
+  clientes: [
+    { pergunta: "Como cadastrar um cliente?", resumo: "Clique em “Novo cliente” e preencha as etapas.", caminho: "Menu lateral › Comercial › Clientes / Fornecedores", passos: ["Clique em “Novo cliente”.", "Preencha o nome (obrigatório) e o que mais tiver.", "Avance pelas etapas ou clique em “Salvar”."], palavras: ["cliente", "cadastrar", "novo"] },
+    { pergunta: "Como ver os aniversariantes do mês?", resumo: "Use o botão “Aniversariantes do mês”.", caminho: "Menu lateral › Comercial › Clientes / Fornecedores", passos: ["Cadastre a data de nascimento do cliente.", "Clique em “Aniversariantes do mês” nos filtros.", "Mande uma mensagem pelo WhatsApp."], palavras: ["aniversário", "aniversariante", "nascimento"] },
+  ],
+  whatsapp: [
+    { pergunta: "Como conectar o WhatsApp da loja?", resumo: "Gere o QR code e leia com o celular da loja.", caminho: "Menu lateral › Sistema › Integrações", passos: ["Clique em “Gerar QR Code”.", "No celular: Configurações › Aparelhos conectados › Conectar um aparelho.", "Aponte a câmera para o QR e aguarde o selo verde."], notas: ["Se o sino avisar “WhatsApp exige atenção”, repita estes passos."], palavras: ["whatsapp", "conectar", "qr", "desconectado"] },
+  ],
+  agente: [
+    { pergunta: "Como deixar a IA respondendo sozinha?", resumo: "Ative a agente no modo Automático.", caminho: "Menu lateral › Operação › Automações", passos: ["Marque a agente como ativa.", "Escolha o modo “Automático”.", "Salve; ela passa a responder todas as conversas."], notas: ["Ela nunca pausa; a equipe pode responder junto."], palavras: ["ia", "agente", "automático", "responder", "sozinha"] },
+  ],
+  venda: [
+    { pergunta: "Como fazer uma venda no balcão?", resumo: "Adicione os produtos, escolha o pagamento e conclua.", caminho: "Menu lateral › Comercial › Pedidos de venda", passos: ["Toque nos produtos para pôr no carrinho.", "Escolha o cliente e a forma de pagamento.", "Conclua e use “Recibo” para imprimir ou enviar."], palavras: ["venda", "vender", "balcão", "caixa", "pedido"] },
+  ],
+  financeiro: [
+    { pergunta: "Como lançar uma despesa?", resumo: "Use o formulário de lançamento como saída.", caminho: "Menu lateral › Gestão › Financeiro", passos: ["Escolha “Saída”.", "Preencha descrição, valor e data.", "Salve; o saldo do mês é atualizado."], palavras: ["despesa", "saída", "lançar", "pagar"] },
+  ],
+};
+
+/** Respostas que valem em qualquer tela. */
+export const GERAIS: Resposta[] = [
+  { pergunta: "Como mudar para o tema escuro?", resumo: "Clique na lua na barra do topo.", caminho: "Barra do topo › ícone da lua", passos: ["Clique na lua ao lado do sino.", "Para voltar, clique no sol."], palavras: ["tema", "escuro", "claro", "lua"] },
+  { pergunta: "Como achar uma tela ou um cliente rápido?", resumo: "Use a busca global (Ctrl + K).", caminho: "Barra do topo › Buscar", passos: ["Aperte Ctrl + K ou clique na busca.", "Digite o nome da tela, do cliente ou o número da OS.", "Clique no resultado."], palavras: ["buscar", "achar", "procurar", "pesquisa", "ctrl"] },
+];
+
+/** Procura a resposta mais parecida com a dúvida escrita (palavras em comum), primeiro na tela atual. */
+export function procurar(texto: string, aba: string): Resposta | null {
+  const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const termos = norm(texto).split(/\W+/).filter((w) => w.length >= 3);
+  if (!termos.length) return null;
+  const todas = [...(RESPOSTAS[aba] ?? []), ...GERAIS, ...Object.entries(RESPOSTAS).filter(([k]) => k !== aba).flatMap(([, v]) => v)];
+  let melhor: { r: Resposta; pontos: number } | null = null;
+  for (const r of todas) {
+    const alvo = norm([r.pergunta, r.resumo, ...r.palavras].join(" "));
+    const pontos = termos.filter((t) => alvo.includes(t)).length;
+    if (pontos > 0 && (!melhor || pontos > melhor.pontos)) melhor = { r, pontos };
+  }
+  return melhor?.r ?? null;
+}

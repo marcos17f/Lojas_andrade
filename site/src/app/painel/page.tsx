@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AgenteIA } from "@/components/painel/AgenteIA";
 import { Kanban } from "@/components/painel/Kanban";
 import { Barra } from "@/components/painel/Barra";
+import { Ajuda } from "@/components/painel/Ajuda";
 import { MarcaMarcosLab } from "@/components/painel/MarcaMarcosLab";
 import { Topo, useTemaPainel } from "@/components/painel/Topo";
 import { Cadastros } from "@/components/painel/Cadastros";
@@ -350,6 +351,7 @@ export default function PaginaPainel() {
         {aba === "equipe" && <Equipe />}
         {aba === "config" && <Configuracoes />}
       </main>
+      <Ajuda aba={aba} />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, formatarData, mesAtual } from "@/lib/datas";
 import type { CardKanban, IndicadoresAssistencia, Lancamento, Lembrete, Metricas, Ordem, Quadro, Usuario } from "@/lib/tipos";
+import { ComoUsar } from "./Ajuda";
 import { Carregando, useCarregar } from "./ui";
 
 type Aba = "comercial" | "financeiro" | "whatsapp" | "base" | "pessoal";
@@ -120,7 +121,10 @@ export function Inicio({ irPara }: { irPara: (aba: string) => void }) {
             <p className="text-sm text-gray-500">Resultados, oportunidades e próximos passos.</p>
           </div>
         </div>
-        <button className="btn btn-line !min-h-10 !text-sm" onClick={recarregar}><RefreshCw size={14} className="mr-1 inline" /> Atualizar</button>
+        <div className="flex gap-2">
+          <ComoUsar aba="inicio" />
+          <button className="btn btn-line !min-h-10 !text-sm" onClick={recarregar}><RefreshCw size={14} className="mr-1 inline" /> Atualizar</button>
+        </div>
       </div>
       <nav role="tablist" aria-label="Painéis do dashboard" className="flex gap-5 overflow-x-auto border-b border-line">
         {ABAS.map((a) => (

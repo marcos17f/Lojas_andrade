@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, formatarTelefone } from "@/lib/datas";
 import type { CardKanban, ColunaKanban, FunilKanban, Quadro, TagKanban, Usuario } from "@/lib/tipos";
+import { ComoUsar } from "./Ajuda";
 import { Conversa, Etiqueta, desde } from "./Atendimentos";
 import { Aviso, Campo, Carregando, inputCls, msgErro } from "./ui";
 
@@ -512,6 +513,7 @@ export function Kanban() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ComoUsar aba="atendimentos" acao={() => setModal("card")} />
           <button onClick={() => setModal("coluna")} className="btn btn-line"><Workflow size={16} aria-hidden /> Configurar funil</button>
           <button onClick={() => setModal("funil")} className="btn btn-line">+ Novo funil <span className="text-xs text-gray-500">{funis.length}/15</span></button>
           <button onClick={exportar} className="btn btn-line">⇩ Exportar</button>

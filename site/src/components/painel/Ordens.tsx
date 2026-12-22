@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl } from "@/lib/datas";
 import { NOME_STATUS, type Aparelho, type Cliente, type Ordem, type StatusOrdem, type UnidadeLoja } from "@/lib/tipos";
+import { ComoUsar } from "./Ajuda";
 import { OrdemPagina } from "./OrdemPagina";
 import { Aviso, Campo, Carregando, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
 
@@ -298,6 +299,7 @@ export function Ordens() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ComoUsar aba="ordens" acao={() => setNova(true)} />
           <button className="btn btn-line !min-h-10 !text-sm" onClick={recarregar}>↻ Atualizar</button>
           <button className="btn btn-line !min-h-10 !text-sm" onClick={exportar}>⇩ Exportar</button>
           <button className="btn btn-blue !min-h-10 !text-sm" onClick={() => setNova((v) => !v)}>+ Nova OS</button>

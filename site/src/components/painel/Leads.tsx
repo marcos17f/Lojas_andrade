@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, formatarTelefone } from "@/lib/datas";
 import type { CardKanban, Quadro, TagKanban } from "@/lib/tipos";
+import { ComoUsar } from "./Ajuda";
 import { Conversa, desde } from "./Atendimentos";
 import { Aviso, Carregando, inputCls, msgErro, useCarregar } from "./ui";
 
@@ -213,6 +214,7 @@ export function Leads() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ComoUsar aba="leads" acao={() => setNovo(true)} />
           <button className="btn btn-line" onClick={exportar}>⇩ Exportar</button>
           <button className="btn btn-blue" onClick={() => setNovo(true)}><UserPlus size={16} aria-hidden /> Novo lead</button>
         </div>
