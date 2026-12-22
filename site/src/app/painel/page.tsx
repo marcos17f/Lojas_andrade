@@ -23,6 +23,7 @@ import { Produtos } from "@/components/painel/Produtos";
 import { Pedidos } from "@/components/painel/Pedidos";
 import { Relatorios } from "@/components/painel/Relatorios";
 import { Suporte } from "@/components/painel/Suporte";
+import { Producao } from "@/components/painel/Producao";
 import { Estoque } from "@/components/painel/Estoque";
 import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
@@ -32,8 +33,8 @@ import type { Papel, Usuario } from "@/lib/tipos";
 // Dono vê tudo; técnico fica na bancada; atendente cuida do balcão e do atendimento e não vê dinheiro nem equipe
 const PERMITIDAS: Record<Papel, string[] | "todas"> = {
   DONO: "todas",
-  TECNICO: ["ordens", "clientes", "lembretes", "suporte"],
-  ATENDENTE: ["ordens", "chat", "leads", "atendimentos", "venda", "clientes", "produtos", "estoque", "lembretes", "campanhas", "suporte"],
+  TECNICO: ["ordens", "producao", "clientes", "lembretes", "suporte"],
+  ATENDENTE: ["ordens", "producao", "chat", "leads", "atendimentos", "venda", "clientes", "produtos", "estoque", "lembretes", "campanhas", "suporte"],
 };
 const ABA_INICIAL: Record<Papel, string> = { DONO: "inicio", ATENDENTE: "atendimentos", TECNICO: "ordens" };
 const PERFIS_DEMO: { login: string; rotulo: string }[] = [
@@ -355,6 +356,7 @@ export default function PaginaPainel() {
         {aba === "config" && <Configuracoes />}
         {aba === "relatorios" && <Relatorios />}
         {aba === "suporte" && <Suporte irPara={setAba} />}
+        {aba === "producao" && <Producao />}
       </main>
       <Ajuda aba={aba} />
       </div>
