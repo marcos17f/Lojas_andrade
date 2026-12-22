@@ -228,6 +228,11 @@ export type Campanha = {
   id: number; titulo: string; texto: string; criadaEm: string; agendadaPara: string | null; destinatarios: number;
   pendentes: number; enviados: number; falhas: number; cancelados: number;
 };
+export type Tarefa = {
+  id: number; titulo: string; descricao: string | null; tipo: string; prioridade: string; responsavel: string | null; prazo: string | null;
+  clienteId: number | null; clienteNome: string | null; concluida: boolean; concluidaEm: string | null; criadaPor: string | null; criadaEm: string;
+};
+export type TarefaEntrada = { titulo: string; descricao?: string | null; tipo: string; prioridade: string; responsavel?: string | null; prazo?: string | null; clienteId?: number | null };
 export type DestinatarioDisparo = { clienteId: number; nome: string | null; status: "PENDENTE" | "ENVIADO" | "CANCELADO" | "FALHOU"; executarEm: string; executadoEm: string | null; detalhe: string | null };
 
 // ---- Atendimentos (CRM Kanban) ----

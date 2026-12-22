@@ -24,6 +24,7 @@ import {
   type Usuario,
   type Campanha,
   type DestinatarioDisparo,
+  type Tarefa,
   type ArtigoLoja,
   type CardKanban,
   type FunilKanban,
@@ -135,6 +136,7 @@ const equipeDemo: Usuario[] = [
 ];
 const camps: Campanha[] = [];
 const destDemo = new Map<number, DestinatarioDisparo[]>();
+const tarefasDemo: Tarefa[] = [];
 let atual = equipeDemo[0];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
@@ -692,6 +694,24 @@ export const demo: Dados = {
     return { ...nova };
   },
   destinatariosCampanha: async (id) => structuredClone(destDemo.get(id) ?? []),
+  tarefas: async (concluidas) => structuredClone(tarefasDemo.filter((t) => t.concluida === !!concluidas)),
+  async salvarTarefa({ id, ...t }) {
+    const clienteNome = clis.find((c) => c.id === t.clienteId)?.nome ?? null;
+    const atual = tarefasDemo.find((x) => x.id === id);
+    const nova: Tarefa = { ...(atual ?? { id: novoId(), concluida: false, concluidaEm: null, criadaPor: "dono", criadaEm: new Date().toISOString() }),
+      titulo: t.titulo, descricao: t.descricao ?? null, tipo: t.tipo, prioridade: t.prioridade, responsavel: t.responsavel ?? null, prazo: t.prazo ?? null, clienteId: t.clienteId ?? null, clienteNome };
+    if (atual) Object.assign(atual, nova); else tarefasDemo.push(nova);
+    return structuredClone(nova);
+  },
+  async concluirTarefa(id, feita) {
+    const t = tarefasDemo.find((x) => x.id === id)!;
+    t.concluida = feita;
+    t.concluidaEm = feita ? new Date().toISOString() : null;
+    return structuredClone(t);
+  },
+  async excluirTarefa(id) {
+    tarefasDemo.splice(tarefasDemo.findIndex((x) => x.id === id), 1);
+  },
   async cancelarCampanha(id) {
     return { ...camps.find((x) => x.id === id)! };
   },

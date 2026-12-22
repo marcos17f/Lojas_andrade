@@ -18,7 +18,7 @@ import { Configuracoes } from "@/components/painel/Configuracoes";
 import { Equipe, NOME_PAPEL } from "@/components/painel/Equipe";
 import { Financeiro } from "@/components/painel/Financeiro";
 import { Inicio } from "@/components/painel/Inicio";
-import { Lembretes } from "@/components/painel/Lembretes";
+import { Tarefas } from "@/components/painel/Tarefas";
 import { Ordens } from "@/components/painel/Ordens";
 import { Produtos } from "@/components/painel/Produtos";
 import { Pedidos } from "@/components/painel/Pedidos";
@@ -347,7 +347,7 @@ export default function PaginaPainel() {
         {aba === "clientes" && <Clientes />}
         {aba === "produtos" && <Produtos />}
         {aba === "estoque" && <Estoque irPara={setAba} />}
-        {aba === "lembretes" && <Lembretes />}
+        {aba === "lembretes" && <Tarefas />}
         {aba === "campanhas" && <Campanhas />}
         {aba === "financeiro" && <Financeiro />}
         {aba === "equipe" && <Equipe />}

@@ -18,6 +18,8 @@ import type {
   StatusOrdem,
   Campanha,
   DestinatarioDisparo,
+  Tarefa,
+  TarefaEntrada,
   ArtigoLoja,
   CardKanban,
   ConfigAgente,
@@ -92,6 +94,10 @@ export interface Dados {
   campanhas(): Promise<Campanha[]>;
   criarCampanha(c: { titulo: string; texto: string; clienteIds: number[]; agendarPara?: string | null }): Promise<Campanha>;
   destinatariosCampanha(id: number): Promise<DestinatarioDisparo[]>;
+  tarefas(concluidas?: boolean): Promise<Tarefa[]>;
+  salvarTarefa(t: TarefaEntrada & { id?: number }): Promise<Tarefa>;
+  concluirTarefa(id: number, feita: boolean): Promise<Tarefa>;
+  excluirTarefa(id: number): Promise<void>;
   cancelarCampanha(id: number): Promise<Campanha>;
   // Atendimentos (CRM Kanban)
   funis(): Promise<FunilKanban[]>;
