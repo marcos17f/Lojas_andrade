@@ -7,6 +7,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -83,6 +84,11 @@ public class Erros {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail integridade(DataIntegrityViolationException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Os dados mudaram enquanto você salvava. Recarregue a página e tente de novo.");
+    }
+
+    @ExceptionHandler(DateTimeParseException.class)
+    public ProblemDetail dataInvalida(DateTimeParseException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Data ou período inválido.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

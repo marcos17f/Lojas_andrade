@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -65,6 +66,15 @@ public class ClienteController {
         return d.isEmpty() ? null : d;
     }
 
+    /** Telefone obrigatório com DDD (10 a 15 dígitos, aceitando ou não DDI 55). */
+    public static String validarTelefoneComDdd(String telefone) {
+        String d = normalizarTelefone(telefone);
+        if (d == null || d.length() < 10 || d.length() > 15) {
+            throw new Erros.Validacao(Map.of("whatsapp", "Informe o telefone com DDD."));
+        }
+        return d;
+    }
+
     /** O mesmo número com ou sem o 55 do Brasil é o mesmo telefone. */
     public static Set<String> variantesDoTelefone(String digitos) {
         String outra = digitos.startsWith("55") && digitos.length() >= 12 ? digitos.substring(2) : "55" + digitos;
@@ -76,7 +86,7 @@ public class ClienteController {
     public ClienteDto criar(@Valid @RequestBody ClienteDto d) {
         Cliente c = new Cliente();
         c.setNome(d.nome().trim());
-        c.setWhatsapp(normalizarTelefone(d.whatsapp()));
+        c.setWhatsapp(d.whatsapp() == null || d.whatsapp().isBlank() ? null : validarTelefoneComDdd(d.whatsapp()));
         c.setConsentimento(d.consentimento());
         return ClienteDto.de(clientes.save(c));
     }

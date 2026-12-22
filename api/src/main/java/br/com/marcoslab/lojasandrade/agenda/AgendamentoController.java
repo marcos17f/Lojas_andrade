@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** Vagas livres e agendamentos de diagnóstico. Agendar reserva a vaga e já abre o rascunho da OS. */
 @RestController
@@ -34,6 +37,8 @@ public class AgendamentoController {
         List<Agendamento> ativosNoDia(@Param("unidade") Long unidade, @Param("de") LocalDateTime de, @Param("ate") LocalDateTime ate);
 
         List<Agendamento> findByEstadoOrderByInicio(String estado);
+
+        Optional<Agendamento> findByOrdemId(Long ordemId);
     }
 
     public record NovoAgendamento(@NotNull Long unidadeId, @NotBlank String nome, @NotBlank String whatsapp, String marca,
@@ -76,7 +81,12 @@ public class AgendamentoController {
 
     @GetMapping("/api/agendamentos")
     public List<AgendamentoDto> listar() {
-        return agendamentos.findByEstadoOrderByInicio(Estado.AGENDADO.name()).stream().map(this::dto).toList();
+        List<Agendamento> lista = agendamentos.findByEstadoOrderByInicio(Estado.AGENDADO.name());
+        if (lista.isEmpty()) return List.of();
+        Map<Long, String> numeros = ordens.findAllById(lista.stream().map(Agendamento::getOrdemId).distinct().toList())
+                .stream().collect(Collectors.toMap(OrdemServico::getId, OrdemServico::getNumero));
+        return lista.stream().map(a -> new AgendamentoDto(a.getId(), a.getUnidadeId(), a.getClienteId(), a.getAparelhoId(), a.getOrdemId(),
+                numeros.get(a.getOrdemId()), a.getDefeito(), a.getInicio(), a.getEstado())).toList();
     }
 
     @PostMapping("/api/agendamentos")

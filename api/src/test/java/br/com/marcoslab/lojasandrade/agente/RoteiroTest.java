@@ -582,4 +582,21 @@ class RoteiroTest {
         Set<String> vistos = new HashSet<>();
         assertTrue(vistos.add("ok"));
     }
+
+    @Test
+    void semUnidadeAtivaNaoLancaNpeEPassaParaEquipe() {
+        Fake f = new Fake() {
+            @Override
+            public List<UnidadeInfo> unidades() {
+                return List.of();
+            }
+        };
+        Sim s = new Sim(f, new Config("Lia", false, false));
+        s.e.passo = Passo.RESERVA_NOME;
+        s.e.unidadeId = 1L;
+        s.e.nome = "Maria";
+        Decisao d = s.diz("Maria");
+        assertEquals(Passo.HUMANO, s.e.passo);
+        assertEquals("sem unidade ativa", d.handoff());
+    }
 }

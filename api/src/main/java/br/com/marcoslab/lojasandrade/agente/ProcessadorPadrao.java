@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,6 +26,9 @@ import java.util.UUID;
  */
 @Component
 public class ProcessadorPadrao implements ProcessadorDeMidia {
+
+    /** Limite de 10 MB por mídia baixada da Meta para evitar esgotar a memória da JVM. */
+    private static final int MAX_MIDIA_BYTES = 10 * 1024 * 1024;
 
     private final Llm llm;
     private final MensagemRepository mensagens;
@@ -87,9 +91,17 @@ public class ProcessadorPadrao implements ProcessadorDeMidia {
                     .header("Authorization", "Bearer " + tokenMeta).GET().build(), HttpResponse.BodyHandlers.ofString());
             if (meta.statusCode() / 100 != 2) return Optional.empty();
             JsonNode n = json.readTree(meta.body());
-            HttpResponse<byte[]> arq = http.send(HttpRequest.newBuilder(URI.create(n.path("url").asText())).timeout(Duration.ofSeconds(30))
-                    .header("Authorization", "Bearer " + tokenMeta).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
-            return arq.statusCode() / 100 == 2 ? Optional.of(new Arquivo(arq.body(), n.path("mime_type").asText("application/octet-stream"))) : Optional.empty();
+            HttpResponse<InputStream> arq = http.send(HttpRequest.newBuilder(URI.create(n.path("url").asText())).timeout(Duration.ofSeconds(30))
+                    .header("Authorization", "Bearer " + tokenMeta).GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+            if (arq.statusCode() / 100 != 2) return Optional.empty();
+            long declarado = arq.headers().firstValueAsLong("content-length").orElse(-1L);
+            if (declarado > MAX_MIDIA_BYTES) return Optional.empty();
+            byte[] dados;
+            try (InputStream in = arq.body()) {
+                dados = lerLimitado(in, MAX_MIDIA_BYTES);
+            }
+            if (dados == null) return Optional.empty();
+            return Optional.of(new Arquivo(dados, n.path("mime_type").asText("application/octet-stream")));
         } catch (IOException e) {
             return Optional.empty();
         } catch (InterruptedException e) {
@@ -110,7 +122,8 @@ public class ProcessadorPadrao implements ProcessadorDeMidia {
                 ByteArrayOutputStream corpo = new ByteArrayOutputStream();
                 campo(corpo, limite, "model", transcricaoModelo);
                 campo(corpo, limite, "language", "pt");
-                corpo.write(("--" + limite + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.ogg\"\r\nContent-Type: " + a.tipoMime() + "\r\n\r\n")
+                String ext = extensaoAudio(a.tipoMime());
+                corpo.write(("--" + limite + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio." + ext + "\"\r\nContent-Type: " + a.tipoMime() + "\r\n\r\n")
                         .getBytes(StandardCharsets.UTF_8));
                 corpo.write(a.bytes());
                 corpo.write(("\r\n--" + limite + "--\r\n").getBytes(StandardCharsets.UTF_8));
@@ -127,6 +140,29 @@ public class ProcessadorPadrao implements ProcessadorDeMidia {
                 return Optional.<String>empty();
             }
         });
+    }
+
+    private static byte[] lerLimitado(InputStream in, int max) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int total = 0;
+        int n;
+        while ((n = in.read(buf)) >= 0) {
+            total += n;
+            if (total > max) return null;
+            out.write(buf, 0, n);
+        }
+        return out.toByteArray();
+    }
+
+    private static String extensaoAudio(String mime) {
+        if (mime == null) return "ogg";
+        String m = mime.toLowerCase();
+        if (m.contains("mp4") || m.contains("m4a")) return "m4a";
+        if (m.contains("mpeg") || m.contains("mp3")) return "mp3";
+        if (m.contains("wav")) return "wav";
+        if (m.contains("webm")) return "webm";
+        return "ogg";
     }
 
     private static void campo(ByteArrayOutputStream o, String limite, String nome, String valor) throws IOException {

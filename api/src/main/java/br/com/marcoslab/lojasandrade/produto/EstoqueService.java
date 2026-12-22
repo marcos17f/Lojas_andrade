@@ -1,7 +1,12 @@
 package br.com.marcoslab.lojasandrade.produto;
 
+import br.com.marcoslab.lojasandrade.erro.Erros;
 import br.com.marcoslab.lojasandrade.produto.ProdutoController.ProdutoRepository;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +25,10 @@ public class EstoqueService {
         List<EstoqueUnidade> findByProdutoId(Long produtoId);
 
         Optional<EstoqueUnidade> findByProdutoIdAndUnidadeId(Long produtoId, Long unidadeId);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select e from EstoqueUnidade e where e.produtoId = :produtoId and e.unidadeId = :unidadeId")
+        Optional<EstoqueUnidade> travar(@Param("produtoId") Long produtoId, @Param("unidadeId") Long unidadeId);
 
         List<EstoqueUnidade> findByUnidadeId(Long unidadeId);
     }
@@ -65,5 +74,18 @@ public class EstoqueService {
         EstoqueUnidade e = estoque.findByProdutoIdAndUnidadeId(produtoId, unidadeId).orElseGet(() -> new EstoqueUnidade(produtoId, unidadeId, 0));
         e.setQuantidade(quantidade);
         return estoque.save(e);
+    }
+
+    /** Se houver controle de estoque para o produto na unidade, trava a linha e abate a quantidade vendida. */
+    @Transactional
+    public void baixar(Long produtoId, Long unidadeId, int quantidade) {
+        if (unidadeId == null || quantidade <= 0) return;
+        estoque.travar(produtoId, unidadeId).ifPresent(e -> {
+            if (e.getQuantidade() < quantidade) {
+                throw new Erros.Conflito("Estoque insuficiente para a venda.");
+            }
+            e.setQuantidade(e.getQuantidade() - quantidade);
+            estoque.save(e);
+        });
     }
 }

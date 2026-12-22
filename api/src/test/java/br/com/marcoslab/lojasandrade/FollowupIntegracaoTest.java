@@ -273,12 +273,12 @@ class FollowupIntegracaoTest {
         for (JsonNode i : lido("/api/conversas/" + c + "/timeline")) if (i.path("texto").asText().contains("não apareceu")) alertou = true;
         assertTrue(alertou, "avisa a equipe para ligar");
 
-        // compareceu: a equipe já completou a OS (saiu de rascunho)
+        // compareceu: a equipe avançou a OS (saiu de rascunho automaticamente pela API)
         String g = "5589990020007";
         long c2 = reservar(g);
         var os = ordens.findAll().stream().filter(o -> o.isRascunho()).reduce((a, b) -> b).orElseThrow();
-        os.setRascunho(false);
-        ordens.save(os);
+        dono(put("/api/ordens/" + os.getId() + "/status"), "{\"status\":\"ORCAMENTO\"}").andExpect(status().isOk());
+        assertFalse(ordens.findById(os.getId()).orElseThrow().isRascunho(), "avançar a OS deve efetivar o rascunho");
         enviador.limpar();
         vencer(job(c2, FollowupJob.Tipo.NO_SHOW_15MIN, Status.PENDENTE));
         runner.executarVencidos();

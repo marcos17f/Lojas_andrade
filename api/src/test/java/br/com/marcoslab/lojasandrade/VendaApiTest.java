@@ -96,4 +96,24 @@ class VendaApiTest {
         long p = produto("Relógio Smart", "Relógio");
         postar("/api/vendas", "{\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":1}]}").andExpect(status().isBadRequest());
     }
+
+    @Test
+    void vendaComUnidadeBaixaEstoqueERecusaSemSaldo() throws Exception {
+        long u = criado("/api/unidades", "{\"nome\":\"Loja Venda Estoque\",\"endereco\":\"Rua E, 5\",\"ativa\":true}").get("id").asLong();
+        long p = produto("Cabo USB-C", "Película");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/estoque")
+                        .with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"produtoId\":" + p + ",\"unidadeId\":" + u + ",\"quantidade\":5}"))
+                .andExpect(status().isOk());
+
+        postar("/api/vendas", "{\"unidadeId\":" + u + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":2}]}")
+                .andExpect(status().isCreated());
+
+        JsonNode est = json.readTree(mvc.perform(get("/api/estoque?unidadeId=" + u).with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(3, est.get(0).get("quantidade").asInt());
+
+        postar("/api/vendas", "{\"unidadeId\":" + u + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":4}]}")
+                .andExpect(status().isConflict());
+    }
 }

@@ -285,7 +285,8 @@ public final class Roteiro {
         }
 
         if (trocouDeUnidade) {
-            out.add(Saida.texto("Combinado! Vamos de " + unidade(e, unidades).nome() + " então 😊", true));
+            UnidadeInfo u = unidade(e, unidades);
+            if (u != null) out.add(Saida.texto("Combinado! Vamos de " + u.nome() + " então 😊", true));
             if (e.passo == Passo.HORARIOS) return oferecerHorarios(e, f, unidades, out, acoes);
         }
 
@@ -456,6 +457,10 @@ public final class Roteiro {
         e.horarios = vagas.stream().map(LocalDateTime::toString).toList();
         LocalDateTime agora = f.agora();
         UnidadeInfo u = unidade(e, unidades);
+        if (u == null) {
+            e.passo = Passo.HUMANO;
+            return passarParaEquipe(e, "sem unidade ativa", "No momento não encontrei uma loja disponível. Vou pedir para a equipe te ajudar!", out);
+        }
         StringBuilder b = new StringBuilder("Prazer, " + e.nome + "! Na " + u.nome() + " tenho " + vagas.size() + (vagas.size() == 1 ? " horário livre:" : " horários livres:"));
         for (int i = 0; i < vagas.size(); i++) b.append('\n').append(i + 1).append(") ").append(quando(vagas.get(i), agora));
         out.add(Saida.texto(b.toString(), false));
@@ -520,11 +525,12 @@ public final class Roteiro {
 
     private static Decisao confirmar(Estado e, AgendadoInfo ag, LocalDateTime inicio, Ferramentas f, List<UnidadeInfo> unidades, List<Saida> out, List<Acao> acoes) {
         UnidadeInfo u = unidade(e, unidades);
+        String nomeLoja = u != null ? u.nome() : "loja";
         e.passo = Passo.HUMANO;
         e.agendamentoId = ag.agendamentoId();
         e.agendadoPara = inicio.toString();
         String quando = quando(inicio, f.agora());
-        out.add(Saida.texto("Agendado, " + e.nome + "! ✅ " + capitalizar(quando) + " na " + u.nome() + ". Sua ordem de serviço já está aberta: " + ag.numeroOs() + ".", false));
+        out.add(Saida.texto("Agendado, " + e.nome + "! ✅ " + capitalizar(quando) + " na " + nomeLoja + ". Sua ordem de serviço já está aberta: " + ag.numeroOs() + ".", false));
         out.add(Saida.texto("Vou te lembrar antes do horário, tá bom?", true));
 
         List<MidiaInfo> prova = f.provaSocial(e.unidadeId);
@@ -532,11 +538,13 @@ public final class Roteiro {
             out.add(Saida.texto("Olha o que nossos clientes falam da Lojas Andrade 👇", true));
             prova.forEach(m -> out.add(Saida.imagem(m.url(), m.legenda())));
         }
-        StringBuilder loc = new StringBuilder("📍 " + u.endereco());
-        if (u.referencia() != null) loc.append("\nReferência: ").append(u.referencia());
-        if (u.estacionamento() != null) loc.append("\nEstacionamento: ").append(u.estacionamento());
-        if (u.mapaUrl() != null) loc.append("\n🗺️ ").append(u.mapaUrl());
-        out.add(Saida.texto(loc.toString(), false));
+        if (u != null) {
+            StringBuilder loc = new StringBuilder("📍 " + u.endereco());
+            if (u.referencia() != null) loc.append("\nReferência: ").append(u.referencia());
+            if (u.estacionamento() != null) loc.append("\nEstacionamento: ").append(u.estacionamento());
+            if (u.mapaUrl() != null) loc.append("\n🗺️ ").append(u.mapaUrl());
+            out.add(Saida.texto(loc.toString(), false));
+        }
         f.mapa(e.unidadeId).forEach(m -> out.add(Saida.imagem(m.url(), m.legenda())));
         f.fachada(e.unidadeId).forEach(m -> out.add(Saida.imagem(m.url(), m.legenda() == null ? "Fachada da loja" : m.legenda())));
         out.add(Saida.texto("Fica bom pra você?", true));
@@ -548,8 +556,8 @@ public final class Roteiro {
         if (e.modelo != null) acoes.add(new Acao("CAMPO", "Modelo", e.modelo));
         acoes.add(new Acao("CAMPO", "Defeito", e.defeito));
         acoes.add(new Acao("CAMPO", "Data de agendamento", inicio.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
-        acoes.add(new Acao("CAMPO", "Loja", u.nome()));
-        acoes.add(new Acao("RESUMO", descricaoDoAparelho(e) + ": " + e.defeito + ". Diagnóstico gratuito agendado para " + quando + " na " + u.nome() + " (" + ag.numeroOs() + ").", null));
+        acoes.add(new Acao("CAMPO", "Loja", nomeLoja));
+        acoes.add(new Acao("RESUMO", descricaoDoAparelho(e) + ": " + e.defeito + ". Diagnóstico gratuito agendado para " + quando + " na " + nomeLoja + " (" + ag.numeroOs() + ").", null));
         return new Decisao(out, acoes, null, true);
     }
 
@@ -596,11 +604,21 @@ public final class Roteiro {
         return b.toString();
     }
 
+    private static LocalDateTime parseDataHora(String iso) {
+        if (iso == null || iso.isBlank()) return null;
+        try {
+            return LocalDateTime.parse(iso);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private static Decisao remarcarHorario(Estado e, Extracao x, Ferramentas f, List<UnidadeInfo> unidades, List<Saida> out) {
-        if (e.agendamentoId == null || e.unidadeId == null) {
+        UnidadeInfo u = unidade(e, unidades);
+        if (e.agendamentoId == null || e.unidadeId == null || u == null) {
             return passarParaEquipe(e, "pedido de remarcar ou cancelar", "Certo! Vou chamar alguém da equipe para ajustar o seu horário.", out);
         }
-        LocalDateTime atual = e.agendadoPara == null ? null : LocalDateTime.parse(e.agendadoPara);
+        LocalDateTime atual = parseDataHora(e.agendadoPara);
         List<LocalDateTime> vagas = f.vagas(e.unidadeId, 6).stream().filter(v -> !v.equals(atual)).toList();
         List<Saida> s = new ArrayList<>(out);
         if (Boolean.TRUE.equals(x.antecipar()) && atual != null) {
@@ -619,12 +637,16 @@ public final class Roteiro {
         e.passo = Passo.REMARCAR;
         e.tentativas = 0;
         e.horarios = vagas.stream().map(LocalDateTime::toString).toList();
-        s.add(Saida.texto("Sem problema! Na " + unidade(e, unidades).nome() + " tenho estes horários livres:\n" + listaDeHorarios(vagas, f.agora()), false));
+        s.add(Saida.texto("Sem problema! Na " + u.nome() + " tenho estes horários livres:\n" + listaDeHorarios(vagas, f.agora()), false));
         s.add(Saida.texto("Qual prefere?", true));
         return entregar(s, List.of());
     }
 
     private static Decisao escolherNovoHorario(Estado e, Extracao x, Ferramentas f, List<UnidadeInfo> unidades, List<Saida> out) {
+        UnidadeInfo u = unidade(e, unidades);
+        if (u == null) {
+            return passarParaEquipe(e, "sem unidade ativa", "No momento não encontrei uma loja disponível; vou pedir para a equipe te ajudar!", out);
+        }
         LocalDateTime escolhido = resolverHorario(x.escolhaHorario(), e, f);
         List<Saida> s = new ArrayList<>(out);
         if (escolhido != null) {
@@ -633,7 +655,7 @@ public final class Roteiro {
                 e.agendadoPara = escolhido.toString();
                 e.passo = Passo.HUMANO;
                 e.horarios = List.of();
-                s.add(Saida.texto("Remarcado! ✅ " + capitalizar(quando(escolhido, f.agora())) + " na " + unidade(e, unidades).nome() + ".", false));
+                s.add(Saida.texto("Remarcado! ✅ " + capitalizar(quando(escolhido, f.agora())) + " na " + u.nome() + ".", false));
                 s.add(Saida.texto("Fica bom pra você?", true));
                 return entregar(s, List.of(new Acao("REMARCOU", String.valueOf(e.agendamentoId), escolhido.toString()),
                         new Acao("CAMPO", "Data de agendamento", escolhido.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))), new Acao("MOVER", "Agendado", null)));
@@ -645,7 +667,8 @@ public final class Roteiro {
         }
         e.tentativas++;
         if (e.tentativas > MAX_TENTATIVAS) return passarParaEquipe(e, "não conseguiu fechar o novo horário", "Vou pedir para a equipe te ajudar com o horário, só um instante!", List.of());
-        List<LocalDateTime> vagas = f.vagas(e.unidadeId, 3).stream().filter(v -> e.agendadoPara == null || !v.equals(LocalDateTime.parse(e.agendadoPara))).limit(2).toList();
+        LocalDateTime atual = parseDataHora(e.agendadoPara);
+        List<LocalDateTime> vagas = f.vagas(e.unidadeId, 3).stream().filter(v -> !v.equals(atual)).limit(2).toList();
         if (vagas.isEmpty()) return passarParaEquipe(e, "sem vagas livres para remarcar", "No momento não encontrei outro horário livre; vou pedir para a equipe te ajudar!", s);
         e.horarios = vagas.stream().map(LocalDateTime::toString).toList();
         s.add(Saida.texto("Tenho estes horários livres:\n" + listaDeHorarios(vagas, f.agora()), false));

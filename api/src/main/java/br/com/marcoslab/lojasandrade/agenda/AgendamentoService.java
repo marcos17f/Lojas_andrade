@@ -57,8 +57,7 @@ public class AgendamentoService {
 
     @Transactional
     public Agendado agendar(Long unidadeId, String nome, String whatsapp, String marca, String modelo, String defeito, LocalDateTime inicio) {
-        String digitos = ClienteController.normalizarTelefone(whatsapp);
-        if (digitos == null) throw new Erros.Validacao(Map.of("whatsapp", "Informe o telefone com DDD."));
+        String digitos = ClienteController.validarTelefoneComDdd(whatsapp);
         reservar(unidadeId, inicio);
 
         Cliente cliente = clientes.findFirstByWhatsappIn(ClienteController.variantesDoTelefone(digitos)).orElseGet(() -> {

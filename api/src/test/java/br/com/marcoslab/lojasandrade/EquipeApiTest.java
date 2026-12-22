@@ -75,6 +75,8 @@ class EquipeApiTest {
                 .content(corpo.formatted("loja", "senha-12345"))).andExpect(status().isConflict());
         mvc.perform(post("/api/usuarios").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
                 .content(corpo.formatted("curta", "123"))).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/usuarios").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Sem Login\",\"papel\":\"TECNICO\",\"ativo\":true,\"senha\":\"senha-12345\"}")).andExpect(status().isBadRequest());
     }
 
     @Test

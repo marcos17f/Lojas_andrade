@@ -69,6 +69,7 @@ public class EquipeController {
     @PostMapping("/api/usuarios")
     @ResponseStatus(HttpStatus.CREATED)
     public UsuarioDto criar(@Valid @RequestBody UsuarioEntrada d) {
+        if (d.login() == null || d.login().isBlank()) throw new Erros.Validacao(Map.of("login", "Informe o login."));
         if (d.senha() == null || d.senha().length() < 8) throw new Erros.Validacao(Map.of("senha", SENHA_CURTA));
         if (d.login().equals(loginDoDono) || repo.findByLogin(d.login()).isPresent()) {
             throw new Erros.Conflito("Esse login já está em uso.");

@@ -202,7 +202,7 @@ public class FollowupRunner {
             case REENGAJAMENTO_1 -> "Conseguiu ver a minha mensagem? 😊";
             case REENGAJAMENTO_2 -> "Tô por aqui quando você puder 😄 " + Roteiro.perguntaDoPasso(e, ferramentas.unidades());
             case REENGAJAMENTO_3 -> "Ainda posso te ajudar" + (e.aparelho == null ? "" : " com o seu " + e.aparelho) + "? Se preferir, me diz um horário que fique bom pra você.";
-            default -> "";
+            default -> "Oi " + nome + ", ainda posso te ajudar com o seu aparelho?";
         };
         enviar(c, texto, "reengajamento", List.of(nome), j.getTipo().ordinal() <= FollowupJob.Tipo.REENGAJAMENTO_3.ordinal());
         encerrar(j, Status.ENVIADO, null);
@@ -235,7 +235,7 @@ public class FollowupRunner {
 
     private void falta(FollowupJob j, Conversa c) {
         Agendamento a = agendamentoAtivo(j);
-        boolean compareceu = a == null || ordens.findById(a.getOrdemId()).map(o -> !o.isRascunho()).orElse(true);
+        boolean compareceu = a == null || a.getOrdemId() == null || ordens.findById(a.getOrdemId()).map(o -> !o.isRascunho()).orElse(true);
         if (compareceu) {
             encerrar(j, Status.CANCELADO, "o cliente compareceu, remarcou ou cancelou");
             return;

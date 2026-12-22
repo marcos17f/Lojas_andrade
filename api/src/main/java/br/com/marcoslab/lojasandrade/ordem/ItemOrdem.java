@@ -39,6 +39,7 @@ public class ItemOrdem {
     }
 
     public Long getId() { return id; }
+    public Long getOrdemId() { return ordemId; }
     public String getDescricao() { return descricao; }
     public Long getCategoriaId() { return categoriaId; }
     public BigDecimal getValor() { return valor; }

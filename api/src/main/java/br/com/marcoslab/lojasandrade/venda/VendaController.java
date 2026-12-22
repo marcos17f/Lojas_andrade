@@ -1,5 +1,6 @@
 package br.com.marcoslab.lojasandrade.venda;
 
+import br.com.marcoslab.lojasandrade.agenda.UnidadeController.UnidadeRepository;
 import br.com.marcoslab.lojasandrade.cliente.ClienteController.ClienteRepository;
 import br.com.marcoslab.lojasandrade.erro.Erros;
 import br.com.marcoslab.lojasandrade.garantia.Categoria;
@@ -7,6 +8,7 @@ import br.com.marcoslab.lojasandrade.garantia.CategoriaController.CategoriaRepos
 import br.com.marcoslab.lojasandrade.financeiro.FinanceiroController.FinanceiroService;
 import br.com.marcoslab.lojasandrade.garantia.Garantia;
 import br.com.marcoslab.lojasandrade.garantia.GarantiaService;
+import br.com.marcoslab.lojasandrade.produto.EstoqueService;
 import br.com.marcoslab.lojasandrade.produto.Produto;
 import br.com.marcoslab.lojasandrade.produto.ProdutoController.ProdutoRepository;
 import jakarta.validation.Valid;
@@ -41,7 +43,7 @@ public class VendaController {
     public record ItemDto(@NotNull Long produtoId, @Min(1) int qtd, @Min(0) Integer diasGarantia) {
     }
 
-    public record VendaDto(Long clienteId, @NotBlank String formaPagamento, @NotEmpty @Valid List<ItemDto> itens) {
+    public record VendaDto(Long clienteId, Long unidadeId, @NotBlank String formaPagamento, @NotEmpty @Valid List<ItemDto> itens) {
     }
 
     public record GarantiaGerada(String codigo, LocalDate fim) {
@@ -58,11 +60,15 @@ public class VendaController {
     private final GarantiaService garantias;
     private final Clock clock;
     private final FinanceiroService financeiro;
+    private final EstoqueService estoque;
+    private final UnidadeRepository unidades;
 
     public VendaController(VendaRepository vendas, ItemVendaRepository itens, ProdutoRepository produtos,
                            CategoriaRepository categorias, ClienteRepository clientes, GarantiaService garantias, Clock clock,
-                           FinanceiroService financeiro) {
+                           FinanceiroService financeiro, EstoqueService estoque, UnidadeRepository unidades) {
         this.financeiro = financeiro;
+        this.estoque = estoque;
+        this.unidades = unidades;
         this.vendas = vendas;
         this.itens = itens;
         this.produtos = produtos;
@@ -79,6 +85,9 @@ public class VendaController {
         if (d.clienteId() != null && !clientes.existsById(d.clienteId())) {
             throw new Erros.NaoEncontrado("Cliente não encontrado.");
         }
+        if (d.unidadeId() != null && !unidades.existsById(d.unidadeId())) {
+            throw new Erros.NaoEncontrado("Unidade não encontrada.");
+        }
         Venda v = new Venda();
         v.setClienteId(d.clienteId());
         v.setFormaPagamento(d.formaPagamento());
@@ -91,6 +100,7 @@ public class VendaController {
         for (ItemDto i : d.itens()) {
             Produto p = produtos.findById(i.produtoId()).orElseThrow(() -> new Erros.NaoEncontrado("Produto não encontrado."));
             Categoria c = categorias.findById(p.getCategoriaId()).orElseThrow();
+            estoque.baixar(p.getId(), d.unidadeId(), i.qtd());
             itens.save(new ItemVenda(v.getId(), p.getId(), i.qtd(), p.getPreco(), i.diasGarantia()));
             total = total.add(p.getPreco().multiply(BigDecimal.valueOf(i.qtd())));
             if (GarantiaService.prazoEfetivo(c, i.diasGarantia()) > 0) {

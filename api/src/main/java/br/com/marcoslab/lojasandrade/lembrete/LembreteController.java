@@ -114,8 +114,12 @@ public class LembreteController {
         if (vencendo.isEmpty()) return List.of();
         Set<Long> jaAvisadas = enviados.findByGarantiaIdIn(vencendo.stream().map(Garantia::getId).toList())
                 .stream().map(LembreteEnviado::getGarantiaId).collect(Collectors.toSet());
-        return vencendo.stream().filter(g -> !jaAvisadas.contains(g.getId()) && g.getClienteId() != null).map(g -> {
-            Cliente c = clientes.findById(g.getClienteId()).orElseThrow();
+        List<Garantia> pendentes = vencendo.stream().filter(g -> !jaAvisadas.contains(g.getId()) && g.getClienteId() != null).toList();
+        java.util.Map<Long, Cliente> clientesPorId = clientes.findAllById(pendentes.stream().map(Garantia::getClienteId).distinct().toList())
+                .stream().collect(Collectors.toMap(Cliente::getId, c -> c));
+        return pendentes.stream().map(g -> {
+            Cliente c = clientesPorId.get(g.getClienteId());
+            if (c == null) throw new IllegalStateException("Cliente da garantia não encontrado: " + g.getClienteId());
             String msg = mensagem(c.getNome(), g.getDescricao(), g.getFim(), l.getNome());
             boolean semTel = c.getWhatsapp() == null;
             String link = semTel ? null : "https://wa.me/" + telefoneParaLink(c.getWhatsapp()) + "?text="

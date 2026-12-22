@@ -120,9 +120,8 @@ public class AgenteController {
         long tempoMedio = primeiraResposta.isEmpty() ? 0 : somaSeg / primeiraResposta.size();
 
         int agendaram = 0;
-        for (Long id : primeiraEntrada.keySet()) {
-            Conversa c = conversas.findById(id).orElse(null);
-            if (c != null && c.getEstadoIa() != null && agendou(c.getEstadoIa())) agendaram++;
+        for (Conversa c : conversas.findAllById(primeiraEntrada.keySet())) {
+            if (c.getEstadoIa() != null && agendou(c.getEstadoIa())) agendaram++;
         }
 
         List<AgenteRun> execucoes = runs.findByCriadoEmAfter(desde);

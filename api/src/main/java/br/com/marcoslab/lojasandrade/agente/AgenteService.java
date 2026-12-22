@@ -55,6 +55,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -87,15 +88,22 @@ public class AgenteService {
     private final long debounceMs;
     private final long atrasoBalaoMs;
 
-    private final ScheduledExecutorService exec = Executors.newScheduledThreadPool(2, r -> {
+    private static final int NUM_TRAVAS = 64;
+    private final ScheduledExecutorService exec = Executors.newScheduledThreadPool(4, r -> {
         Thread t = new Thread(r, "agente");
         t.setDaemon(true);
         return t;
     });
     private final Map<Long, ScheduledFuture<?>> agendados = new ConcurrentHashMap<>();
-    private final Map<Long, ReentrantLock> travas = new ConcurrentHashMap<>();
+    private final ReentrantLock[] travas = criarTravas();
     private final Set<Long> pendentes = ConcurrentHashMap.newKeySet();
     private final AtomicInteger emAndamento = new AtomicInteger();
+
+    private static ReentrantLock[] criarTravas() {
+        ReentrantLock[] r = new ReentrantLock[NUM_TRAVAS];
+        for (int i = 0; i < NUM_TRAVAS; i++) r[i] = new ReentrantLock();
+        return r;
+    }
 
     public AgenteService(ConfigRepository config, RunRepository runs, ConversaRepository conversas, MensagemRepository mensagens, CardRepository cards,
                          ColunaRepository colunas, TagRepository tags, CampoRepository campos, CrmService crm, Llm llm, FerramentasLoja ferramentas,
@@ -133,23 +141,25 @@ public class AgenteService {
     }
 
     void agendar(Long conversaId) {
+        AtomicReference<ScheduledFuture<?>> ref = new AtomicReference<>();
         ScheduledFuture<?> novo = exec.schedule(() -> {
             // conta como em andamento ANTES de sair da lista de agendados: sem isso há uma janela em que aguardarOcioso vê tudo vazio
             emAndamento.incrementAndGet();
             try {
-                agendados.remove(conversaId);
+                agendados.remove(conversaId, ref.get());
                 processar(conversaId);
             } finally {
                 emAndamento.decrementAndGet();
             }
         }, debounceMs, TimeUnit.MILLISECONDS);
+        ref.set(novo);
         ScheduledFuture<?> antigo = agendados.put(conversaId, novo);
         if (antigo != null) antigo.cancel(false);
     }
 
     /** Uma execução por vez por conversa: se já há uma rodando, esta fica pendente e roda logo depois. */
     public void processar(Long conversaId) {
-        ReentrantLock trava = travas.computeIfAbsent(conversaId, k -> new ReentrantLock());
+        ReentrantLock trava = travas[Math.floorMod(conversaId.hashCode(), NUM_TRAVAS)];
         if (!trava.tryLock()) {
             pendentes.add(conversaId);
             return;
@@ -195,13 +205,17 @@ public class AgenteService {
         };
     }
 
-    private Estado lerEstado(Conversa c) {
-        if (c.getEstadoIa() == null || c.getEstadoIa().isBlank()) return new Estado();
+    private Estado lerEstado(String estadoJson) {
+        if (estadoJson == null || estadoJson.isBlank()) return new Estado();
         try {
-            return json.readValue(c.getEstadoIa(), Estado.class);
+            return json.readValue(estadoJson, Estado.class);
         } catch (JsonProcessingException e) {
             return new Estado();
         }
+    }
+
+    private Estado lerEstado(Conversa c) {
+        return lerEstado(c.getEstadoIa());
     }
 
     private void gravarEstado(Long conversaId, Estado e) {
@@ -235,7 +249,8 @@ public class AgenteService {
         AgenteRun run = new AgenteRun();
         run.setConversaId(conversaId);
         run.setModo(cfg.getModo().name());
-        Estado estado = lerEstado(c);
+        String estadoAntesJson = c.getEstadoIa();
+        Estado estado = lerEstado(estadoAntesJson);
         run.setPassoAntes(estado.passo.name());
         Uso[] uso = {Uso.ZERO};
         Decisao decisao = null;
@@ -279,6 +294,8 @@ public class AgenteService {
             else followups.cancelarReengajamento(conversaId);
         } catch (Exception e) {
             run.setErro(e.getClass().getSimpleName() + ": " + e.getMessage());
+            // em caso de falha antes de concluir, não grava avanços parciais de passo: apenas incrementa a contagem de erros no estado anterior
+            estado = lerEstado(estadoAntesJson);
             estado.erros++;
             gravarEstado(conversaId, estado);
             if (estado.erros >= 2) {
