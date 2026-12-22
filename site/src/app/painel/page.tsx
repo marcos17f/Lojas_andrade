@@ -1,10 +1,11 @@
 "use client";
 
-import { Eye, EyeOff, Menu, MessageCircle, ShieldCheck, Wrench } from "lucide-react";
+import { Eye, EyeOff, Globe, Menu, MessageCircle, ShieldCheck, Wrench } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AgenteIA } from "@/components/painel/AgenteIA";
 import { Kanban } from "@/components/painel/Kanban";
 import { Barra } from "@/components/painel/Barra";
+import { MarcaMarcosLab } from "@/components/painel/MarcaMarcosLab";
 import { Topo, useTemaPainel } from "@/components/painel/Topo";
 import { Cadastros } from "@/components/painel/Cadastros";
 import { Chat } from "@/components/painel/Chat";
@@ -48,33 +49,37 @@ const TEXTOS: Record<Idioma, {
   selo: string; titulo1: string; titulo2: string; sub: string; destaques: string[]; acesso: string; entrar: string; entrarSub: string;
   usuario: string; usuarioPh: string; senha: string; senhaPh: string; esqueci: string; esqueciMsg: string; botao: string; entrando: string;
   mostrar: string; esconder: string; naoCliente: string; planos: string; ajuda: string; suporte: string; demo: string; desenvolvido: string;
+  termos: string; privacidade: string; direitos: string;
 }> = {
   pt: {
-    selo: "Painel da assistência técnica e da loja", titulo1: "Sua loja organizada", titulo2: "do primeiro contato à entrega do aparelho.",
+    selo: "CRM para assistências técnicas e lojas", titulo1: "Sua loja organizada", titulo2: "do primeiro contato à entrega do aparelho.",
     sub: "Atendimento, funil, ordens de serviço, estoque e caixa no mesmo sistema.",
     destaques: ["Conversas do WhatsApp atendidas pela IA e organizadas no funil.", "Ordens de serviço com orçamento aprovado pelo cliente no celular.", "Garantia, estoque e financeiro no mesmo lugar."],
-    acesso: "ACESSO AO PAINEL", entrar: "Entrar na conta", entrarSub: "Use o usuário e a senha da sua conta.", usuario: "Usuário", usuarioPh: "seu usuário",
+    acesso: "ACESSO AO CRM", entrar: "Entrar na conta", entrarSub: "Use o usuário e a senha da sua conta.", usuario: "Usuário", usuarioPh: "seu usuário",
     senha: "Senha", senhaPh: "Digite sua senha", esqueci: "Esqueci minha senha", esqueciMsg: "Peça ao dono da loja para criar uma senha nova em Equipe.",
     botao: "Entrar", entrando: "Entrando…", mostrar: "Mostrar senha", esconder: "Esconder senha", naoCliente: "Ainda não é cliente?", planos: "Conheça os planos",
     ajuda: "Precisa de ajuda?", suporte: "Falar com o suporte", demo: "Modo demonstração: entre com qualquer usuário e senha. Nada fica salvo.", desenvolvido: "Desenvolvido por",
+    termos: "Termos de uso", privacidade: "Privacidade", direitos: "Todos os direitos reservados.",
   },
   en: {
-    selo: "Repair shop and store dashboard", titulo1: "Your store organized", titulo2: "from the first contact to the device pickup.",
+    selo: "CRM for repair shops and stores", titulo1: "Your store organized", titulo2: "from the first contact to the device pickup.",
     sub: "Customer service, pipeline, service orders, stock and cash register in one system.",
     destaques: ["WhatsApp conversations answered by AI and organized in the pipeline.", "Service orders with quotes approved by the customer on their phone.", "Warranty, stock and finances in one place."],
-    acesso: "DASHBOARD ACCESS", entrar: "Sign in", entrarSub: "Use your account username and password.", usuario: "Username", usuarioPh: "your username",
+    acesso: "CRM ACCESS", entrar: "Sign in", entrarSub: "Use your account username and password.", usuario: "Username", usuarioPh: "your username",
     senha: "Password", senhaPh: "Enter your password", esqueci: "Forgot my password", esqueciMsg: "Ask the store owner to set a new password in Team.",
     botao: "Sign in", entrando: "Signing in…", mostrar: "Show password", esconder: "Hide password", naoCliente: "Not a customer yet?", planos: "See the plans",
     ajuda: "Need help?", suporte: "Talk to support", demo: "Demo mode: sign in with any username and password. Nothing is saved.", desenvolvido: "Developed by",
+    termos: "Terms of use", privacidade: "Privacy", direitos: "All rights reserved.",
   },
   es: {
-    selo: "Panel de la asistencia técnica y la tienda", titulo1: "Tu tienda organizada", titulo2: "del primer contacto a la entrega del equipo.",
+    selo: "CRM para asistencias técnicas y tiendas", titulo1: "Tu tienda organizada", titulo2: "del primer contacto a la entrega del equipo.",
     sub: "Atención, embudo, órdenes de servicio, stock y caja en el mismo sistema.",
     destaques: ["Conversaciones de WhatsApp atendidas por IA y organizadas en el embudo.", "Órdenes de servicio con presupuesto aprobado por el cliente en el móvil.", "Garantía, stock y finanzas en un solo lugar."],
-    acesso: "ACCESO AL PANEL", entrar: "Iniciar sesión", entrarSub: "Usa el usuario y la contraseña de tu cuenta.", usuario: "Usuario", usuarioPh: "tu usuario",
+    acesso: "ACCESO AL CRM", entrar: "Iniciar sesión", entrarSub: "Usa el usuario y la contraseña de tu cuenta.", usuario: "Usuario", usuarioPh: "tu usuario",
     senha: "Contraseña", senhaPh: "Escribe tu contraseña", esqueci: "Olvidé mi contraseña", esqueciMsg: "Pide al dueño de la tienda que cree una contraseña nueva en Equipo.",
     botao: "Entrar", entrando: "Entrando…", mostrar: "Mostrar contraseña", esconder: "Ocultar contraseña", naoCliente: "¿Aún no eres cliente?", planos: "Conoce los planes",
     ajuda: "¿Necesitas ayuda?", suporte: "Hablar con soporte", demo: "Modo demostración: entra con cualquier usuario y contraseña. Nada se guarda.", desenvolvido: "Desarrollado por",
+    termos: "Términos de uso", privacidade: "Privacidad", direitos: "Todos los derechos reservados.",
   },
 };
 const ICONES_DESTAQUE = [MessageCircle, Wrench, ShieldCheck];
@@ -126,8 +131,7 @@ function Login({ entrou }: { entrou: () => void }) {
         <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-[420px] rounded-full bg-violet-300/30 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-40 left-10 size-[380px] rounded-full bg-blue-300/25 blur-3xl" />
         <div className="relative grid max-w-[560px] gap-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="Lojas Andrade" className="h-12 w-auto justify-self-start" />
+          <MarcaMarcosLab tamanho={46} />
           <span className="flex w-fit items-center gap-2 rounded-full border border-line bg-white/80 px-3 py-1 text-xs text-gray-600">
             <MessageCircle size={13} className="text-emerald-600" aria-hidden /> {t.selo}
           </span>
@@ -142,13 +146,13 @@ function Login({ entrou }: { entrou: () => void }) {
               </li>
             ))}
           </ul>
+          <p className="text-xs text-gray-500">© {new Date().getFullYear()} MarcosLab. {t.direitos}</p>
         </div>
       </section>
 
       <section className="grid place-items-center bg-[#f3f4f6] px-5 py-10">
         <div className="grid w-full max-w-[420px] gap-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="Lojas Andrade" className="h-10 w-auto justify-self-center lg:hidden" />
+          <div className="justify-self-center lg:hidden"><MarcaMarcosLab tamanho={40} /></div>
           <form onSubmit={entrar} className="card grid gap-4 p-7">
             <span className="w-fit rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-blue-700">{t.acesso}</span>
             <div>
@@ -184,19 +188,24 @@ function Login({ entrou }: { entrou: () => void }) {
             <a className="font-semibold text-blue-700 hover:underline" href={zap("Olá! Quero conhecer os planos do painel para a minha loja.")} target="_blank" rel="noreferrer">{t.planos}</a>
           </p>
           <p className="flex items-center justify-center gap-1 text-center text-xs text-gray-500">
-            {t.ajuda}{" "}
+            {t.ajuda}
             <a className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline" href={zap("Olá! Preciso de ajuda com o painel da loja.")} target="_blank" rel="noreferrer">
-              <MessageCircle size={13} className="text-emerald-600" aria-hidden /> {t.suporte}
+              <MessageCircle size={13} className="text-emerald-500" aria-hidden /> {t.suporte}
             </a>
           </p>
-          <div role="group" aria-label="Idioma" className="flex justify-center gap-1">
+          <div role="group" aria-label="Idioma" className="flex items-center justify-center gap-1 text-gray-500">
+            <Globe size={13} aria-hidden />
             {(["pt", "en", "es"] as const).map((i) => (
               <button key={i} type="button" aria-pressed={idioma === i} onClick={() => trocarIdioma(i)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${idioma === i ? "bg-white text-blue-700 ring-1 ring-blue-200" : "text-gray-500 hover:text-gray-800"}`}>
+                className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold uppercase ${idioma === i ? "bg-black/[0.06] text-gray-900" : "hover:text-gray-900"}`}>
                 {i}
               </button>
             ))}
           </div>
+          <p className="flex justify-center gap-4 text-[11px] text-gray-500">
+            <a className="hover:text-gray-800 hover:underline" href="/termos" target="_blank" rel="noreferrer">{t.termos}</a>
+            <a className="hover:text-gray-800 hover:underline" href="/privacidade" target="_blank" rel="noreferrer">{t.privacidade}</a>
+          </p>
           <p className="text-center text-xs text-gray-500">
             {t.desenvolvido} <b className="text-gray-700">MarcosLab</b> ·{" "}
             <a className="font-semibold text-blue-700 hover:underline" href="https://wa.me/5561999075453" target="_blank" rel="noreferrer">(61) 99907-5453</a>
