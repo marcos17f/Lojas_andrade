@@ -1,82 +1,127 @@
 # Agente de atendimento (WhatsApp + CRM)
 
-Atendimento 24 h no WhatsApp da loja, com Kanban de conversas, agendamento de diagnóstico e follow-up. Specs em `specs/001` a `005`.
+Atendimento 24 h no WhatsApp da loja. A agente conversa com o cliente, entende o defeito do aparelho, agenda o diagnóstico gratuito, oferece produtos do catálogo e faz os follow-ups. Specs em `specs/001` a `005`.
 
-## Como funciona
+## 1. Princípios
 
-1. A Meta chama `POST /api/whatsapp/webhook` (assinatura HMAC-SHA256 conferida; sem segredo, recusa tudo). Cada mensagem vira uma linha de
-   `mensagem` (idempotente por `wamid`) numa `conversa` + `card` do funil.
-2. `AgenteService` espera o cliente parar de escrever (debounce), pega uma execução por conversa (trava) e:
-   - entende a mensagem (`Llm.extrair`: intenção e campos),
-   - o `Roteiro` (máquina de estados em Java) decide o próximo passo e chama as ferramentas reais,
-   - o modelo só reescreve o tom dos balões (`Llm.redigir`); se mudar algum número ou link, vale o texto padrão.
-3. Nada é inventado: horário vem de `AgendaService`, preço de `PrecoService`, estoque de `EstoqueService`, endereço e mídias do cadastro.
-4. Cada execução grava um `agente_run` (entrada, o que entendeu, ações, balões, tokens, custo, tempo, erro): é o replay.
-5. `FollowupRunner` (a cada 30 s) cuida de lembretes, reengajamento, falta e pós-venda.
+1. **O roteiro é código, e a IA só redige.** Uma máquina de estados em Java (`Roteiro`) decide o próximo passo. O modelo de linguagem só entende a mensagem e ajusta o tom da resposta.
+2. **Nada é inventado.** Os dados vêm sempre da loja:
+   - horário, de `AgendaService`;
+   - produto e preço, de `EstoqueService`;
+   - garantia, de `GarantiaService`;
+   - explicação técnica, da base técnica;
+   - endereço e fotos, do cadastro.
 
-Roteiro: abordagem → eco + loja → triagem → urgência + pergunta do diagnóstico gratuito (preço só depois do "sim") → nome → 2 horários reais →
-agenda (agendamento + rascunho de OS + card em "Agendado" + campos + resumo) → prova social → endereço, mapa e fachada → equipe.
-Passa para a equipe (IA pausa, tag "IA Pausada"): cliente irritado, jurídico, desconto, pagamento, aparelho já na loja, sem vaga, ininteligível,
-produto sem estoque confirmado, e duas falhas seguidas da própria agente.
+   Se a redação do modelo mudar um número ou um link, vale o texto padrão.
+3. **A IA nunca pausa.** Quando um caso precisa de gente, a agente **avisa a equipe** e continua atendendo. Ela só para de responder numa conversa se alguém da equipe **assumir** essa conversa no painel. Para ela voltar, use "Retomar IA".
+4. **Preço de conserto só depois da avaliação.** Por padrão, ela oferece o diagnóstico gratuito em vez de passar valor. O orçamento direto pela tabela (`orcamento_direto`) só deve ser ligado com a tabela de preços preenchida **por modelo**.
 
-## Modos (Agente de IA no painel)
+## 2. Como funciona
+
+1. **Entrada:**
+   - A Evolution chama `POST /api/whatsapp/evolution?token=…`; o token é conferido em tempo constante.
+   - A Meta chama `POST /api/whatsapp/webhook`, com assinatura HMAC-SHA256 conferida. Sem o segredo, o webhook recusa tudo.
+2. **Registro:** `WebhookService` grava a `mensagem`, de forma idempotente pelo id externo, na `conversa` e no `card` do funil, e publica `MensagemRecebida`.
+3. **Debounce e trava:** `AgenteService` espera o cliente parar de escrever (5 s) e pega uma execução por conversa, para não haver duas respostas ao mesmo tempo.
+4. **Entender:** `Llm.extrair` devolve a intenção (defeito, produto, agendamento, garantia, preço…) e os campos (aparelho, modelo, defeito, nome).
+5. **Decidir:** o `Roteiro` escolhe o passo e chama as ferramentas reais em `FerramentasLoja`.
+6. **Redigir:** `Llm.redigir` ajusta o tom dos balões. Eles saem pelo `EnviadorWhatsApp` (Evolution, Meta ou simulado), com uma pausa entre eles.
+7. **Registrar:** cada execução grava um `agente_run` com a entrada, o que entendeu, as ações, os balões, os tokens, o custo, o tempo e o erro. É o "replay" na tela Automações.
+8. **Painel:** o evento chega por SSE e o chat e o Kanban se atualizam sozinhos.
+
+## 3. Roteiro do atendimento técnico
+
+```
+abordagem → eco do problema + escolha da loja → triagem → urgência + oferta do diagnóstico gratuito
+→ nome → 2 horários reais → agenda (agendamento + rascunho de OS + card em "Agendado")
+→ prova social → endereço, mapa e fachada
+```
+
+O preço só aparece depois que o cliente aceita o diagnóstico, e só se o orçamento direto estiver ligado e houver linha na tabela para aquele serviço e modelo.
+
+## 4. Venda de produtos
+
+1. **Busca.** Cada palavra é comparada com os nomes dos produtos, ignorando acentos.
+   - **Modelo:** se o cliente cita um modelo ("iPhone 15 Pro Max", "A16"), o produto precisa ter **o modelo inteiro** no nome. A capinha do iPhone 14 não aparece para quem pediu a do 14 Pro Max.
+   - **Genérico:** se nenhum produto tem o modelo no nome, vale o produto genérico do cadastro ("PELÍCULA 3D VIDRO"), mas nunca o de outro modelo.
+   - **Sinônimos:**
+     - carregador = fonte
+     - caixinha = caixa de som
+     - capa = capinha
+     - micro USB = V8
+     - lightning = iPhone
+     - relógio = smartwatch
+   - **"Sem fio"** vira bluetooth e tira os produtos "com fio".
+2. **Estoque:**
+
+   | Situação do produto | O que a agente faz |
+   |---|---|
+   | Estoque maior que 0 | "Temos sim!", com preço |
+   | Sem estoque controlado (sem linha) | "Temos no nosso catálogo", com preço, e avisa que a loja confirma a disponibilidade |
+   | Estoque 0 cadastrado | Não oferece. Diz que não tem confirmado e oferece outra opção |
+   | Preço zerado | Mostra o produto sem valor: "a equipe te confirma" |
+
+3. **Reserva.** Se o cliente quer o produto, a agente avisa a equipe para separar e retirar na loja. Ela não baixa estoque: quem baixa é a venda no balcão.
+
+## 5. Quando a agente avisa a equipe
+
+A conversa fica marcada como "aguardando equipe" e o motivo aparece no histórico. A agente segue respondendo.
+
+- Cliente irritado, assunto jurídico ou reclamação formal
+- Pedido de desconto ou assunto de pagamento
+- Pergunta de garantia, ou garantia localizada para a equipe acompanhar
+- Aparelho que já está na loja
+- Pedido de remarcar ou cancelar sem horário livre, ou sem vagas para agendar
+- Loja sem unidade ativa
+- A própria agente não consegue avançar na conversa (duas falhas seguidas)
+- Áudio sem transcrição configurada
+
+## 6. Modos (tela Automações)
 
 | Modo | Comportamento |
 |---|---|
-| Desligada (padrão) | Não responde nada |
-| Sombra | Escreve rascunhos; a equipe aprova com um clique. Ações internas (agendar, mover card) acontecem; só as mensagens ficam retidas |
-| Piloto | Responde sozinha só fora do horário (ou sempre, se desmarcado); em horário comercial deixa rascunho |
-| Automático | Responde sempre; a equipe pode assumir a qualquer momento |
+| Desligada | Não responde nada |
+| Sombra | Escreve rascunhos e a equipe aprova com um clique. As ações internas (agendar, mover card) acontecem; só as mensagens ficam retidas |
+| Piloto | Responde sozinha fora do horário comercial (ou sempre, se desmarcado). No horário comercial, deixa rascunho |
+| Automático | Responde sempre; a equipe entra junto quando quiser |
 
-Follow-ups só rodam com a agente ligada e fora do modo sombra.
+Outras opções: nome da agente, avisar que é assistente virtual e orçamento direto.
 
-## Variáveis de ambiente
+## 7. Follow-ups (mensagens programadas)
 
-| Variável | Para quê | Sem ela |
-|---|---|---|
-| `WHATSAPP_APP_SECRET` | Conferir a assinatura do webhook | Webhook recusa tudo (503) |
-| `WHATSAPP_VERIFY_TOKEN` | Cadastro do webhook na Meta | Verificação falha (403) |
-| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Enviar pela Cloud API | Envio simulado (só registrado) |
-| `WHATSAPP_API_BASE` | Versão da Graph API | `https://graph.facebook.com/v21.0` |
-| `ANTHROPIC_API_KEY` | IA (Claude) | Modelo simulado (palavras-chave e textos padrão) |
-| `AGENTE_MODELO` | Modelo do Claude | `claude-haiku-5-5` |
-| `AGENTE_PROVEDOR` | `claude` ou `gemini` | `claude` |
-| `GEMINI_API_KEY`, `AGENTE_GEMINI_MODELO` | IA (Gemini), só com `AGENTE_PROVEDOR=gemini`. Plano pago em produção: a camada gratuita pode usar o conteúdo para treino | Modelo simulado; modelo `gemini-3.5-flash-lite` |
-| `AGENTE_DEBOUNCE_MS`, `AGENTE_ATRASO_BALAO_MS` | Espera antes de responder e pausa entre balões | 5000 e 900 |
-| `AGENTE_TRANSCRICAO_API_KEY`, `AGENTE_TRANSCRICAO_URL`, `AGENTE_TRANSCRICAO_MODELO` | Transcrever áudio (API compatível com a da OpenAI) | Áudio vai para a equipe |
-| `AGENTE_LINK_AVALIACAO` | Link do Google para o pós-venda | Pós-venda falha com aviso |
-| `FOLLOWUP_CRON`, `FOLLOWUP_POS_VENDA_DIAS` | Frequência do executor e dias até o pós-venda | 30 s e 3 dias |
+O `FollowupRunner` roda a cada 30 s sobre a fila `followup_job`. Ele só envia com a agente ligada e fora do modo sombra (menos os disparos e avisos de OS, que têm regras próprias). Tudo aparece na tela **Central**, onde dá para cancelar.
 
-## Antes de ligar de verdade (depende do Lucas e da Meta)
+| Tipo | Quando |
+|---|---|
+| `REENGAJAMENTO_1` a `_5` | O cliente parou de responder no meio do atendimento |
+| `LEMBRETE_VESPERA`, `_MANHA`, `_1H`, `_10MIN` | Antes do diagnóstico agendado |
+| `NO_SHOW_15MIN`, `NO_SHOW_1DIA` | O cliente faltou ao agendamento |
+| `POS_VENDA` | 3 dias depois da entrega (pede avaliação no Google) |
+| `ORCAMENTO_ENVIADO`, `OS_PRONTA` | Avisos do ciclo da OS, com o link do cliente |
+| `ESQUECIDO_3D`, `_7D`, `_30D` | Aparelho pronto e não retirado |
+| `DISPARO` | Mensagens das campanhas (respeitam horário, ritmo e limite diário) |
 
-1. Cadastrar as 2 lojas, horários e vagas, tabela de preços, base técnica, fotos (fachada, avaliações) e estoque (abas Cadastros).
-2. Conta WhatsApp Business (Cloud API) + token + webhook apontando para `/api/whatsapp/webhook`.
-3. Criar e aprovar na Meta os 5 modelos (aba Agente de IA) e gravar o nome de cada um.
-4. Escolher o nome da agente e decidir se ela avisa que é assistente virtual.
-5. Colocar `ANTHROPIC_API_KEY` e rodar uma semana em **modo sombra**; depois piloto; depois automático.
+Regra de LGPD: mensagem comercial (reengajamento, pós-venda, disparo) só vai para quem tem consentimento. Quando o cliente responde SAIR ou PARAR, perde o consentimento e os envios pendentes são cancelados.
 
-## O que NÃO foi verificado
+## 8. Custos
 
-- `LlmClaude` (Messages API) e a transcrição/visão de mídia **nunca rodaram contra a API real** (sem chave). Só o modelo simulado foi testado.
-- `MetaEnviador` e a baixada de mídia da Meta também não foram exercitados de verdade.
-- Os testes usam H2 em modo PostgreSQL; as migrations V1 a V10 e a trava de vaga (`PESSIMISTIC_WRITE`) não foram rodadas num Postgres real.
-- Concorrência real (duas requisições simultâneas pela mesma vaga ou mesmo `wamid`) só foi testada em sequência; a corrida do `wamid` é tratada com `DataIntegrityViolation`.
-- Modo piloto não tem teste de integração (depende da hora); só a lógica do roteiro é coberta.
-- O SDK Java da Anthropic não pôde ser baixado (erro de certificado no Maven Central); a chamada usa o `HttpClient` do JDK.
+Cada execução grava os tokens e o custo estimado em `agente_run`, e a tela Automações soma por período. Com o modelo padrão (Haiku), uma conversa de atendimento custa poucos centavos. Sem chave de IA, a agente funciona com o **modelo simulado** (palavras-chave e textos padrão), sem custo.
 
-## Limitações conhecidas
+## 9. Variáveis
 
-- Fase 4 (compras, caixa, cobranças Pix, relatórios, margem, DRE) não foi feita.
-- Reserva de produto: a agente mostra o item com estoque e passa para a equipe fechar; não baixa o estoque.
-- Reengajamento sem mídia/humor (precisa de arte do Lucas).
-- A OS "completa" (fase 3) além do rascunho e do ciclo de status não foi feita; a "origem do lead" fica guardada na conversa mas não aparece no card.
-- Quadro: uma consulta por card (aceitável no porte da loja); ver `specs/002-conversa-kanban/plan.md`.
-- Mover card é por lista (sem arrastar); atualização por consulta a cada 15 s (sem tempo real).
-- Testes e2e antigos (`painel.spec.ts`, `publico.spec.ts`) ainda têm falhas por redesigns anteriores; os de Atendimentos e Agente passam.
+Ver [OPERACAO.md](OPERACAO.md#3-variáveis-de-ambiente): WhatsApp (`EVOLUTION_*` / `WHATSAPP_*`), IA (`AGENTE_PROVEDOR`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`), transcrição, link de avaliação e follow-ups.
 
-## Testes
+## 10. Antes de ligar no modo automático
 
-```
-cd api  && mvn test              # 137 testes (inclui bateria do roteiro e integração do agente e dos follow-ups)
-cd site && npx playwright test e2e/atendimentos.spec.ts e2e/agente.spec.ts
-```
+1. Cadastre lojas, horários e vagas, base técnica, mídias (fachada, mapa, avaliações) e produtos, em Configurações e Produtos.
+2. Conecte o WhatsApp por QR code em Integrações e cadastre o webhook da Evolution.
+3. Defina o nome da agente e se ela avisa que é assistente virtual.
+4. Coloque a chave da IA e rode alguns dias em **sombra**, depois em **piloto**, depois em **automático**.
+5. Acompanhe a tela Automações (histórico e custo) e a Central (fila de mensagens) na primeira semana.
+
+## 11. Limites conhecidos
+
+- A transcrição de áudio e a leitura de imagem dependem de chave própria e não foram exercitadas em produção.
+- O modo piloto depende da hora: só a lógica do roteiro tem teste, sem teste de integração por horário.
+- A busca de produtos roda em memória: ótima até alguns milhares de itens (ver [ARQUITETURA.md](ARQUITETURA.md#9-escalabilidade-e-limites-conhecidos)).
+- Os sinônimos cobrem os casos comuns da loja. Novos termos entram em `EstoqueService.SINONIMOS`.
