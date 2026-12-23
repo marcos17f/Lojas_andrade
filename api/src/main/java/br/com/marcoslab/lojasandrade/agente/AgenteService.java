@@ -218,6 +218,7 @@ public class AgenteService {
         conversas.save(fresca);
     }
 
+    /** As últimas 8 mensagens até o id {@code ate} (inclusive), do cliente e da agente: a IA precisa ver o que a agente perguntou. */
     private List<Turno> historico(Long conversaId, long ate) {
         List<Mensagem> todas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream()
                 .filter(m -> m.getId() <= ate && m.getTipo() != Tipo.EVENTO && m.getStatus() == Status.ENVIADA && m.getTexto() != null).toList();
@@ -261,7 +262,7 @@ public class AgenteService {
                         : "Recebi! Pode me contar por escrito o que você precisa? 😊", true)), List.of(), null, false);
             } else {
                 List<String> lojas = ferramentas.unidades().stream().map(u -> u.nome() + " — " + u.endereco()).toList();
-                ResultadoExtracao rx = llm.extrair(new PedidoExtracao(entrada, estado.passo.name(), lojas, estado.horarios, historico(conversaId, ultimo)));
+                ResultadoExtracao rx = llm.extrair(new PedidoExtracao(entrada, estado.passo.name(), lojas, estado.horarios, historico(conversaId, novas.get(0).getId() - 1)));
                 x = rx.extracao();
                 uso[0] = uso[0].mais(rx.uso());
                 decisao = Roteiro.decidir(estado, x, c.getWhatsapp(), new Roteiro.Config(cfg.getNomeAgente(), cfg.isAvisaAssistenteVirtual(), cfg.isOrcamentoDireto()), ferramentas);

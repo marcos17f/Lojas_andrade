@@ -67,9 +67,12 @@ class AgenteIntegracaoTest {
         /** Prende a extração das mensagens com "demorada" até soltar; {@code entrou} avisa que uma ficou presa. */
         volatile CountDownLatch segurar;
         volatile CountDownLatch entrou;
+        /** O último pedido de extração: para conferir o histórico que a IA recebe. */
+        volatile PedidoExtracao ultimoPedido;
 
         @Override
         public ResultadoExtracao extrair(PedidoExtracao p) {
+            ultimoPedido = p;
             if (falhar) throw new IllegalStateException("IA fora do ar (teste)");
             if (segurar != null && p.mensagem().contains("demorada")) {
                 entrou.countDown();
@@ -233,6 +236,20 @@ class AgenteIntegracaoTest {
     }
 
     // ---------- testes ----------
+
+    @Test
+    void historicoQueAIaRecebeIncluiAUltimaPerguntaDaAgente() throws Exception {
+        String f = "5589990010099";
+        cliente(f, "Oi, quebrei a tela do meu iPhone 11");
+        esperar();
+        String perguntou = enviados(f).get(enviados(f).size() - 1);
+        cliente(f, "sim");
+        esperar();
+        List<Llm.Turno> hist = llm.ultimoPedido.historico();
+        assertTrue(hist.stream().anyMatch(t -> !t.cliente() && t.texto().equals(perguntou)),
+                "a IA precisa ver o que a agente perguntou antes do \"sim\": " + hist);
+        assertFalse(hist.stream().anyMatch(t -> t.cliente() && t.texto().equals("sim")), "a mensagem nova não se repete no histórico");
+    }
 
     @Test
     void conversaCompletaTerminaAgendadaComCardOsEEventoSemDadoInventado() throws Exception {
