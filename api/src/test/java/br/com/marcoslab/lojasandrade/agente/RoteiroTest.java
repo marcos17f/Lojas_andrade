@@ -471,11 +471,29 @@ class RoteiroTest {
     }
 
     @Test
-    void mensagensSemSentidoEsgotamAsTentativasEPassamParaAEquipe() {
+    void duasMensagensSeguidasSemEntenderPassamParaAEquipe() {
         Sim s = nova();
-        Decisao d = null;
-        for (int i = 0; i < 4; i++) d = s.diz("...");
-        assertNotNull(d.handoff());
+        assertNull(s.diz("oi").handoff(), "o primeiro oi é cumprimento, não falha");
+        assertNull(s.diz("...").handoff(), "a primeira sem entender pergunta de novo");
+        Decisao d = s.diz("???");
+        assertEquals("duas mensagens seguidas sem entender", d.handoff());
+        assertTrue(s.texto().contains("equipe"));
+    }
+
+    @Test
+    void entenderAlgoZeraAContagem() {
+        Sim s = nova();
+        s.diz("oi");
+        s.diz("...");
+        assertNull(s.diz("minha tela quebrou").handoff());
+        assertNull(s.diz("...").handoff(), "a contagem recomeça depois de uma mensagem entendida");
+    }
+
+    @Test
+    void agradecerDepoisDeAgendarNaoChamaAEquipe() {
+        Sim s = nova().agendada();
+        assertNull(s.diz("ok").handoff());
+        assertNull(s.diz("valeu").handoff());
     }
 
     @Test

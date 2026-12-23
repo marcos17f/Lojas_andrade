@@ -60,6 +60,8 @@ public final class Roteiro {
         public String agendadoPara;
         public int tentativas;
         public int erros;
+        /** Mensagens seguidas em que a IA não entendeu nada; na segunda, a equipe é avisada. */
+        public int semEntender;
         public boolean saudou;
         public boolean avisouForaHorario;
         public boolean falouAvaliacao;
@@ -292,6 +294,14 @@ public final class Roteiro {
             default -> { }
         }
 
+        // duas mensagens seguidas sem entender nada: a equipe é avisada (o primeiro "oi" e o "obrigado" depois de agendar não contam)
+        if (!naoEntendeu(x)) e.semEntender = 0;
+        else if (e.saudou && e.passo != Passo.HUMANO && e.passo != Passo.FIM_NAO && ++e.semEntender >= 2) {
+            e.semEntender = 0;
+            return passarParaEquipe(e, "duas mensagens seguidas sem entender",
+                    "Não consegui entender direitinho 😅 Vou chamar alguém da nossa equipe para te ajudar, só um instante!", out);
+        }
+
         // resposta à oferta de separar o produto: a IA fecha sozinha e só avisa a equipe internamente
         if (!e.produtosOferecidos.isEmpty() && x.intencao() != Llm.Intencao.PRODUTO) {
             List<String> oferecidos = e.produtosOferecidos;
@@ -470,6 +480,11 @@ public final class Roteiro {
         }
         if (!e.falouAvaliacao) out.add(Saida.texto("Pra te passar o valor certinho, o técnico precisa avaliar o aparelho — e essa avaliação é gratuita 😊", true));
         e.falouAvaliacao = true;
+    }
+
+    /** A IA não tirou nada da mensagem: nenhuma intenção específica e nenhum campo. */
+    static boolean naoEntendeu(Extracao x) {
+        return soCumprimento(x) && x.unidade() == null && x.nome() == null && x.aceitou() == null && x.escolhaHorario() == null && x.antecipar() == null;
     }
 
     /** O cliente só cumprimentou ("oi", "bom dia"): nada sobre aparelho, defeito ou produto. */
