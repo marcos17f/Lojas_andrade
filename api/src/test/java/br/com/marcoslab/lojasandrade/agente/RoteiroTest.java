@@ -28,7 +28,6 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -753,6 +752,56 @@ class RoteiroTest {
         assertEquals("Ana Karine", Roteiro.nomeBonito("Ana karine"));
         assertEquals("Maria das Dores", Roteiro.nomeBonito("MARIA DAS DORES"));
         assertEquals("José", Roteiro.nomeBonito(" josé "));
+    }
+
+    static Llm.Extracao extracao(Llm.Intencao i, String modelo, String defeito, String produto) {
+        return new Llm.Extracao(i, modelo == null ? null : "celular", modelo, defeito, null, null, null, null, produto, null);
+    }
+
+    static String textos(Decisao d) {
+        return d.saidas().stream().map(Roteiro.Saida::texto).filter(java.util.Objects::nonNull).collect(Collectors.joining("\n"));
+    }
+
+    @Test
+    void cumprimentoEhFixoParaAIaNaoTrocarPorTudoBem() {
+        Sim s = nova();
+        Decisao d = s.diz("oi");
+        assertFalse(d.saidas().get(0).reescrever(), "a IA não reescreve o cumprimento");
+        assertTrue(d.saidas().get(0).texto().contains("assistente da Lojas Andrade"));
+    }
+
+    @Test
+    void tudoBemEnquantoEsperaONomeRespondeEContinuaEsperando() {
+        Sim s = nova().semNomeNoPerfil();
+        s.diz("quebrei a tela do meu iPhone 11");
+        s.diz("tudo bem sim e você?");
+        assertTrue(s.texto().contains("Tudo ótimo") && s.texto().contains("qual é o seu nome"), s.texto());
+        assertTrue(s.e.pediuNome, "continua esperando o nome");
+        s.diz("Ana karine");
+        assertEquals("Ana Karine", s.e.nome);
+        assertTrue(s.texto().contains("Prazer, Ana Karine"), s.texto());
+    }
+
+    @Test
+    void perguntaDaPecaFeitaAntesDoNomeEhRespondidaDepoisDoNome() {
+        Sim s = nova().semNomeNoPerfil();
+        Decisao d = Roteiro.decidir(s.e, extracao(Llm.Intencao.PRECO, "iPhone 16 Pro Max", "tela queimada", "tela similar e original"), "5589999990000", s.cfg, s.f);
+        assertTrue(textos(d).contains("com quem eu falo"), textos(d));
+        s.diz("Ana");
+        assertTrue(s.texto().contains("Prazer, Ana") && s.texto().contains("original") && s.texto().contains("compatível"), s.texto());
+    }
+
+    @Test
+    void defeitoJaDetalhadoPulaAPerguntaDeTriagem() {
+        Sim s = nova();
+        s.diz("oi");
+        Roteiro.decidir(s.e, extracao(Llm.Intencao.ATENDIMENTO, "iPhone 13", "tela queimada, toda preta", null), "5589999990000", s.cfg, s.f);
+        s.diz("1"); // escolhe a loja (o cenário de teste tem duas)
+        assertFalse(s.texto().contains("mancha"), "já disse que está preta: " + s.texto());
+        assertTrue(s.texto().contains("diagnóstico gratuito"), s.texto());
+        assertTrue(Roteiro.defeitoJaDetalhado("não aparece nada"));
+        assertFalse(Roteiro.defeitoJaDetalhado("tela quebrada"), "só quebrada: ainda pergunta se tem imagem e toque");
+        assertFalse(Roteiro.defeitoJaDetalhado("não liga"), "não liga: ainda pergunta se dá algum sinal");
     }
 
     @Test

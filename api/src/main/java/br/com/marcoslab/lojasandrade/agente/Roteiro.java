@@ -102,6 +102,10 @@ public final class Roteiro {
         public boolean falouAvaliacao;
         /** Perguntou "com quem eu falo?" no primeiro "oi": a próxima mensagem deve trazer o nome. */
         public boolean pediuNome;
+        /** O que o cliente perguntou antes de dizer o nome ("PECA" ou "PRECO"): respondido assim que o nome chega. */
+        public String pendente;
+        /** Já pediu o nome de novo (depois de um "tudo bem e você?"): não pergunta uma terceira vez. */
+        public boolean repetiuNome;
         /** Já disse "Prazer, Fulano": não repete na hora dos horários. */
         public boolean apresentou;
         /** Produtos que a IA acabou de mostrar: o próximo "sim" do cliente é para separar. */
@@ -317,7 +321,7 @@ public final class Roteiro {
                 ? "Oie, " + e.nome + "! " + cumprimento(f.agora()).replace("!", ",") + " " + quem + " 😊"
                 : cumprimento(f.agora()) + " Oie, " + quem + " 😊";
         if (cfg.avisaAssistenteVirtual() && !norm(nome).contains("assistente")) oi += " Sou a assistente virtual da loja.";
-        return List.of(Saida.texto(oi, true));
+        return List.of(Saida.texto(oi, false));
     }
 
     private static Decisao entregar(List<Saida> saidas, List<Acao> acoes) {
@@ -353,7 +357,7 @@ public final class Roteiro {
         }
 
         // duas mensagens seguidas sem entender nada: a equipe é avisada (o primeiro "oi" e o "obrigado" depois de agendar não contam)
-        if (!naoEntendeu(x)) e.semEntender = 0;
+        if (!naoEntendeu(x) || e.pediuNome) e.semEntender = 0;
         else if (e.saudou && e.passo != Passo.HUMANO && e.passo != Passo.FIM_NAO && ++e.semEntender >= 2) {
             e.semEntender = 0;
             return passarParaEquipe(e, "duas mensagens seguidas sem entender",
@@ -381,7 +385,7 @@ public final class Roteiro {
         }
 
         // "quais telas vocês têm? original ou similar?": é peça de conserto, não produto do catálogo (senão "tela" achava smartwatch)
-        boolean pecaDeConserto = x.intencao() == Llm.Intencao.PRODUTO && ehPecaDeConserto(x.produto());
+        boolean pecaDeConserto = (x.intencao() == Llm.Intencao.PRODUTO || x.intencao() == Llm.Intencao.PRECO) && ehPecaDeConserto(x.produto());
 
         // varejo: produto com estoque ou sem estoque controlado ("a confirmar"); estoque zerado não é oferecido
         if (x.intencao() == Llm.Intencao.PRODUTO && !pecaDeConserto) {
@@ -439,15 +443,25 @@ public final class Roteiro {
         if (primeiroContato && e.nome == null && !soCumprimento(x)
                 && (x.intencao() == Llm.Intencao.ATENDIMENTO || x.intencao() == Llm.Intencao.PRECO)) {
             e.pediuNome = true;
+            e.pendente = pecaDeConserto ? "PECA" : x.intencao() == Llm.Intencao.PRECO ? "PRECO" : null;
             out.add(Saida.texto("Antes de tudo, com quem eu falo? 😊", false));
             return entregar(out, acoes);
         }
 
+        if (e.pediuNome && x.nome() == null && soCumprimento(x) && !e.repetiuNome) {
+            // "tudo bem sim, e você?": responde e continua esperando o nome
+            e.repetiuNome = true;
+            out.add(Saida.texto("Tudo ótimo por aqui também, obrigada! 😊 E qual é o seu nome?", false));
+            return entregar(out, acoes);
+        }
         if (e.pediuNome) {
             e.pediuNome = false;
             if (x.nome() != null) {
                 e.apresentou = true;
                 out.add(Saida.texto("Prazer, " + e.nome + "! 😊", false));
+                if ("PECA".equals(e.pendente)) responderPeca(e, out);
+                else if ("PRECO".equals(e.pendente)) responderPreco(e, cfg, f, out, acoes);
+                e.pendente = null;
                 // só o nome: pergunta em aberto; se ele já tinha contado o problema, segue dali; nome junto com o pedido: segue o atendimento
                 if (soCumprimento(x) && e.defeito == null && e.aparelho == null) {
                     out.add(Saida.texto("Em que podemos te ajudar?", false));
@@ -480,20 +494,17 @@ public final class Roteiro {
             return entregar(out, acoes);
         }
 
-        if (pecaDeConserto) {
-            out.add(Saida.texto("Trabalhamos com peça original e com compatível 😊 Qual serve no seu aparelho e o valor, o técnico confirma na avaliação, que é gratuita.", false));
-            e.falouAvaliacao = true;
-        }
-        if (x.intencao() == Llm.Intencao.PRECO) responderPreco(e, cfg, f, out, acoes);
+        if (pecaDeConserto) responderPeca(e, out);
+        else if (x.intencao() == Llm.Intencao.PRECO) responderPreco(e, cfg, f, out, acoes);
 
         if (e.aparelho != null && e.defeito != null && e.passo == Passo.ABORDAGEM) acoes.add(new Acao("TEMPERATURA", "Lead Morno", null));
         acoes.add(new Acao("MOVER_SE_NOVO", "Em atendimento (IA)", null));
 
         switch (e.passo) {
-            case ABORDAGEM -> abordagem(e, unidades, out, soCumprimento(x));
+            case ABORDAGEM -> abordagem(e, f, unidades, out, soCumprimento(x));
             case UNIDADE -> {
                 if (e.unidadeId == null && !unidades.isEmpty()) pedirDeNovo(e, "Não consegui identificar qual loja 😅 " + perguntaUnidade(unidades), out);
-                else triagem(e, out);
+                else triagem(e, f, out);
             }
             case TRIAGEM -> urgenciaENecessidade(e, f, out);
             case NECESSIDADE -> {
@@ -563,6 +574,11 @@ public final class Roteiro {
         };
     }
 
+    private static void responderPeca(Estado e, List<Saida> out) {
+        out.add(Saida.texto("Trabalhamos com peça original e com compatível 😊 Qual serve no seu aparelho e o valor, o técnico confirma na avaliação, que é gratuita.", false));
+        e.falouAvaliacao = true;
+    }
+
     private static void responderPreco(Estado e, Config cfg, Ferramentas f, List<Saida> out, List<Acao> acoes) {
         String servico = e.defeito == null ? null : servicoDoDefeito(e.defeito);
         if (cfg.orcamentoDireto() && servico != null && e.modelo != null) {
@@ -625,7 +641,7 @@ public final class Roteiro {
         return x.intencao() == Llm.Intencao.ATENDIMENTO && x.aparelho() == null && x.modelo() == null && x.defeito() == null && x.produto() == null;
     }
 
-    private static void abordagem(Estado e, List<UnidadeInfo> unidades, List<Saida> out, boolean soCumprimento) {
+    private static void abordagem(Estado e, Ferramentas f, List<UnidadeInfo> unidades, List<Saida> out, boolean soCumprimento) {
         if (e.defeito == null && e.aparelho == null && soCumprimento && e.tentativas == 0) {
             // primeiro contato sem pedido: pergunta em aberto (pode ser conserto, produto, garantia...) e espera o cliente
             e.tentativas++;
@@ -646,17 +662,30 @@ public final class Roteiro {
         e.tentativas = 0;
         out.add(Saida.texto("Entendi! Seu " + descricaoDoAparelho(e) + ": " + e.defeito + ".", true));
         if (e.unidadeId != null || unidades.isEmpty()) {
-            triagem(e, out);
+            triagem(e, f, out);
         } else {
             e.passo = Passo.UNIDADE;
             out.add(Saida.texto(perguntaUnidade(unidades), false));
         }
     }
 
-    private static void triagem(Estado e, List<Saida> out) {
+    private static void triagem(Estado e, Ferramentas f, List<Saida> out) {
+        // "queimou", "tá preta", "não aparece nada": a pergunta de triagem já está respondida, segue para o diagnóstico
+        if (defeitoJaDetalhado(e.defeito)) {
+            urgenciaENecessidade(e, f, out);
+            return;
+        }
         e.passo = Passo.TRIAGEM;
         e.tentativas = 0;
         out.add(Saida.texto("Só pra entender certinho 😊 " + perguntaTriagem(e.defeito), true));
+    }
+
+    private static final Pattern DETALHADO = Pattern.compile("queim|pret[ao]|apagad|nao aparece|sem imagem|nao acende|morreu|nao da sinal"
+            + "|linha|mancha|listra|toque nao|touch nao|nao pega carga|so carrega|cabo torto");
+
+    /** O cliente já contou como o defeito se mostra: a pergunta de triagem seria repetida. */
+    static boolean defeitoJaDetalhado(String defeito) {
+        return DETALHADO.matcher(norm(defeito)).find();
     }
 
     private static void urgenciaENecessidade(Estado e, Ferramentas f, List<Saida> out) {
