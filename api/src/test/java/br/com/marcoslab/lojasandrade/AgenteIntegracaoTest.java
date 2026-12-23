@@ -238,6 +238,17 @@ class AgenteIntegracaoTest {
     // ---------- testes ----------
 
     @Test
+    void simuladorRespondeComAAgenteDeVerdadeSemMandarNadaPeloWhatsapp() throws Exception {
+        dono(post("/api/agente/simulador/7/reiniciar"), "").andExpect(status().isOk());
+        JsonNode r = json.readTree(dono(post("/api/agente/simulador"), "{\"sessao\":7,\"texto\":\"Oi, quebrei a tela do meu iPhone 11\"}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(r.get("baloes").size() > 0, r.toString());
+        assertTrue(r.get("baloes").toString().contains("iPhone 11") || r.get("baloes").toString().toLowerCase().contains("iphone 11"), r.toString());
+        assertTrue(enviados("5500000000007").isEmpty(), "número do simulador nunca passa pelo enviador do WhatsApp");
+        dono(post("/api/agente/simulador"), "{\"sessao\":0,\"texto\":\"oi\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
     void historicoQueAIaRecebeIncluiAUltimaPerguntaDaAgente() throws Exception {
         String f = "5589990010099";
         cliente(f, "Oi, quebrei a tela do meu iPhone 11");
