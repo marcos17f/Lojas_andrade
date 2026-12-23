@@ -79,6 +79,11 @@ public class EstoqueService {
         return SINONIMOS.getOrDefault(palavra, List.of(palavra)).stream().anyMatch(nome::contains);
     }
 
+    /** Especificação técnica, não modelo de aparelho: 20w, 128gb, 2m, 3.1a, 10000mah. */
+    static boolean ehEspecificacao(String w) {
+        return w.matches("\\d+([.,]\\d+)?(w|gb|tb|mb|mah|m|cm|mm|v|a)");
+    }
+
     /** O nome fala de um aparelho específico ("Capinha iPhone 11", "Galaxy A16"): não serve como produto genérico para outro modelo. */
     static boolean nomeDeOutroModelo(List<String> doNome) {
         for (int i = 0; i + 1 < doNome.size(); i++) if (MARCAS_DE_MODELO.contains(doNome.get(i)) && temDigito(doNome.get(i + 1))) return true;
@@ -107,12 +112,12 @@ public class EstoqueService {
      */
     public List<ProdutoEmEstoque> buscar(String consulta) {
         // "fone de ouvido, capinha pro iPhone 15": cada pedido busca sozinho e os resultados se alternam
-        String[] pedidos = consulta == null ? new String[0] : consulta.split("[,;]");
+        String[] pedidos = consulta == null ? new String[0] : consulta.split(";|,(?!\\d)");
         if (pedidos.length > 1) {
             List<List<ProdutoEmEstoque>> listas = java.util.Arrays.stream(pedidos).map(this::buscarUm).filter(l -> !l.isEmpty()).toList();
             List<ProdutoEmEstoque> juntos = new java.util.ArrayList<>();
             int maior = listas.stream().mapToInt(List::size).max().orElse(0);
-            for (int i = 0; i < maior; i++) for (List<ProdutoEmEstoque> l : listas) if (i < l.size() && juntos.size() < 3) juntos.add(l.get(i));
+            for (int i = 0; i < maior; i++) for (List<ProdutoEmEstoque> l : listas) if (i < l.size() && juntos.size() < 3 && !juntos.contains(l.get(i))) juntos.add(l.get(i));
             return juntos;
         }
         return buscarUm(consulta);
@@ -128,15 +133,20 @@ public class EstoqueService {
         List<String> modelo = modeloDa(palavras);
         List<Produto> ativos = produtos.findAll().stream().filter(Produto::isAtivo)
                 .filter(p -> !(semFio && norm(p.getNome()).contains("com fio"))).toList();
-        List<ProdutoEmEstoque> doModelo = pontuar(ativos.stream().filter(p -> List.of(norm(p.getNome()).split("\\W+")).containsAll(modelo)).toList(), palavras, modelo);
-        if (!doModelo.isEmpty() || modelo.isEmpty()) return doModelo;
+        java.util.Map<Long, Integer> saldo = new java.util.HashMap<>();
+        estoque.findAll().forEach(l -> saldo.merge(l.getProdutoId(), l.getQuantidade(), Integer::sum));
+        ativos = ativos.stream().filter(p -> !Integer.valueOf(0).equals(saldo.get(p.getId()))).toList();
+        List<ProdutoEmEstoque> doModelo = pontuar(ativos.stream().filter(p -> List.of(norm(p.getNome()).split("\\W+")).containsAll(modelo)).toList(), palavras, modelo, saldo);
+        // sem o modelo no nome vale o genérico, mas não se o pedido traz especificação: quem pede 20W não recebe o de 65W
+        if (!doModelo.isEmpty() || modelo.isEmpty() || modelo.stream().anyMatch(EstoqueService::ehEspecificacao)) return doModelo;
         // genérico: conta só as palavras do produto ("película", "vidro"), não o número do modelo pedido
         List<String> doProduto = palavras.stream().filter(w -> !temDigito(w) && !MARCAS_DE_MODELO.contains(w)).toList();
         if (doProduto.isEmpty()) return List.of();
-        return pontuar(ativos.stream().filter(p -> !nomeDeOutroModelo(List.of(norm(p.getNome()).split("\\W+")))).toList(), doProduto, List.of());
+        return pontuar(ativos.stream().filter(p -> !nomeDeOutroModelo(List.of(norm(p.getNome()).split("\\W+")))).toList(), doProduto, List.of(), saldo);
     }
 
-    private List<ProdutoEmEstoque> pontuar(List<Produto> candidatos, List<String> palavras, List<String> modelo) {
+    /** {@code saldo}: quantidade por produto; produto fora do mapa não tem estoque controlado. */
+    private List<ProdutoEmEstoque> pontuar(List<Produto> candidatos, List<String> palavras, List<String> modelo, java.util.Map<Long, Integer> saldo) {
         record Pontuado(Produto p, long pontos) {
         }
         return candidatos.stream()
@@ -149,12 +159,7 @@ public class EstoqueService {
                 // empate: o nome mais curto é o modelo exato ("iPhone 16" antes de "iPhone 16 Pro Max")
                 .sorted(Comparator.comparingLong(Pontuado::pontos).reversed().thenComparing(x -> x.p().getNome().length()).thenComparing(x -> x.p().getNome()))
                 .limit(3)
-                .map(x -> new ProdutoEmEstoque(x.p().getId(), x.p().getNome(), x.p().getPreco(), quantidadeControlada(x.p().getId()))).toList();
-    }
-
-    private Integer quantidadeControlada(Long produtoId) {
-        List<EstoqueUnidade> linhas = estoque.findByProdutoId(produtoId);
-        return linhas.isEmpty() ? null : linhas.stream().mapToInt(EstoqueUnidade::getQuantidade).sum();
+                .map(x -> new ProdutoEmEstoque(x.p().getId(), x.p().getNome(), x.p().getPreco(), saldo.get(x.p().getId()))).toList();
     }
 
     public int quantidade(Long produtoId) {

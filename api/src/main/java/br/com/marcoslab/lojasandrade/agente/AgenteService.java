@@ -48,7 +48,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -244,7 +243,7 @@ public class AgenteService {
         run.setModo(cfg.getModo().name());
         Estado estado = lerEstado(c);
         // cliente que volta depois de horas começa um atendimento novo ("Bom dia" no dia seguinte não continua o de ontem)
-        if (anterior.isPresent() && anterior.get().getCriadoEm().isBefore(LocalDateTime.now().minus(Roteiro.RECOMECA_DEPOIS))) estado = Roteiro.recomecar(estado);
+        if (anterior.isPresent() && Roteiro.deveRecomecar(anterior.get().getCriadoEm(), ferramentas.agora())) estado = Roteiro.recomecar(estado);
         run.setPassoAntes(estado.passo.name());
         Uso[] uso = {Uso.ZERO};
         Decisao decisao = null;

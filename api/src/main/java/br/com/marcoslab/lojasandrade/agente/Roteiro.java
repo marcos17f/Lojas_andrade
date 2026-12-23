@@ -29,6 +29,11 @@ public final class Roteiro {
     /** Sem conversa por esse tempo, o próximo contato do cliente começa um atendimento novo. */
     public static final java.time.Duration RECOMECA_DEPOIS = java.time.Duration.ofHours(12);
 
+    /** A última resposta da agente nessa conversa foi há {@link #RECOMECA_DEPOIS} ou mais. */
+    public static boolean deveRecomecar(LocalDateTime ultimaResposta, LocalDateTime agora) {
+        return !ultimaResposta.plus(RECOMECA_DEPOIS).isAfter(agora);
+    }
+
     /** Atendimento novo: guarda só quem é o cliente, a loja e o agendamento que ele já tem (para remarcar ou cancelar). */
     public static Estado recomecar(Estado antigo) {
         Estado e = new Estado();
@@ -303,7 +308,7 @@ public final class Roteiro {
             }
         }
 
-        // varejo: só com estoque cadastrado
+        // varejo: produto com estoque ou sem estoque controlado ("a confirmar"); estoque zerado não é oferecido
         if (x.intencao() == Llm.Intencao.PRODUTO) {
             List<ProdutoInfo> achados = f.produtos(x.produto() == null ? "" : x.produto()).stream().filter(p -> p.quantidade() == null || p.quantidade() > 0).limit(3).toList();
             out.addAll(saudacao(cfg, e, f));

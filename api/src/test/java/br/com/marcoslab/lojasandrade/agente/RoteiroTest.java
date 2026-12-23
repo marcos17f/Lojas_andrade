@@ -365,6 +365,14 @@ class RoteiroTest {
     }
 
     @Test
+    void recomecaSoDepoisDe12Horas() {
+        LocalDateTime ontem = LocalDateTime.of(2026, 12, 22, 13, 0);
+        assertFalse(Roteiro.deveRecomecar(ontem, ontem.plusHours(11).plusMinutes(59)));
+        assertTrue(Roteiro.deveRecomecar(ontem, ontem.plusHours(12)));
+        assertTrue(Roteiro.deveRecomecar(ontem, ontem.plusDays(1)));
+    }
+
+    @Test
     void atendimentoNovoEsqueceOPassoMasGuardaClienteEAgendamento() {
         Estado velho = new Estado();
         velho.passo = Passo.NECESSIDADE;

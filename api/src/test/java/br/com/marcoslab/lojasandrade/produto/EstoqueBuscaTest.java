@@ -75,6 +75,36 @@ class EstoqueBuscaTest {
         assertEquals(List.of("PELÍCULA 3D VIDRO"), busca("tem pelicula de vidro pro iphone 15?"));
     }
 
+    static Produto produto(long id, String nome) {
+        Produto p = produto(nome);
+        org.springframework.test.util.ReflectionTestUtils.setField(p, "id", id);
+        return p;
+    }
+
+    @Test
+    void especificacaoQueNaoTemNaoViraOutroProduto() {
+        when(produtos.findAll()).thenReturn(List.of(produto("FONTE TURBO 65W HOMOLOGADA"), produto("FONTE 1 USB 2.1A")));
+        assertTrue(busca("carregador 20w").isEmpty(), "quem pede 20W não recebe o de 65W");
+    }
+
+    @Test
+    void virgulaDecimalNaoSeparaPedidos() {
+        when(produtos.findAll()).thenReturn(List.of(produto("FONTE 2 USB 2.4A"), produto("FONTE 1 USB 3A")));
+        assertEquals(List.of("FONTE 2 USB 2.4A"), busca("fonte 2,4a"));
+    }
+
+    @Test
+    void estoqueZeradoNaoEscondeOQueTem() {
+        EstoqueRepository estoque = mock(EstoqueRepository.class);
+        EstoqueService s = new EstoqueService(produtos, estoque);
+        when(produtos.findAll()).thenReturn(List.of(produto(1, "Fone A"), produto(2, "Fone B"), produto(3, "Fone C"), produto(4, "Fone com estoque")));
+        when(estoque.findAll()).thenReturn(List.of(new EstoqueUnidade(1L, 1L, 0), new EstoqueUnidade(2L, 1L, 0), new EstoqueUnidade(3L, 1L, 0),
+                new EstoqueUnidade(4L, 1L, 2)));
+        var achados = s.buscar("fone");
+        assertEquals(List.of("Fone com estoque"), achados.stream().map(EstoqueService.ProdutoEmEstoque::nome).toList());
+        assertEquals(2, achados.get(0).quantidade());
+    }
+
     @Test
     void doisPedidosBuscamCadaUmSeparado() {
         when(produtos.findAll()).thenReturn(List.of(produto("FONE DE OUVIDO BLUETOOTH TM03"), produto("FONE DE OUVIDO BLUETOOTH TWS08"),
