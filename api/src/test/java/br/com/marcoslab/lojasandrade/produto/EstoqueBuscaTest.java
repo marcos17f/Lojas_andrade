@@ -70,6 +70,21 @@ class EstoqueBuscaTest {
     }
 
     @Test
+    void semProdutoDoModeloValeOGenericoMasNuncaOutroModelo() {
+        when(produtos.findAll()).thenReturn(List.of(produto("PELÍCULA 3D VIDRO"), produto("Película 3D iPhone 13"), produto("CAPINHA SEMI CASE")));
+        assertEquals(List.of("PELÍCULA 3D VIDRO"), busca("tem pelicula de vidro pro iphone 15?"));
+    }
+
+    @Test
+    void nomesDoHiperComSinonimos() {
+        when(produtos.findAll()).thenReturn(List.of(produto("FONTE USB C 20W FAM FCA-PD52"), produto("CAIXA DE SOM BLUETOOTH A6001M1"),
+                produto("CABO MICRO USB/V8 FAM FCA-S812N"), produto("CARTÃO DE MEMORIA SANDISK 64GB")));
+        assertEquals(List.of("FONTE USB C 20W FAM FCA-PD52"), busca("carregador 20w"));
+        assertEquals(List.of("CAIXA DE SOM BLUETOOTH A6001M1"), busca("tem caixinha de som?"));
+        assertEquals("CABO MICRO USB/V8 FAM FCA-S812N", busca("cabo v8").get(0));
+    }
+
+    @Test
     void capinhaEPeliculaDoMesmoModelo() {
         when(produtos.findAll()).thenReturn(List.of(produto("Capinha iPhone 15"), produto("Película 3D iPhone 15"), produto("Capinha iPhone 13")));
         assertEquals(List.of("Capinha iPhone 15", "Película 3D iPhone 15"), busca("tem capinha e película pro iphone 15?").stream().sorted().toList());

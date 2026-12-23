@@ -58,7 +58,8 @@ public final class Roteiro {
     public record OrcamentoInfo(String servico, BigDecimal minimo, BigDecimal maximo, String observacao) {
     }
 
-    public record ProdutoInfo(String nome, BigDecimal preco, int quantidade) {
+    /** quantidade nula = loja não controla o estoque desse produto: a agente oferece sem afirmar que tem. */
+    public record ProdutoInfo(String nome, BigDecimal preco, Integer quantidade) {
     }
 
     public record AgendadoInfo(Long agendamentoId, String numeroOs) {
@@ -284,13 +285,14 @@ public final class Roteiro {
 
         // varejo: só com estoque cadastrado
         if (x.intencao() == Llm.Intencao.PRODUTO) {
-            List<ProdutoInfo> achados = f.produtos(x.produto() == null ? "" : x.produto()).stream().filter(p -> p.quantidade() > 0).limit(3).toList();
+            List<ProdutoInfo> achados = f.produtos(x.produto() == null ? "" : x.produto()).stream().filter(p -> p.quantidade() == null || p.quantidade() > 0).limit(3).toList();
             out.addAll(saudacao(cfg, e));
             if (achados.isEmpty()) {
                 out.add(Saida.texto("Esse eu não tenho confirmado no estoque agora 😕 Quer que eu veja outro modelo ou outra opção pra você?", true));
                 return new Decisao(out, List.of(new Acao("MOVER_SE_NOVO", "Em atendimento (IA)", null)), null, false);
             }
-            StringBuilder b = new StringBuilder("Temos sim! 😊\n");
+            boolean aConfirmar = achados.stream().anyMatch(p -> p.quantidade() == null);
+            StringBuilder b = new StringBuilder(aConfirmar ? "Temos no nosso catálogo 😊\n" : "Temos sim! 😊\n");
             // preço zerado = ainda não cadastrado: a IA não inventa valor, a equipe confirma
             boolean semPreco = false;
             for (ProdutoInfo p : achados) {
@@ -299,7 +301,8 @@ public final class Roteiro {
                 else semPreco = true;
                 b.append('\n');
             }
-            if (semPreco) b.append("O valor a nossa equipe te confirma 😊");
+            if (semPreco) b.append("O valor a nossa equipe te confirma 😊\n");
+            if (aConfirmar) b.append("A disponibilidade do modelo certinho a loja confirma pra você na hora 😊");
             out.add(Saida.texto(b.toString().stripTrailing(), false));
             e.produtosOferecidos = achados.stream().map(ProdutoInfo::nome).toList();
             return new Decisao(withLast(out, "Quer que eu separe algum pra você retirar na loja? 😊"),

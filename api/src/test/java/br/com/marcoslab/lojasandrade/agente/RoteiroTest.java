@@ -354,6 +354,16 @@ class RoteiroTest {
         assertTrue(s.texto().contains("não tenho confirmado"));
     }
 
+    @Test
+    void produtoSemEstoqueControladoEOferecidoSemAfirmarQueTem() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("PELÍCULA 3D VIDRO", new BigDecimal("15.00"), null));
+        s.diz("tem película pro iPhone 15?");
+        assertTrue(s.texto().contains("PELÍCULA 3D VIDRO") && s.texto().contains("15,00"));
+        assertTrue(s.texto().contains("disponibilidade"));
+        assertFalse(s.texto().contains("Temos sim"));
+    }
+
     // ---------- comportamento do cliente ----------
 
     @Test
