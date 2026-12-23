@@ -158,12 +158,24 @@ class RoteiroTest {
         final List<String> textos = new ArrayList<>();
         Decisao ultima;
 
+        /** Nome do perfil do WhatsApp; null = perfil sem nome (a agente pergunta). */
+        String perfil = "Maria Teste";
+
         Sim(Fake f, Config cfg) {
             this.f = f;
             this.cfg = cfg;
         }
 
+        Sim semNomeNoPerfil() {
+            perfil = null;
+            return this;
+        }
+
         Decisao diz(String msg) {
+            if (e.nome == null && !e.saudou) {
+                e.nome = Roteiro.primeiroNome(perfil);
+                e.apresentou = e.nome != null;
+            }
             List<String> lojas = f.unidades().stream().map(UnidadeInfo::nome).toList();
             var x = llm.extrair(new PedidoExtracao(msg, Roteiro.passoParaIa(e), lojas, e.horarios, List.of())).extracao();
             ultima = Roteiro.decidir(e, x, "5589999990000", cfg, f);
@@ -194,8 +206,7 @@ class RoteiroTest {
             diz("a primeira");
             diz("tem uma linha na tela");
             diz("sim, faz sentido");
-            diz("Maria");
-            assertEquals(Passo.HORARIOS, e.passo);
+            assertEquals(Passo.HORARIOS, e.passo, "o nome veio do perfil: vai direto aos horários");
             return this;
         }
     }
@@ -225,11 +236,8 @@ class RoteiroTest {
         assertFalse(s.texto().contains("R$"), "não fala preço antes do aceite");
 
         s.diz("faz sentido sim");
-        assertEquals(Passo.RESERVA_NOME, s.e.passo);
-        assertTrue(s.texto().toLowerCase().contains("nome"));
-
-        s.diz("Maria");
-        assertEquals(Passo.HORARIOS, s.e.passo);
+        assertEquals(Passo.HORARIOS, s.e.passo, "o nome veio do perfil do WhatsApp: não pergunta de novo");
+        assertTrue(s.texto().contains("Maria, na "), s.texto());
         assertTrue(s.texto().contains("22/12") && s.texto().contains("10:00") && s.texto().contains("11:00"));
 
         Decisao d = s.diz("o segundo");
@@ -413,7 +421,7 @@ class RoteiroTest {
         s.diz("tela está preta");
         s.diz("sim, quero");
         assertEquals(Passo.HORARIOS, s.e.passo, "o nome já era conhecido: vai direto aos horários");
-        assertTrue(s.texto().contains("Prazer, Ana"));
+        assertTrue(s.texto().contains("Ana, na "), s.texto());
     }
 
     @Test
@@ -454,9 +462,8 @@ class RoteiroTest {
         s.diz("meu celular não liga");
         s.diz("1");
         s.diz("não acende");
-        s.diz("sim");
-        Decisao d = s.diz("Pedro");
-        assertEquals("sem vagas livres para agendar", d.handoff());
+        Decisao d = s.diz("sim");
+        assertEquals("sem vagas livres para agendar", d.handoff(), "o nome veio do perfil: já tenta os horários");
         assertTrue(s.f.agendados.isEmpty());
     }
 
@@ -613,7 +620,7 @@ class RoteiroTest {
 
     @Test
     void soOiCumprimentaPelaHoraEPerguntaEmAberto() {
-        Sim s = nova();
+        Sim s = nova().semNomeNoPerfil();
         s.diz("Bom dia");
         assertTrue(s.texto().contains(Roteiro.cumprimento(s.f.agora())) && s.texto().contains("Oie"));
         assertTrue(s.texto().contains("Com quem eu falo"), "no primeiro oi pergunta o nome");
@@ -628,7 +635,7 @@ class RoteiroTest {
 
     @Test
     void nomeJuntoComOPedidoSegueOAtendimentoENaoPedeONomeDeNovo() {
-        Sim s = nova();
+        Sim s = nova().semNomeNoPerfil();
         s.diz("oi");
         s.diz("meu nome é Carla, quebrei a tela do meu iPhone 11");
         assertTrue(s.texto().contains("Prazer, Carla") && s.texto().toLowerCase().contains("iphone 11"), s.texto());
@@ -677,6 +684,45 @@ class RoteiroTest {
         // a IA já devolve o nome do escolhido ("Capinha semi case"): vale esse
         assertEquals("CAPINHA SEMI CASE", Roteiro.qualOferecido("Capinha semi case", List.of("CAPINHA CARTEIRA", "CAPINHA EM COURO", "CAPINHA SEMI CASE")));
         assertNull(Roteiro.qualOferecido("capinha", List.of("CAPINHA CARTEIRA", "CAPINHA EM COURO")), "nome genérico não escolhe nenhuma");
+    }
+
+    @Test
+    void perfilComNomeCumprimentaPeloNomeSemPerguntar() {
+        Sim s = nova();
+        s.diz("oi");
+        assertTrue(s.texto().contains("Oie, Maria! " + Roteiro.cumprimento(s.f.agora()).replace("!", ",")), s.texto());
+        assertFalse(s.texto().contains("Com quem eu falo"));
+        assertTrue(s.texto().contains("Em que podemos te ajudar"));
+    }
+
+    @Test
+    void semNomeEContandoOProblemaPerguntaONomeAntesESegueDeOndeParou() {
+        Sim s = nova().semNomeNoPerfil();
+        s.diz("quebrei a tela do meu iPhone 11");
+        assertTrue(s.texto().contains("com quem eu falo"), s.texto());
+        assertFalse(s.texto().toLowerCase().contains("iphone 11"), "ainda não seguiu o atendimento");
+        s.diz("Carla");
+        assertEquals("Carla", s.e.nome);
+        assertTrue(s.texto().contains("Prazer, Carla") && s.texto().toLowerCase().contains("iphone 11"), "segue com o que ele já tinha contado: " + s.texto());
+    }
+
+    @Test
+    void semNomePedindoProdutoRespondeDireto() {
+        Sim s = nova().semNomeNoPerfil();
+        s.f.produtos = List.of(new ProdutoInfo("Película 3D", new BigDecimal("15.00"), null));
+        s.diz("tem película pro iPhone 15?");
+        assertTrue(s.texto().contains("Película 3D") && !s.texto().contains("com quem eu falo"), "não atrasa a venda: " + s.texto());
+    }
+
+    @Test
+    void primeiroNomeDoPerfilSoQuandoPareceNomeDePessoa() {
+        assertEquals("Renê", Roteiro.primeiroNome("Renê Filho"));
+        assertEquals("Carla", Roteiro.primeiroNome("carla"));
+        assertNull(Roteiro.primeiroNome("UseDonaAnna"), "nome de marca colado");
+        assertNull(Roteiro.primeiroNome("Cell Center"));
+        assertNull(Roteiro.primeiroNome("💕✨"));
+        assertNull(Roteiro.primeiroNome("5589999990000"));
+        assertNull(Roteiro.primeiroNome(null));
     }
 
     @Test

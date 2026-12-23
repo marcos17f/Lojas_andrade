@@ -245,6 +245,11 @@ public class AgenteService {
         Estado estado = lerEstado(c);
         // cliente que volta depois de horas começa um atendimento novo ("Bom dia" no dia seguinte não continua o de ontem)
         if (anterior.isPresent() && Roteiro.deveRecomecar(anterior.get().getCriadoEm(), ferramentas.agora())) estado = Roteiro.recomecar(estado);
+        // nome do perfil do WhatsApp: a agente já cumprimenta pelo nome e não precisa perguntar
+        if (estado.nome == null && !estado.saudou) {
+            estado.nome = Roteiro.primeiroNome(c.getNome());
+            estado.apresentou = estado.nome != null;
+        }
         run.setPassoAntes(estado.passo.name());
         Uso[] uso = {Uso.ZERO};
         Decisao decisao = null;

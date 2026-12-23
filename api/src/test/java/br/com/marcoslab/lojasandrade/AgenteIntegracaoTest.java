@@ -209,7 +209,7 @@ class AgenteIntegracaoTest {
     }
 
     private long cliente(String fone, Tipo tipo, String texto, String midia) {
-        return crm.registrarEntrada(new Entrada(fone, "Cliente " + fone, "wamid." + UUID.randomUUID(), tipo, texto, midia, null, null)).conversa().getId();
+        return crm.registrarEntrada(new Entrada(fone, "Maria Teste", "wamid." + UUID.randomUUID(), tipo, texto, midia, null, null)).conversa().getId();
     }
 
     private long cliente(String fone, String texto) {
@@ -273,10 +273,9 @@ class AgenteIntegracaoTest {
         esperar();
         cliente(f, "sim, faz sentido");
         esperar();
-        cliente(f, "Maria");
-        esperar();
         String oferta = todosOsTextos(f);
-        assertTrue(oferta.contains("Prazer, Maria") && oferta.contains("1)") && oferta.contains("2)"), oferta);
+        assertTrue(oferta.contains("Oie, Maria!"), "cumprimenta pelo nome do perfil: " + oferta);
+        assertTrue(oferta.contains("Maria, na ") && oferta.contains("1)") && oferta.contains("2)"), oferta);
         cliente(f, "o primeiro");
         esperar();
 
@@ -300,7 +299,7 @@ class AgenteIntegracaoTest {
         boolean achou = false;
         for (JsonNode a : agendamentos) if (a.get("unidadeId").asLong() == unidadeId && a.get("numeroOs").asText().startsWith("OS-")) achou = true;
         assertTrue(achou, "agendamento e rascunho de OS");
-        assertEquals(6, lido("/api/agente/runs?conversaId=" + c).size(), "uma execução por mensagem do cliente");
+        assertEquals(5, lido("/api/agente/runs?conversaId=" + c).size(), "uma execução por mensagem do cliente");
     }
 
     @Test

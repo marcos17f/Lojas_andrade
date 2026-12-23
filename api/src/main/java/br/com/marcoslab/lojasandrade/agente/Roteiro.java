@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,6 +26,19 @@ import java.util.regex.Pattern;
 public final class Roteiro {
 
     public enum Passo { ABORDAGEM, UNIDADE, TRIAGEM, NECESSIDADE, RESERVA_NOME, HORARIOS, REMARCAR, HUMANO, FIM_NAO }
+
+    private static final Set<String> NAO_EH_NOME = Set.of("loja", "lojas", "cell", "cel", "celular", "celulares", "assistencia", "tecnica", "store",
+            "shop", "atendimento", "comercial", "vendas", "suporte", "oficial", "empresa", "contato", "cliente", "whatsapp", "user", "usuario");
+
+    /** Primeiro nome do perfil do WhatsApp ("Renê Filho" → "Renê"); null se não parece nome de pessoa (vazio, emoji, número, marca, "UseDonaAnna"). */
+    public static String primeiroNome(String perfil) {
+        if (perfil == null || perfil.isBlank()) return null;
+        String p = perfil.strip().split("\\s+")[0];
+        if (!p.matches("\\p{L}{2,15}") || NAO_EH_NOME.contains(norm(p))) return null;
+        // letra maiúscula no meio é nome de marca ou apelido colado ("UseDonaAnna", "JoaoCell")
+        if (!p.substring(1).equals(p.substring(1).toLowerCase())) return null;
+        return Character.toUpperCase(p.charAt(0)) + p.substring(1);
+    }
 
     /** O passo que a IA recebe: depois do "com quem eu falo?", ela deve ler a resposta como nome. */
     public static String passoParaIa(Estado e) {
@@ -284,7 +298,9 @@ public final class Roteiro {
         e.saudou = true;
         String nome = cfg.nomeAgente();
         String quem = norm(nome).contains("lojas andrade") ? "sou a " + Character.toLowerCase(nome.charAt(0)) + nome.substring(1) : "aqui é a " + nome + ", da Lojas Andrade";
-        String oi = cumprimento(f.agora()) + " Oie, " + quem + " 😊";
+        String oi = e.nome != null
+                ? "Oie, " + e.nome + "! " + cumprimento(f.agora()).replace("!", ",") + " " + quem + " 😊"
+                : cumprimento(f.agora()) + " Oie, " + quem + " 😊";
         if (cfg.avisaAssistenteVirtual() && !norm(nome).contains("assistente")) oi += " Sou a assistente virtual da loja.";
         return List.of(Saida.texto(oi, true));
     }
@@ -394,10 +410,19 @@ public final class Roteiro {
         }
         if (e.unidadeId == null && unidades.size() == 1) e.unidadeId = unidades.get(0).id();
 
+        boolean primeiroContato = !e.saudou;
         out.addAll(saudacao(cfg, e, f));
         if (!e.avisouForaHorario && !f.abertoAgora()) {
             e.avisouForaHorario = true;
             out.add(Saida.texto("Agora estamos fora do horário de atendimento, mas já deixo tudo organizado para você 😊", false));
+        }
+
+        // chegou contando o problema e não sabemos o nome: pergunta antes de seguir (o que ele contou fica guardado)
+        if (primeiroContato && e.nome == null && !soCumprimento(x)
+                && (x.intencao() == Llm.Intencao.ATENDIMENTO || x.intencao() == Llm.Intencao.PRECO)) {
+            e.pediuNome = true;
+            out.add(Saida.texto("Antes de tudo, com quem eu falo? 😊", false));
+            return entregar(out, acoes);
         }
 
         if (e.pediuNome) {
@@ -405,8 +430,8 @@ public final class Roteiro {
             if (x.nome() != null) {
                 e.apresentou = true;
                 out.add(Saida.texto("Prazer, " + e.nome + "! 😊", false));
-                // só o nome: pergunta em aberto; nome junto com o pedido ("Carla, minha tela quebrou"): segue o atendimento
-                if (soCumprimento(x)) {
+                // só o nome: pergunta em aberto; se ele já tinha contado o problema, segue dali; nome junto com o pedido: segue o atendimento
+                if (soCumprimento(x) && e.defeito == null && e.aparelho == null) {
                     out.add(Saida.texto("Em que podemos te ajudar?", false));
                     return entregar(out, acoes);
                 }
