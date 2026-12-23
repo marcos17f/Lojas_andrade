@@ -526,8 +526,9 @@ public final class Roteiro {
         e.aceitou = null;
         e.tentativas = 0;
         String conhecimento = f.conhecimento(e.defeito).orElse(null);
-        out.add(Saida.texto(conhecimento != null ? "Obrigada por explicar! " + conhecimento
-                : "Obrigada por explicar! Nesse tipo de problema, quanto antes um técnico avaliar, menor o risco de o defeito piorar.", conhecimento == null));
+        // texto fixo: reescrito, a IA trocava por "Verdade!", que soa estranho quando o cliente só disse o modelo
+        out.add(Saida.texto(conhecimento != null ? "Entendi! " + conhecimento
+                : "Entendi! Nesse tipo de problema, quanto antes um técnico avaliar, menor o risco de o defeito piorar.", false));
         out.add(Saida.texto("Olha só: se você pudesse ter um diagnóstico gratuito feito por um técnico experiente, numa loja confiável, e já sair sabendo o que precisa ser feito, faria sentido pra você?", true));
     }
 
