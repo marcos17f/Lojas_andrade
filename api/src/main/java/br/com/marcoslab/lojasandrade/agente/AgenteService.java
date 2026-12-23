@@ -292,8 +292,16 @@ public class AgenteService {
             // grava o estado como ficou: o roteiro pode já ter agendado e aberto a OS; voltar ao passo anterior faria a agente agendar de novo
             estado.erros++;
             gravarEstado(conversaId, estado);
-            if (estado.erros >= 2) {
-                crm.passarParaEquipe(conversas.findById(conversaId).orElseThrow(), "duas falhas seguidas da agente: a equipe foi avisada");
+            // o cliente não fica sem resposta: na primeira falha recebe um texto fixo (nada gerado) e a equipe assume a resposta
+            if (estado.erros == 1) {
+                if (enviados.isEmpty()) {
+                    try {
+                        enviar(conversaId, List.of(Saida.texto(MENSAGEM_DE_FALHA, false)), automatico(cfg), enviados);
+                    } catch (RuntimeException falhouEnvio) {
+                        log.warn("Não foi possível avisar o cliente da falha da agente ({})", falhouEnvio.getClass().getSimpleName());
+                    }
+                }
+                crm.passarParaEquipe(conversas.findById(conversaId).orElseThrow(), "a IA não conseguiu responder (falha técnica): a equipe precisa responder");
                 run.setHandoff(true);
             }
         }
@@ -329,6 +337,9 @@ public class AgenteService {
             return saidas; // falha na redação não derruba o atendimento: segue com o texto padrão
         }
     }
+
+    /** Texto fixo quando a IA falha: não promete nada nem traz dado, só avisa que uma pessoa responde. */
+    public static final String MENSAGEM_DE_FALHA = "Recebi sua mensagem! Já já alguém da nossa equipe te responde 😊";
 
     private static final Pattern NUMEROS = Pattern.compile("\\d+");
 

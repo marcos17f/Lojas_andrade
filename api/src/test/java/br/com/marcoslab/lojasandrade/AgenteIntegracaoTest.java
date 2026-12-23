@@ -382,22 +382,28 @@ class AgenteIntegracaoTest {
     }
 
     @Test
-    void duasFalhasSeguidasAvisamAEquipeSemPausar() throws Exception {
+    void falhaDaIaRespondeTextoFixoEAvisaAEquipeSemPausar() throws Exception {
         llm.falhar = true;
         String f = "5589990010007";
         long c = cliente(f, "meu celular não liga");
         esperar();
-        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "uma falha só não pausa");
+        assertEquals(List.of(AgenteService.MENSAGEM_DE_FALHA), enviados(f), "o cliente não fica sem resposta e não recebe nada inventado");
+        assertTrue(lido("/api/conversas/" + c).get("aguardandoHumano").asBoolean(), "a equipe é avisada na hora");
+        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "a IA nunca pausa");
         JsonNode runs = lido("/api/agente/runs?conversaId=" + c);
         assertTrue(runs.get(0).get("erro").asText().contains("IA fora do ar"));
+        boolean avisou = false;
+        for (JsonNode i : lido("/api/conversas/" + c + "/timeline")) if (i.path("texto").asText().contains("falha técnica")) avisou = true;
+        assertTrue(avisou);
 
         cliente(f, "alô?");
         esperar();
-        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "a IA nunca pausa");
-        assertTrue(lido("/api/conversas/" + c).get("aguardandoHumano").asBoolean(), "a segunda falha seguida avisa a equipe");
-        boolean avisou = false;
-        for (JsonNode i : lido("/api/conversas/" + c + "/timeline")) if (i.path("texto").asText().contains("duas falhas seguidas")) avisou = true;
-        assertTrue(avisou);
+        assertEquals(1, enviados(f).size(), "o texto fixo sai uma vez só enquanto a IA continua fora");
+
+        llm.falhar = false;
+        cliente(f, "e aí?");
+        esperar();
+        assertTrue(enviados(f).size() > 1, "com a IA de volta, a agente volta a responder");
     }
 
     @Test

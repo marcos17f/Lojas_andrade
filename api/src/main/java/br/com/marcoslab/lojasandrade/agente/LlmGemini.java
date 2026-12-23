@@ -67,8 +67,8 @@ public class LlmGemini extends LlmClaude {
                     .header("x-goog-api-key", chave).header("content-type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(corpo))).build();
             HttpResponse<String> r = http.send(req, HttpResponse.BodyHandlers.ofString());
-            // 429/503 do Google são picos passageiros: até 3 tentativas com espera curta antes de entregar para a equipe
-            for (int tentativa = 1; tentativa < 3 && (r.statusCode() == 429 || r.statusCode() == 503); tentativa++) {
+            // 429 e 5xx do Google são picos passageiros: até 3 tentativas com espera curta antes de entregar para a equipe
+            for (int tentativa = 1; tentativa < 3 && (r.statusCode() == 429 || r.statusCode() / 100 == 5); tentativa++) {
                 Thread.sleep(1500L * tentativa);
                 r = http.send(req, HttpResponse.BodyHandlers.ofString());
             }
