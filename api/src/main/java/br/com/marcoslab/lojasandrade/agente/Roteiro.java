@@ -333,7 +333,8 @@ public final class Roteiro {
         // "pode separar o mais barato": a IA pode ler um produto na frase, mas é a resposta à oferta
         if (!e.produtosOferecidos.isEmpty() && (x.intencao() != Llm.Intencao.PRODUTO || Boolean.TRUE.equals(x.aceitou()))) {
             List<String> oferecidos = e.produtosOferecidos;
-            String escolhido = Boolean.TRUE.equals(x.aceitou()) && norm(x.produto()).contains("barat") ? maisBarato(oferecidos, e.precosOferecidos) : null;
+            String escolhido = !Boolean.TRUE.equals(x.aceitou()) ? null
+                    : norm(x.produto()).contains("barat") ? maisBarato(oferecidos, e.precosOferecidos) : qualOferecido(x.produto(), oferecidos);
             e.produtosOferecidos = new ArrayList<>();
             e.precosOferecidos = new ArrayList<>();
             if (Boolean.TRUE.equals(x.aceitou())) {
@@ -534,6 +535,14 @@ public final class Roteiro {
         }
         if (!e.falouAvaliacao) out.add(Saida.texto("Pra te passar o valor certinho, o técnico precisa avaliar o aparelho — e essa avaliação é gratuita 😊", true));
         e.falouAvaliacao = true;
+    }
+
+    /** O produto oferecido que o cliente nomeou ("a semi case"); null se não nomeou nenhum ou se o nome serve para mais de um. */
+    static String qualOferecido(String pedido, List<String> oferecidos) {
+        String p = norm(pedido).replace("capinha", "").replace("pelicula", "").replace("fone", "").trim();
+        if (p.length() < 3) return null;
+        List<String> casam = oferecidos.stream().filter(o -> norm(o).contains(p) || p.contains(norm(o))).toList();
+        return casam.size() == 1 ? casam.get(0) : null;
     }
 
     /** O produto de menor preço cadastrado entre os oferecidos; null se nenhum tem preço. */

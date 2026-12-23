@@ -673,6 +673,10 @@ class RoteiroTest {
         assertEquals("separar para retirada: Capinha semi case", d.handoff());
         assertTrue(d.saidas().get(d.saidas().size() - 1).texto().contains("Capinha semi case"));
         assertTrue(s.e.produtosOferecidos.isEmpty());
+
+        // a IA já devolve o nome do escolhido ("Capinha semi case"): vale esse
+        assertEquals("CAPINHA SEMI CASE", Roteiro.qualOferecido("Capinha semi case", List.of("CAPINHA CARTEIRA", "CAPINHA EM COURO", "CAPINHA SEMI CASE")));
+        assertNull(Roteiro.qualOferecido("capinha", List.of("CAPINHA CARTEIRA", "CAPINHA EM COURO")), "nome genérico não escolhe nenhuma");
     }
 
     @Test
