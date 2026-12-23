@@ -364,6 +364,25 @@ class RoteiroTest {
         assertFalse(s.texto().contains("Temos sim"));
     }
 
+    @Test
+    void atendimentoNovoEsqueceOPassoMasGuardaClienteEAgendamento() {
+        Estado velho = new Estado();
+        velho.passo = Passo.NECESSIDADE;
+        velho.defeito = "tela quebrada";
+        velho.saudou = true;
+        velho.nome = "Ana";
+        velho.unidadeId = 1L;
+        velho.agendamentoId = 7L;
+        velho.produtosOferecidos = List.of("Película");
+        Estado e = Roteiro.recomecar(velho);
+        assertEquals(Passo.ABORDAGEM, e.passo);
+        assertEquals(null, e.defeito);
+        assertFalse(e.saudou, "cumprimenta de novo");
+        assertTrue(e.produtosOferecidos.isEmpty());
+        assertEquals("Ana", e.nome);
+        assertEquals(7L, e.agendamentoId);
+    }
+
     // ---------- comportamento do cliente ----------
 
     @Test

@@ -48,6 +48,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -231,7 +232,8 @@ public class AgenteService {
         // a IA nunca fica pausada: a equipe responde junto quando precisar
         if (c == null) return;
 
-        long ultimo = runs.findFirstByConversaIdAndMensagemIdIsNotNullOrderByIdDesc(conversaId).map(AgenteRun::getMensagemId).orElse(0L);
+        Optional<AgenteRun> anterior = runs.findFirstByConversaIdAndMensagemIdIsNotNullOrderByIdDesc(conversaId);
+        long ultimo = anterior.map(AgenteRun::getMensagemId).orElse(0L);
         List<Mensagem> novas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream()
                 .filter(m -> m.getId() > ultimo && m.getDirecao() == Direcao.ENTRADA && m.getStatus() == Status.ENVIADA).toList();
         if (novas.isEmpty()) return;
@@ -241,6 +243,8 @@ public class AgenteService {
         run.setConversaId(conversaId);
         run.setModo(cfg.getModo().name());
         Estado estado = lerEstado(c);
+        // cliente que volta depois de horas começa um atendimento novo ("Bom dia" no dia seguinte não continua o de ontem)
+        if (anterior.isPresent() && anterior.get().getCriadoEm().isBefore(LocalDateTime.now().minus(Roteiro.RECOMECA_DEPOIS))) estado = Roteiro.recomecar(estado);
         run.setPassoAntes(estado.passo.name());
         Uso[] uso = {Uso.ZERO};
         Decisao decisao = null;

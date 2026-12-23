@@ -26,6 +26,19 @@ public final class Roteiro {
 
     public enum Passo { ABORDAGEM, UNIDADE, TRIAGEM, NECESSIDADE, RESERVA_NOME, HORARIOS, REMARCAR, HUMANO, FIM_NAO }
 
+    /** Sem conversa por esse tempo, o próximo contato do cliente começa um atendimento novo. */
+    public static final java.time.Duration RECOMECA_DEPOIS = java.time.Duration.ofHours(12);
+
+    /** Atendimento novo: guarda só quem é o cliente, a loja e o agendamento que ele já tem (para remarcar ou cancelar). */
+    public static Estado recomecar(Estado antigo) {
+        Estado e = new Estado();
+        e.nome = antigo.nome;
+        e.unidadeId = antigo.unidadeId;
+        e.agendamentoId = antigo.agendamentoId;
+        e.agendadoPara = antigo.agendadoPara;
+        return e;
+    }
+
     /** O que já se sabe da conversa; vai e volta do banco como JSON em {@code conversa.estado_ia}. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Estado {
