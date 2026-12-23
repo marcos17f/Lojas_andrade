@@ -586,10 +586,30 @@ class RoteiroTest {
     // ---------- tom e identificação ----------
 
     @Test
+    void soOiCumprimentaPelaHoraEPerguntaEmAberto() {
+        Sim s = nova();
+        s.diz("Bom dia");
+        assertTrue(s.texto().contains(Roteiro.cumprimento(s.f.agora())) && s.texto().contains("Oie"));
+        assertTrue(s.texto().contains("Em que podemos te ajudar"));
+        assertFalse(s.texto().contains("aparelho"), "não supõe que é conserto");
+        s.diz("minha tela quebrou, é um iPhone 13");
+        assertTrue(s.texto().toLowerCase().contains("iphone 13") && s.texto().contains("tela"), s.texto());
+        assertFalse(s.texto().contains("Oie"), "cumprimenta uma vez só");
+    }
+
+    @Test
+    void cumprimentoPelaHora() {
+        assertEquals("Bom dia!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 8, 0)));
+        assertEquals("Boa tarde!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 12, 0)));
+        assertEquals("Boa noite!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 19, 30)));
+        assertEquals("Boa noite!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 2, 0)));
+    }
+
+    @Test
     void saudacaoRespeitaNomeEAvisoDeAssistenteVirtual() {
         Sim lia = new Sim(new Fake(), new Config("Lia", true, false));
         lia.diz("oi, meu celular não liga");
-        assertTrue(lia.textos.get(0).contains("Aqui é a Lia, da Lojas Andrade") && lia.textos.get(0).contains("assistente virtual"));
+        assertTrue(lia.textos.get(0).contains("aqui é a Lia, da Lojas Andrade") && lia.textos.get(0).contains("assistente virtual"));
 
         Sim sem = new Sim(new Fake(), new Config("Lia", false, false));
         sem.diz("oi, meu celular não liga");

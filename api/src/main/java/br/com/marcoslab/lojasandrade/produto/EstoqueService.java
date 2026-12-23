@@ -106,6 +106,19 @@ public class EstoqueService {
      * mas nunca o de outro modelo. "Sem fio" vira bluetooth e tira os produtos "com fio".
      */
     public List<ProdutoEmEstoque> buscar(String consulta) {
+        // "fone de ouvido, capinha pro iPhone 15": cada pedido busca sozinho e os resultados se alternam
+        String[] pedidos = consulta == null ? new String[0] : consulta.split("[,;]");
+        if (pedidos.length > 1) {
+            List<List<ProdutoEmEstoque>> listas = java.util.Arrays.stream(pedidos).map(this::buscarUm).filter(l -> !l.isEmpty()).toList();
+            List<ProdutoEmEstoque> juntos = new java.util.ArrayList<>();
+            int maior = listas.stream().mapToInt(List::size).max().orElse(0);
+            for (int i = 0; i < maior; i++) for (List<ProdutoEmEstoque> l : listas) if (i < l.size() && juntos.size() < 3) juntos.add(l.get(i));
+            return juntos;
+        }
+        return buscarUm(consulta);
+    }
+
+    private List<ProdutoEmEstoque> buscarUm(String consulta) {
         String q = norm(consulta);
         boolean semFio = q.contains("sem fio");
         if (semFio) q = q.replace("sem fio", "bluetooth");

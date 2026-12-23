@@ -240,11 +240,18 @@ public final class Roteiro {
         return empate ? null : melhor;
     }
 
-    private static List<Saida> saudacao(Config cfg, Estado e) {
+    /** Bom dia (5h às 11h59), boa tarde (12h às 17h59) ou boa noite, pela hora da loja. */
+    static String cumprimento(LocalDateTime agora) {
+        int h = agora.getHour();
+        return h >= 5 && h < 12 ? "Bom dia!" : h >= 12 && h < 18 ? "Boa tarde!" : "Boa noite!";
+    }
+
+    private static List<Saida> saudacao(Config cfg, Estado e, Ferramentas f) {
         if (e.saudou) return List.of();
         e.saudou = true;
         String nome = cfg.nomeAgente();
-        String oi = norm(nome).contains("lojas andrade") ? "Oi! Aqui é a " + nome + " 😊" : "Oi! Aqui é a " + nome + ", da Lojas Andrade 😊";
+        String quem = norm(nome).contains("lojas andrade") ? "sou a " + Character.toLowerCase(nome.charAt(0)) + nome.substring(1) : "aqui é a " + nome + ", da Lojas Andrade";
+        String oi = cumprimento(f.agora()) + " Oie, " + quem + " 😊";
         if (cfg.avisaAssistenteVirtual() && !norm(nome).contains("assistente")) oi += " Sou a assistente virtual da loja.";
         return List.of(Saida.texto(oi, true));
     }
@@ -299,7 +306,7 @@ public final class Roteiro {
         // varejo: só com estoque cadastrado
         if (x.intencao() == Llm.Intencao.PRODUTO) {
             List<ProdutoInfo> achados = f.produtos(x.produto() == null ? "" : x.produto()).stream().filter(p -> p.quantidade() == null || p.quantidade() > 0).limit(3).toList();
-            out.addAll(saudacao(cfg, e));
+            out.addAll(saudacao(cfg, e, f));
             if (achados.isEmpty()) {
                 out.add(Saida.texto("Esse eu não tenho confirmado no estoque agora 😕 Quer que eu veja outro modelo ou outra opção pra você?", true));
                 return new Decisao(out, List.of(new Acao("MOVER_SE_NOVO", "Em atendimento (IA)", null)), null, false);
@@ -340,7 +347,7 @@ public final class Roteiro {
         }
         if (e.unidadeId == null && unidades.size() == 1) e.unidadeId = unidades.get(0).id();
 
-        out.addAll(saudacao(cfg, e));
+        out.addAll(saudacao(cfg, e, f));
         if (!e.avisouForaHorario && !f.abertoAgora()) {
             e.avisouForaHorario = true;
             out.add(Saida.texto("Agora estamos fora do horário de atendimento, mas já deixo tudo organizado para você 😊", true));
@@ -375,7 +382,7 @@ public final class Roteiro {
         acoes.add(new Acao("MOVER_SE_NOVO", "Em atendimento (IA)", null));
 
         switch (e.passo) {
-            case ABORDAGEM -> abordagem(e, unidades, out);
+            case ABORDAGEM -> abordagem(e, unidades, out, soCumprimento(x));
             case UNIDADE -> {
                 if (e.unidadeId == null && !unidades.isEmpty()) pedirDeNovo(e, "Não consegui identificar qual loja 😅 " + perguntaUnidade(unidades), out);
                 else triagem(e, out);
@@ -460,7 +467,18 @@ public final class Roteiro {
         e.falouAvaliacao = true;
     }
 
-    private static void abordagem(Estado e, List<UnidadeInfo> unidades, List<Saida> out) {
+    /** O cliente só cumprimentou ("oi", "bom dia"): nada sobre aparelho, defeito ou produto. */
+    static boolean soCumprimento(Extracao x) {
+        return x.intencao() == Llm.Intencao.ATENDIMENTO && x.aparelho() == null && x.modelo() == null && x.defeito() == null && x.produto() == null;
+    }
+
+    private static void abordagem(Estado e, List<UnidadeInfo> unidades, List<Saida> out, boolean soCumprimento) {
+        if (e.defeito == null && e.aparelho == null && soCumprimento && e.tentativas == 0) {
+            // primeiro contato sem pedido: pergunta em aberto (pode ser conserto, produto, garantia...) e espera o cliente
+            e.tentativas++;
+            out.add(Saida.texto("Em que podemos te ajudar? 😊", false));
+            return;
+        }
         if (e.defeito == null) {
             e.tentativas++;
             out.add(Saida.texto(e.aparelho == null ? "Me conta: qual é o aparelho (celular, tablet, notebook ou videogame) e o que está acontecendo com ele?"

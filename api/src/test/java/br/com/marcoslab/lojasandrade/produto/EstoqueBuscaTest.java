@@ -76,6 +76,15 @@ class EstoqueBuscaTest {
     }
 
     @Test
+    void doisPedidosBuscamCadaUmSeparado() {
+        when(produtos.findAll()).thenReturn(List.of(produto("FONE DE OUVIDO BLUETOOTH TM03"), produto("FONE DE OUVIDO BLUETOOTH TWS08"),
+                produto("FONE DE OUVIDO COM FIO P2"), produto("CAPINHA SEMI CASE")));
+        List<String> achados = busca("fone de ouvido, capinha para iPhone 15 pro Max");
+        assertTrue(achados.contains("CAPINHA SEMI CASE"), "a capinha não some atrás dos fones");
+        assertEquals(3, achados.size());
+    }
+
+    @Test
     void nomesDoHiperComSinonimos() {
         when(produtos.findAll()).thenReturn(List.of(produto("FONTE USB C 20W FAM FCA-PD52"), produto("CAIXA DE SOM BLUETOOTH A6001M1"),
                 produto("CABO MICRO USB/V8 FAM FCA-S812N"), produto("CARTÃO DE MEMORIA SANDISK 64GB")));
