@@ -38,7 +38,9 @@ public class LlmClaude implements Llm {
               (ATENDIMENTO é o padrão: conserto, dúvida do aparelho, resposta às perguntas da atendente; FORA_ESCOPO é assunto que não é da loja;
               CONFIRMAR é o cliente confirmando que vai ao horário marcado; HORARIO é pergunta sobre horário de funcionamento, se está aberto,
               se abre sábado/domingo — NÃO use HORARIO quando o cliente está escolhendo um horário de agendamento; ENDERECO é pergunta de endereço,
-              onde fica a loja ou como chegar; AGRADECIMENTO é o cliente só agradecendo ou se despedindo, sem pedir mais nada: "obrigado", "valeu", "tchau").
+              onde fica a loja ou como chegar; AGRADECIMENTO é o cliente só agradecendo ou se despedindo, sem pedir mais nada: "obrigado", "valeu", "tchau";
+              PRODUTO é compra de acessório pronto (película, capinha, carregador, fone, cabo, caixinha, relógio); peça de reposição para conserto
+              (tela, display, bateria, conector, câmera, tampa, placa) NÃO é PRODUTO: use ATENDIMENTO, ou PRECO se perguntar valor).
             - "aparelho": celular, tablet, notebook, videogame, computador ou null
             - "modelo": modelo do aparelho como o cliente disse, ou null
             - "defeito": o problema em poucas palavras, ou null

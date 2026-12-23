@@ -40,6 +40,19 @@ public final class Roteiro {
         return Character.toUpperCase(p.charAt(0)) + p.substring(1);
     }
 
+    private static final Set<String> MINUSCULAS_NO_NOME = Set.of("da", "de", "do", "das", "dos", "e");
+
+    /** "ana karine" → "Ana Karine"; "maria das dores" → "Maria das Dores". */
+    public static String nomeBonito(String nome) {
+        if (nome == null || nome.isBlank()) return nome;
+        StringBuilder b = new StringBuilder();
+        for (String p : nome.strip().toLowerCase(PT).split("\\s+")) {
+            if (b.length() > 0) b.append(' ');
+            b.append(b.length() > 0 && MINUSCULAS_NO_NOME.contains(p) ? p : Character.toUpperCase(p.charAt(0)) + p.substring(1));
+        }
+        return b.toString();
+    }
+
     /** O passo que a IA recebe: depois do "com quem eu falo?", ela deve ler a resposta como nome. */
     public static String passoParaIa(Estado e) {
         return e.pediuNome ? Passo.RESERVA_NOME.name() : e.passo.name();
@@ -82,6 +95,8 @@ public final class Roteiro {
         public int erros;
         /** Mensagens seguidas em que a IA não entendeu nada; na segunda, a equipe é avisada. */
         public int semEntender;
+        /** Id da primeira mensagem deste atendimento: o histórico que a IA recebe começa aqui (não mistura o atendimento de antes). */
+        public long inicioId;
         public boolean saudou;
         public boolean avisouForaHorario;
         public boolean falouAvaliacao;
@@ -365,8 +380,11 @@ public final class Roteiro {
             }
         }
 
+        // "quais telas vocês têm? original ou similar?": é peça de conserto, não produto do catálogo (senão "tela" achava smartwatch)
+        boolean pecaDeConserto = x.intencao() == Llm.Intencao.PRODUTO && ehPecaDeConserto(x.produto());
+
         // varejo: produto com estoque ou sem estoque controlado ("a confirmar"); estoque zerado não é oferecido
-        if (x.intencao() == Llm.Intencao.PRODUTO) {
+        if (x.intencao() == Llm.Intencao.PRODUTO && !pecaDeConserto) {
             List<ProdutoInfo> achados = f.produtos(x.produto() == null ? "" : x.produto()).stream().filter(p -> p.quantidade() == null || p.quantidade() > 0).limit(3).toList();
             out.addAll(saudacao(cfg, e, f));
             if (achados.isEmpty()) {
@@ -399,7 +417,7 @@ public final class Roteiro {
         if (x.aparelho() != null) e.aparelho = x.aparelho();
         if (x.modelo() != null) e.modelo = x.modelo();
         if (x.defeito() != null) e.defeito = x.defeito();
-        if (x.nome() != null) e.nome = x.nome();
+        if (x.nome() != null) e.nome = nomeBonito(x.nome());
         boolean trocouDeUnidade = false;
         if (x.unidade() != null) {
             Long escolhida = resolverUnidade(x.unidade(), unidades);
@@ -462,6 +480,10 @@ public final class Roteiro {
             return entregar(out, acoes);
         }
 
+        if (pecaDeConserto) {
+            out.add(Saida.texto("Trabalhamos com peça original e com compatível 😊 Qual serve no seu aparelho e o valor, o técnico confirma na avaliação, que é gratuita.", false));
+            e.falouAvaliacao = true;
+        }
         if (x.intencao() == Llm.Intencao.PRECO) responderPreco(e, cfg, f, out, acoes);
 
         if (e.aparelho != null && e.defeito != null && e.passo == Passo.ABORDAGEM) acoes.add(new Acao("TEMPERATURA", "Lead Morno", null));
@@ -568,6 +590,15 @@ public final class Roteiro {
         if (p.length() < 3) return null;
         List<String> casam = oferecidos.stream().filter(o -> norm(o).contains(p) || p.contains(norm(o))).toList();
         return casam.size() == 1 ? casam.get(0) : null;
+    }
+
+    private static final Pattern PECA = Pattern.compile("\\b(tela|telas|display|frontal|bateria|conector|camera|vidro|tampa|placa|alto falante|auricular)\\b");
+    private static final Pattern ACESSORIO = Pattern.compile("pelicula|capinha|capa\\b|carregador|fonte|fone|cabo|caixa|caixinha|smartwatch|relogio|suporte|power ?bank|cartao");
+
+    /** Peça de reposição para conserto (tela, bateria, conector...), não acessório pronto ("película de tela" é acessório). */
+    static boolean ehPecaDeConserto(String produto) {
+        String p = norm(produto);
+        return PECA.matcher(p).find() && !ACESSORIO.matcher(p).find();
     }
 
     /** O produto de menor preço cadastrado entre os oferecidos; null se nenhum tem preço. */

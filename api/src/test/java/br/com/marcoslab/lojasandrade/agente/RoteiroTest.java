@@ -726,6 +726,36 @@ class RoteiroTest {
     }
 
     @Test
+    void perguntaDeTelaDeReposicaoEhConsertoENaoProdutoDoCatalogo() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("SMARTWATCH S11 PRO +TELA AMOLED", new BigDecimal("320.00"), null));
+        s.diz("a tela do meu iPhone 16 Pro Max quebrou");
+        Decisao d = Roteiro.decidir(s.e, new Llm.Extracao(Llm.Intencao.PRODUTO, "celular", "iPhone 16 Pro Max", "tela preta", null, null, null, null, "tela", null),
+                "5589999990000", s.cfg, s.f);
+        String t = d.saidas().stream().map(Roteiro.Saida::texto).filter(java.util.Objects::nonNull).collect(Collectors.joining("\n"));
+        assertFalse(t.contains("SMARTWATCH"), "não oferece relógio para quem pergunta da tela: " + t);
+        assertTrue(t.contains("original") && t.contains("compatível") && t.contains("avaliação"), t);
+        assertFalse(t.contains("R$"), "valor da peça só na avaliação");
+    }
+
+    @Test
+    void pecaDeConsertoXAcessorio() {
+        assertTrue(Roteiro.ehPecaDeConserto("tela"));
+        assertTrue(Roteiro.ehPecaDeConserto("tela original do iPhone 12"));
+        assertTrue(Roteiro.ehPecaDeConserto("bateria pro moto g54"));
+        assertFalse(Roteiro.ehPecaDeConserto("película de tela"), "película é acessório");
+        assertFalse(Roteiro.ehPecaDeConserto("carregador 20w"));
+        assertFalse(Roteiro.ehPecaDeConserto(null));
+    }
+
+    @Test
+    void nomeComMaiusculasCertas() {
+        assertEquals("Ana Karine", Roteiro.nomeBonito("Ana karine"));
+        assertEquals("Maria das Dores", Roteiro.nomeBonito("MARIA DAS DORES"));
+        assertEquals("José", Roteiro.nomeBonito(" josé "));
+    }
+
+    @Test
     void cumprimentoPelaHora() {
         assertEquals("Bom dia!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 8, 0)));
         assertEquals("Boa tarde!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 12, 0)));

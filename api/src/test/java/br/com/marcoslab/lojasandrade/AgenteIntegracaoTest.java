@@ -145,6 +145,8 @@ class AgenteIntegracaoTest {
     RegraVagaRepository regras;
     @Autowired
     MidiaRepository midias;
+    @Autowired
+    br.com.marcoslab.lojasandrade.crm.CrmRepos.ConversaRepository conversas;
 
     Long unidadeId;
 
@@ -246,6 +248,26 @@ class AgenteIntegracaoTest {
         assertTrue(r.get("baloes").toString().contains("iPhone 11") || r.get("baloes").toString().toLowerCase().contains("iphone 11"), r.toString());
         assertTrue(enviados("5500000000007").isEmpty(), "número do simulador nunca passa pelo enviador do WhatsApp");
         dono(post("/api/agente/simulador"), "{\"sessao\":0,\"texto\":\"oi\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void atendimentoNovoNaoRecebeAsMensagensDoAtendimentoAnterior() throws Exception {
+        String f = "5589990010098";
+        long c = cliente(f, "Oi, quebrei a tela do meu iPhone 11");
+        esperar();
+        // zera o atendimento (o mesmo que acontece depois de 12 h sem conversa)
+        conversas.findById(c).ifPresent(cv -> {
+            cv.setEstadoIa(null);
+            conversas.save(cv);
+        });
+        cliente(f, "boa tarde");
+        esperar();
+        assertTrue(llm.ultimoPedido.historico().isEmpty(), "começo de atendimento: nada do anterior " + llm.ultimoPedido.historico());
+        cliente(f, "tem capinha?");
+        esperar();
+        assertFalse(llm.ultimoPedido.historico().stream().anyMatch(t -> t.texto().contains("iPhone 11")),
+                "o iPhone 11 do atendimento anterior não volta: " + llm.ultimoPedido.historico());
+        assertTrue(llm.ultimoPedido.historico().stream().anyMatch(t -> t.texto().equals("boa tarde")), "mas o deste atendimento sim");
     }
 
     @Test
