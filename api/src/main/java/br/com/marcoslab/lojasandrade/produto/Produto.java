@@ -27,6 +27,8 @@ public class Produto {
     private boolean ativo = true;
     @Column(nullable = false)
     private boolean publicado = true;
+    /** Preço de custo; só o painel vê (o catálogo público não leva). */
+    private BigDecimal custo;
 
     public Long getId() { return id; }
     public String getNome() { return nome; }
@@ -40,5 +42,7 @@ public class Produto {
     public boolean isAtivo() { return ativo; }
     public void setAtivo(boolean v) { ativo = v; }
     public boolean isPublicado() { return publicado; }
+    public BigDecimal getCusto() { return custo; }
+    public void setCusto(BigDecimal v) { custo = v; }
     public void setPublicado(boolean v) { publicado = v; }
 }

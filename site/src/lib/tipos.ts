@@ -30,6 +30,8 @@ export type Produto = {
   fotoUrl?: string | null;
   ativo: boolean;
   publicado: boolean;
+  /** preço de custo (só no painel) */
+  custo?: number | null;
 };
 export type StatusOrdem = "RECEBIDO" | "ORCAMENTO" | "AGUARDANDO_APROVACAO" | "APROVADO" | "RECUSADO" | "EM_CONSERTO" | "PRONTO" | "ENTREGUE";
 export const STATUS_ORDEM: StatusOrdem[] = ["RECEBIDO", "ORCAMENTO", "AGUARDANDO_APROVACAO", "APROVADO", "RECUSADO", "EM_CONSERTO", "PRONTO", "ENTREGUE"];
@@ -198,7 +200,7 @@ export type Lancamento = {
   observacao?: string | null;
 };
 export type LancamentoEntrada = { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string; pago?: boolean; categoria?: string | null; formaPagamento?: string | null; observacao?: string | null };
-export type Resumo = { mes: string; entradas: number; saidas: number; saldo: number; aReceber?: number; aPagar?: number; atrasadas?: number };
+export type Resumo = { mes: string; entradas: number; saidas: number; saldo: number; aReceber?: number; aPagar?: number; atrasadas?: number; vendidoComCusto?: number; custoItens?: number };
 export type Loja = {
   nome: string;
   whatsapp: string | null;
@@ -246,12 +248,19 @@ export type EnvioAutomatico = {
 };
 export type IndicadorMeta = "FATURAMENTO" | "VENDAS_VALOR" | "VENDAS_QTD" | "OS_FATURAMENTO" | "APROVACAO";
 export type Meta = { id: number; mes: string; indicador: IndicadorMeta; alvo: number };
-export type MensagemEquipe = { id: number; autorLogin: string; autorNome: string; texto: string; criadaEm: string };
+export type MensagemEquipe = { id: number; autorLogin: string; autorNome: string; texto: string; criadaEm: string; destinatarioLogin?: string | null };
+export type PessoaChat = { login: string; nome: string };
 export type SituacaoProposta = "ABERTA" | "ACEITA" | "RECUSADA";
 export type Proposta = {
   id: number; numero: string; clienteId: number; clienteNome: string | null; clienteWhatsapp: string | null; titulo: string; situacao: SituacaoProposta;
   validade: string | null; observacoes: string | null; vendaId: number | null; total: number; itens: { produtoId: number; nome: string; qtd: number; precoUnit: number }[];
   criadaPor: string | null; criadaEm: string; decididaEm: string | null;
+  codigoPublico?: string | null; visualizadaEm?: string | null; aceitaClienteEm?: string | null;
+};
+export type PropostaPublica = {
+  numero: string; loja: string | null; endereco: string | null; whatsappLoja: string | null; cliente: string | null; titulo: string;
+  itens: { produtoId: number; nome: string; qtd: number; precoUnit: number }[]; total: number; validade: string | null; observacoes: string | null;
+  situacao: "ABERTA" | "ACEITA" | "RECUSADA" | "VENCIDA"; aceitaPeloCliente: boolean;
 };
 export type PropostaEntrada = { clienteId: number; titulo: string; validade?: string | null; observacoes?: string | null; itens: { produtoId: number; qtd: number }[] };
 export type Contrato = {

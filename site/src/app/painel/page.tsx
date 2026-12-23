@@ -26,6 +26,7 @@ import { Suporte } from "@/components/painel/Suporte";
 import { Producao } from "@/components/painel/Producao";
 import { Central } from "@/components/painel/Central";
 import { Metas } from "@/components/painel/Metas";
+import { MinhaConta, type SecaoConta } from "@/components/painel/MinhaConta";
 import { Propostas } from "@/components/painel/Propostas";
 import { Contratos } from "@/components/painel/Contratos";
 import { Notas } from "@/components/painel/Notas";
@@ -294,7 +295,8 @@ export default function PaginaPainel() {
 
   const papel = eu.papel;
   const liberadas = PERMITIDAS[papel];
-  const pode = (id: string) => liberadas === "todas" || liberadas.includes(id);
+  // "conta" (Minha conta, notificações, idioma) vale para todos os perfis
+  const pode = (id: string) => id.startsWith("conta") || liberadas === "todas" || liberadas.includes(id);
   // se o perfil trocou e a aba atual deixou de valer, volta para a inicial do perfil
   const aba = escolhida && pode(escolhida) ? escolhida : ABA_INICIAL[papel];
   const sair = () => {
@@ -365,6 +367,7 @@ export default function PaginaPainel() {
         {aba === "producao" && <Producao />}
         {aba === "central" && <Central />}
         {aba === "metas" && <Metas />}
+        {aba.startsWith("conta") && <MinhaConta eu={eu!} nomePapel={NOME_PAPEL[papel]} inicial={(aba.split(":")[1] as SecaoConta | undefined) ?? "conta"} />}
         {aba === "propostas" && <Propostas />}
         {aba === "contratos" && <Contratos />}
         {aba === "notas" && <Notas />}

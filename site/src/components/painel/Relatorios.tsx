@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, ChartColumn, Landmark, ShoppingCart, Wrench } from "lucide-react";
+import { Bot, ChartColumn, Filter, Landmark, ShoppingCart, UserPlus, Wrench } from "lucide-react";
 import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, mesAtual } from "@/lib/datas";
@@ -147,6 +147,64 @@ function Financeiro({ mes }: { mes: string }) {
   );
 }
 
+/** Funil do CRM agora: quantas oportunidades e quanto valor em cada etapa, e a conversão entre etapas. */
+function Funil() {
+  const carregar = useCallback(() => api.quadro(), []);
+  const { dados: q, erro } = useCarregar(carregar);
+  if (!q) return <Carregando erro={erro} />;
+  const etapas = q.colunas.map((c) => ({ nome: c.nome, n: c.cards.length, valor: c.cards.reduce((s, k) => s + (k.valor ?? 0), 0) }));
+  const total = etapas.reduce((s, e) => s + e.n, 0);
+  const max = Math.max(1, ...etapas.map((e) => e.n));
+  return (
+    <div className="grid gap-4">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <Numero rotulo="Oportunidades no funil" valor={String(total)} />
+        <Numero rotulo="Valor em negociação" valor={brl(etapas.reduce((s, e) => s + e.valor, 0))} />
+        <Numero rotulo="Etapas" valor={String(etapas.length)} nota={q.funil} />
+      </ul>
+      <Cartao titulo="Funil por etapa">
+        {total === 0 ? <p className="py-6 text-center text-sm text-gray-500">Nenhuma oportunidade no funil.</p> : (
+          <ul className="grid gap-2">
+            {etapas.map((e, i) => (
+              <li key={e.nome} className="grid gap-1">
+                <div className="flex justify-between text-sm"><span className="font-semibold">{e.nome}</span><span className="tabular-nums text-gray-600">{e.n} · {brl(e.valor)}</span></div>
+                <div className="h-6 rounded-lg bg-gray-100"><div className="flex h-full items-center rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white" style={{ width: `${Math.max(4, (e.n / max) * 100)}%` }}>{Math.round((e.n / total) * 100)}%</div></div>
+                {i > 0 && etapas[i - 1].n > 0 && <p className="text-xs text-gray-500">{Math.round((e.n / etapas[i - 1].n) * 100)}% em relação à etapa anterior</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
+    </div>
+  );
+}
+
+/** De onde vêm os clientes: origem cadastrada (WhatsApp, Instagram, indicação...) no mês escolhido e no total. */
+function Origem({ mes }: { mes: string }) {
+  const carregar = useCallback(() => api.clientes(""), []);
+  const { dados, erro } = useCarregar(carregar);
+  if (!dados) return <Carregando erro={erro} />;
+  const conta = (lista: typeof dados) => {
+    const m = new Map<string, number>();
+    lista.forEach((c) => m.set(c.origem || "Não informada", (m.get(c.origem || "Não informada") ?? 0) + 1));
+    return [...m].sort((a, b) => b[1] - a[1]).map(([rotulo, valor]) => ({ rotulo, valor }));
+  };
+  const doMes = dados.filter((c) => c.criadoEm?.startsWith(mes));
+  return (
+    <div className="grid gap-4">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <Numero rotulo="Clientes novos no mês" valor={String(doMes.length)} />
+        <Numero rotulo="Clientes cadastrados" valor={String(dados.length)} />
+        <Numero rotulo="Sem origem informada" valor={String(dados.filter((c) => !c.origem).length)} nota="preencha no cadastro do cliente" />
+      </ul>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Cartao titulo="Origem dos clientes novos no mês"><Barras itens={conta(doMes)} cor="bg-emerald-500" /></Cartao>
+        <Cartao titulo="Origem de todos os clientes"><Barras itens={conta(dados)} cor="bg-violet-500" /></Cartao>
+      </div>
+    </div>
+  );
+}
+
 function Atendimento() {
   const [dias, setDias] = useState(30);
   const carregar = useCallback(() => api.metricas(dias), [dias]);
@@ -173,6 +231,8 @@ const ABAS = [
   { id: "vendas", nome: "Vendas", Icone: ShoppingCart },
   { id: "assistencia", nome: "Assistência", Icone: Wrench },
   { id: "financeiro", nome: "Financeiro", Icone: Landmark },
+  { id: "funil", nome: "Funil", Icone: Filter },
+  { id: "origem", nome: "Origem dos clientes", Icone: UserPlus },
   { id: "atendimento", nome: "Atendimento IA", Icone: Bot },
 ] as const;
 
@@ -192,7 +252,7 @@ export function Relatorios() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {aba !== "atendimento" && <input type="month" aria-label="Mês" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} className="h-10 px-3 text-sm" />}
+            {aba !== "atendimento" && aba !== "funil" && <input type="month" aria-label="Mês" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} className="h-10 px-3 text-sm" />}
             <ComoUsar aba="relatorios" />
           </div>
         </div>
@@ -208,6 +268,8 @@ export function Relatorios() {
       {aba === "vendas" && <Vendas key={mes} mes={mes} />}
       {aba === "assistencia" && <Assistencia key={mes} mes={mes} />}
       {aba === "financeiro" && <Financeiro key={mes} mes={mes} />}
+      {aba === "funil" && <Funil />}
+      {aba === "origem" && <Origem key={mes} mes={mes} />}
       {aba === "atendimento" && <Atendimento />}
     </div>
   );

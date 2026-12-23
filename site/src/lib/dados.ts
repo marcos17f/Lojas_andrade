@@ -20,6 +20,8 @@ import type {
   Campanha,
   DestinatarioDisparo,
   MensagemEquipe,
+  PessoaChat,
+  PropostaPublica,
   Proposta,
   PropostaEntrada,
   Contrato,
@@ -108,8 +110,12 @@ export interface Dados {
   criarCampanha(c: { titulo: string; texto: string; clienteIds: number[]; agendarPara?: string | null }): Promise<Campanha>;
   destinatariosCampanha(id: number): Promise<DestinatarioDisparo[]>;
   tarefas(concluidas?: boolean): Promise<Tarefa[]>;
-  chatEquipe(depois?: number): Promise<MensagemEquipe[]>;
-  enviarChatEquipe(texto: string): Promise<MensagemEquipe>;
+  chatEquipe(depois?: number, com?: string | null): Promise<MensagemEquipe[]>;
+  enviarChatEquipe(texto: string, para?: string | null): Promise<MensagemEquipe>;
+  pessoasChat(): Promise<PessoaChat[]>;
+  trocarSenha(atual: string, nova: string): Promise<void>;
+  propostaPublica(codigo: string): Promise<PropostaPublica>;
+  decidirProposta(codigo: string, aceitar: boolean): Promise<PropostaPublica>;
   propostas(): Promise<Proposta[]>;
   salvarProposta(p: PropostaEntrada & { id?: number }): Promise<Proposta>;
   recusarProposta(id: number): Promise<Proposta>;

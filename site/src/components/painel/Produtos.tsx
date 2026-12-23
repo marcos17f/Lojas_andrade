@@ -14,15 +14,15 @@ type Item =
   | { tipo: "produto"; chave: string; nome: string; preco: number; ativo: boolean; categoria: string; p: Produto }
   | { tipo: "servico"; chave: string; nome: string; preco: number; ativo: boolean; categoria: string; s: Servico };
 
-type Form = { tipo: "produto" | "servico"; id?: number; nome: string; preco: string; ativo: boolean; categoriaId: number; fotoUrl: string; publicado: boolean; prazoDias: string; garantiaDias: string };
+type Form = { tipo: "produto" | "servico"; id?: number; nome: string; preco: string; custo: string; ativo: boolean; categoriaId: number; fotoUrl: string; publicado: boolean; prazoDias: string; garantiaDias: string };
 
 const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
 const dec = (n: number) => String(n).replace(".", ",");
 
 function formDe(i: Item | null, tipo: Form["tipo"], categoriaId: number): Form {
-  const base: Form = { tipo, nome: "", preco: "", ativo: true, categoriaId, fotoUrl: "", publicado: true, prazoDias: "1", garantiaDias: "90" };
+  const base: Form = { tipo, nome: "", preco: "", custo: "", ativo: true, categoriaId, fotoUrl: "", publicado: true, prazoDias: "1", garantiaDias: "90" };
   if (!i) return base;
-  if (i.tipo === "produto") return { ...base, tipo: "produto", id: i.p.id, nome: i.p.nome, preco: dec(i.p.preco), ativo: i.p.ativo, categoriaId: i.p.categoriaId, fotoUrl: i.p.fotoUrl ?? "", publicado: i.p.publicado };
+  if (i.tipo === "produto") return { ...base, tipo: "produto", id: i.p.id, nome: i.p.nome, preco: dec(i.p.preco), custo: i.p.custo == null ? "" : dec(i.p.custo), ativo: i.p.ativo, categoriaId: i.p.categoriaId, fotoUrl: i.p.fotoUrl ?? "", publicado: i.p.publicado };
   return { ...base, tipo: "servico", id: i.s.id, nome: i.s.nome, preco: dec(i.s.preco), ativo: i.s.ativo, prazoDias: String(i.s.prazoDias), garantiaDias: String(i.s.garantiaDias) };
 }
 
@@ -42,7 +42,9 @@ function Editor({ inicial, categorias, fechar, salvo }: { inicial: Form; categor
     setSalvando(true);
     try {
       if (f.tipo === "produto") {
-        await api.salvarProduto({ id: f.id, nome: f.nome.trim(), categoriaId: f.categoriaId, preco, fotoUrl: f.fotoUrl.trim() || null, publicado: f.publicado, ativo: f.ativo });
+        const custo = f.custo.trim() ? num(f.custo) : null;
+        if (custo != null && !(custo >= 0)) throw new Error("Custo inválido.");
+        await api.salvarProduto({ id: f.id, nome: f.nome.trim(), categoriaId: f.categoriaId, preco, custo, fotoUrl: f.fotoUrl.trim() || null, publicado: f.publicado, ativo: f.ativo });
       } else {
         await api.salvarServico({ id: f.id, nome: f.nome.trim(), preco, prazoDias: Number(f.prazoDias) || 0, garantiaDias: Number(f.garantiaDias) || 0, ativo: f.ativo });
       }
@@ -89,6 +91,10 @@ function Editor({ inicial, categorias, fechar, salvo }: { inicial: Form; categor
                   {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </select>
               </label>
+              <label className={rot}>Custo (R$, só a loja vê)
+                <input className={inputCls} inputMode="decimal" value={f.custo} onChange={(e) => setF({ ...f, custo: e.target.value })} placeholder="Quanto a loja paga" />
+              </label>
+              <p className="self-end pb-3 text-xs text-gray-500">{f.custo.trim() && num(f.preco) > 0 ? `Margem: ${Math.round(((num(f.preco) - num(f.custo)) / num(f.preco)) * 100)}%` : "Com o custo, o Financeiro mostra o lucro bruto."}</p>
               <label className={`${rot} sm:col-span-2`}>Link da foto (opcional)
                 <input className={inputCls} value={f.fotoUrl} onChange={(e) => setF({ ...f, fotoUrl: e.target.value })} placeholder="https://... ou /media/fotos/..." />
               </label>
@@ -242,7 +248,7 @@ export function Produtos() {
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${i.ativo ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>{i.ativo ? "Ativo" : "Inativo"}</span>
                       {i.tipo === "produto" && i.ativo && i.p.publicado && <span className="ml-1 rounded-full bg-sky px-2 py-0.5 text-xs font-semibold text-brand">No site</span>}
                     </td>
-                    <td className="p-2 text-right tabular-nums">{brl(i.preco)}</td>
+                    <td className="p-2 text-right tabular-nums">{brl(i.preco)}{i.tipo === "produto" && i.p.custo != null && <span className="block text-xs text-gray-500">custo {brl(i.p.custo)}</span>}</td>
                   </tr>
                 ))}
               </tbody>

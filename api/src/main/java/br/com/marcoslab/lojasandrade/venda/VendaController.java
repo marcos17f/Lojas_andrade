@@ -44,6 +44,14 @@ public class VendaController {
     public interface ItemVendaRepository extends JpaRepository<ItemVenda, Long> {
         List<ItemVenda> findByVendaId(Long vendaId);
         List<ItemVenda> findByVendaIdIn(java.util.Collection<Long> vendaIds);
+
+        /** Custo dos itens vendidos no período (itens sem custo cadastrado contam zero). */
+        @org.springframework.data.jpa.repository.Query("select coalesce(sum(i.qtd * i.custoUnit), 0) from ItemVenda i, Venda v where v.id = i.vendaId and v.criadaEm >= :de and v.criadaEm < :ate and i.custoUnit is not null")
+        BigDecimal custoNoPeriodo(@org.springframework.data.repository.query.Param("de") java.time.LocalDateTime de, @org.springframework.data.repository.query.Param("ate") java.time.LocalDateTime ate);
+
+        /** Valor vendido no período só dos itens que têm custo (base do lucro bruto). */
+        @org.springframework.data.jpa.repository.Query("select coalesce(sum(i.qtd * i.precoUnit), 0) from ItemVenda i, Venda v where v.id = i.vendaId and v.criadaEm >= :de and v.criadaEm < :ate and i.custoUnit is not null")
+        BigDecimal vendidoComCusto(@org.springframework.data.repository.query.Param("de") java.time.LocalDateTime de, @org.springframework.data.repository.query.Param("ate") java.time.LocalDateTime ate);
     }
 
     public record ItemResumo(String nome, int qtd, BigDecimal precoUnit) {
@@ -137,7 +145,7 @@ public class VendaController {
             Produto p = produtos.findById(i.produtoId()).orElseThrow(() -> new Erros.NaoEncontrado("Produto não encontrado."));
             Categoria c = categorias.findById(p.getCategoriaId()).orElseThrow();
             estoque.baixar(p.getId(), d.unidadeId(), i.qtd());
-            itens.save(new ItemVenda(v.getId(), p.getId(), i.qtd(), p.getPreco(), i.diasGarantia()));
+            itens.save(new ItemVenda(v.getId(), p.getId(), i.qtd(), p.getPreco(), i.diasGarantia(), p.getCusto()));
             total = total.add(p.getPreco().multiply(BigDecimal.valueOf(i.qtd())));
             if (GarantiaService.prazoEfetivo(c, i.diasGarantia()) > 0) {
                 if (d.clienteId() == null) {

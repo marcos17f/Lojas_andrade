@@ -64,6 +64,21 @@ public class EquipeController {
                 .orElse(new UsuarioDto(0L, "Dono da loja", a.getName(), Papel.DONO, true));
     }
 
+    public record TrocaSenha(@NotBlank String atual, @NotBlank String nova) {
+    }
+
+    /** Cada usuário troca a própria senha (confere a atual). A do dono principal vem da instalação. */
+    @org.springframework.web.bind.annotation.PostMapping("/api/me/senha")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void trocarSenha(@Valid @RequestBody TrocaSenha d, Authentication a) {
+        Usuario u = repo.findByLogin(a.getName())
+                .orElseThrow(() -> new Erros.Conflito("A senha do dono principal é definida na instalação do sistema. Fale com o suporte para trocar."));
+        if (!encoder.matches(d.atual(), u.getSenhaHash())) throw new Erros.Validacao(Map.of("atual", "A senha atual não confere."));
+        if (d.nova().length() < 8) throw new Erros.Validacao(Map.of("nova", SENHA_CURTA));
+        u.setSenhaHash(encoder.encode(d.nova()));
+        repo.save(u);
+    }
+
     @GetMapping("/api/usuarios")
     public List<UsuarioDto> listar() {
         return repo.findAll(Sort.by("nome")).stream().map(UsuarioDto::de).toList();

@@ -29,9 +29,15 @@ public class ProdutoController {
     }
 
     public record ProdutoDto(Long id, @NotBlank String nome, @NotNull Long categoriaId,
-                             @NotNull @DecimalMin("0.00") BigDecimal preco, String fotoUrl, boolean ativo, boolean publicado) {
+                             @NotNull @DecimalMin("0.00") BigDecimal preco, String fotoUrl, boolean ativo, boolean publicado,
+                             @DecimalMin("0.00") BigDecimal custo) {
         static ProdutoDto de(Produto p) {
-            return new ProdutoDto(p.getId(), p.getNome(), p.getCategoriaId(), p.getPreco(), p.getFotoUrl(), p.isAtivo(), p.isPublicado());
+            return new ProdutoDto(p.getId(), p.getNome(), p.getCategoriaId(), p.getPreco(), p.getFotoUrl(), p.isAtivo(), p.isPublicado(), p.getCusto());
+        }
+
+        /** Para o site: sem o custo. */
+        static ProdutoDto vitrine(Produto p) {
+            return new ProdutoDto(p.getId(), p.getNome(), p.getCategoriaId(), p.getPreco(), p.getFotoUrl(), p.isAtivo(), p.isPublicado(), null);
         }
     }
 
@@ -45,7 +51,7 @@ public class ProdutoController {
 
     @GetMapping("/api/publico/catalogo")
     public List<ProdutoDto> catalogo() {
-        return repo.findByAtivoTrueAndPublicadoTrueOrderByNome().stream().map(ProdutoDto::de).toList();
+        return repo.findByAtivoTrueAndPublicadoTrueOrderByNome().stream().map(ProdutoDto::vitrine).toList();
     }
 
     @GetMapping("/api/produtos")
@@ -77,6 +83,7 @@ public class ProdutoController {
         p.setFotoUrl(foto);
         p.setAtivo(d.ativo());
         p.setPublicado(d.publicado());
+        p.setCusto(d.custo());
         return p;
     }
 }

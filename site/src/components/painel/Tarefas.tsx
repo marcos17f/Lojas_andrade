@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, CalendarCheck, CheckCircle2, ListChecks, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlarmClock, CalendarCheck, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, List, ListChecks, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import type { Cliente, Tarefa } from "@/lib/tipos";
@@ -97,6 +97,51 @@ function Editor({ inicial, equipe, fechar, salvo }: { inicial: Form; equipe: str
   );
 }
 
+const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/** Calendário do mês: cada tarefa no dia do prazo; clique abre a tarefa, clique no dia cria uma tarefa para ele. */
+function Calendario({ tarefas, abrir, criarNoDia }: { tarefas: Tarefa[]; abrir: (t: Tarefa) => void; criarNoDia: (d: string) => void }) {
+  const [ref, setRef] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  const h = hoje();
+  const ano = ref.getFullYear(), mes = ref.getMonth();
+  const inicio = new Date(ano, mes, 1 - new Date(ano, mes, 1).getDay());
+  const dias = Array.from({ length: 42 }, (_, i) => new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i));
+  const iso = (d: Date) => d.toLocaleDateString("sv-SE");
+  const semPrazo = tarefas.filter((t) => !t.prazo && !t.concluida);
+  return (
+    <section className="card grid gap-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">{NOMES_MES[mes][0].toUpperCase() + NOMES_MES[mes].slice(1)} de {ano}</h2>
+        <div className="flex gap-1">
+          <button aria-label="Mês anterior" className="btn btn-line !min-h-8 !px-2" onClick={() => setRef(new Date(ano, mes - 1, 1))}><ChevronLeft size={15} /></button>
+          <button className="btn btn-line !min-h-8 !px-3 !text-xs" onClick={() => { const d = new Date(); setRef(new Date(d.getFullYear(), d.getMonth(), 1)); }}>Hoje</button>
+          <button aria-label="Próximo mês" className="btn btn-line !min-h-8 !px-2" onClick={() => setRef(new Date(ano, mes + 1, 1))}><ChevronRight size={15} /></button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 text-center text-xs font-semibold text-gray-500">{["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map((d) => <span key={d} className="py-1">{d}</span>)}</div>
+      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-line bg-line">
+        {dias.map((d) => {
+          const di = iso(d);
+          const doDia = tarefas.filter((t) => t.prazo === di);
+          const foraDoMes = d.getMonth() !== mes;
+          return (
+            <div key={di} className={`grid min-h-24 content-start gap-1 p-1.5 ${foraDoMes ? "bg-gray-50" : "bg-white"}`}>
+              <button className={`justify-self-start rounded-full px-1.5 text-xs ${di === h ? "bg-blue-600 font-bold text-white" : foraDoMes ? "text-gray-400" : "text-gray-600 hover:bg-gray-100"}`}
+                onClick={() => criarNoDia(di)} title="Nova tarefa neste dia" aria-label={`Nova tarefa em ${d.toLocaleDateString("pt-BR")}`}>{d.getDate()}</button>
+              {doDia.slice(0, 3).map((t) => (
+                <button key={t.id} onClick={() => abrir(t)} title={t.titulo}
+                  className={`truncate rounded px-1.5 py-0.5 text-left text-[11px] font-semibold ${t.concluida ? "bg-gray-100 text-gray-400 line-through" : !t.concluida && di < h ? "bg-red-100 text-red-700" : COR_PRIORIDADE[t.prioridade] ?? "bg-sky text-brand"}`}>{t.titulo}</button>
+              ))}
+              {doDia.length > 3 && <span className="px-1.5 text-[11px] text-gray-500">+{doDia.length - 3} tarefa(s)</span>}
+            </div>
+          );
+        })}
+      </div>
+      {semPrazo.length > 0 && <p className="text-xs text-gray-500">{semPrazo.length} tarefa(s) sem prazo não aparecem no calendário; veja na lista.</p>}
+    </section>
+  );
+}
+
 /** Tarefas: o que a equipe precisa fazer (com prazo, responsável e prioridade), e os lembretes de garantia numa aba. */
 export function Tarefas() {
   const [aba, setAba] = useState<"tarefas" | "garantias">("tarefas");
@@ -112,6 +157,7 @@ export function Tarefas() {
   const [prioridade, setPrioridade] = useState("");
   const [atalho, setAtalho] = useState<"" | "hoje" | "atrasadas" | "concluidas">("");
   const [falha, setFalha] = useState("");
+  const [visao, setVisao] = useState<"lista" | "calendario">("lista");
 
   useEffect(() => {
     api.equipe().then((u) => setEquipe(u.filter((x) => x.ativo).map((x) => x.nome))).catch(() => undefined);
@@ -209,8 +255,18 @@ export function Tarefas() {
         <select aria-label="Prioridade" className="h-10 text-sm" value={prioridade} onChange={(e) => setPrioridade(e.target.value)}>
           <option value="">Todas as prioridades</option>{PRIORIDADES.map((p) => <option key={p}>{p}</option>)}
         </select>
+        <div className="ml-auto grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1" role="radiogroup" aria-label="Visão">
+          {([["lista", "Lista", List], ["calendario", "Calendário", CalendarDays]] as const).map(([id, nome, Icone]) => (
+            <button key={id} role="radio" aria-checked={visao === id} onClick={() => setVisao(id)}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold ${visao === id ? "bg-white shadow-sm" : "text-gray-500"}`}><Icone size={14} aria-hidden /> {nome}</button>
+          ))}
+        </div>
       </div>
       <Aviso texto={falha} />
+      {visao === "calendario" ? (
+        <Calendario tarefas={[...lista, ...(atalho === "concluidas" ? [] : dados.feitas.filter((t) => lista.every((x) => x.id !== t.id)))]} abrir={editar}
+          criarNoDia={(d) => setEditor({ titulo: "", descricao: "", tipo: "Ligar", prioridade: "Média", responsavel: "", prazo: d, cliente: null })} />
+      ) : (
       <section className="card grid gap-2 p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">{atalho === "concluidas" ? "Tarefas concluídas" : "Lista de tarefas"}</h2>
@@ -244,6 +300,7 @@ export function Tarefas() {
           </ul>
         )}
       </section>
+      )}
       {editor && <Editor key={editor.id ?? "nova"} inicial={editor} equipe={equipe} fechar={() => setEditor(null)} salvo={() => { setEditor(null); recarregar(); }} />}
     </div>
   );

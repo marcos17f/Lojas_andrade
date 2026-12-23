@@ -95,7 +95,7 @@ export function Financeiro() {
     return { resumo, lancamentos };
   }, [mes]);
   const { dados, erro, recarregar } = useCarregar(carregar);
-  const [aba, setAba] = useState<"todos" | "receber" | "pagar">("todos");
+  const [aba, setAba] = useState<"todos" | "receber" | "pagar" | "fluxo">("todos");
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const [situacao, setSituacao] = useState("");
@@ -137,7 +137,7 @@ export function Financeiro() {
         </div>
       </div>
       <nav className="flex gap-4" aria-label="Financeiro">
-        {([["todos", "Lançamentos"], ["receber", "Contas a receber"], ["pagar", "Contas a pagar"]] as const).map(([id, nome]) => (
+        {([["todos", "Lançamentos"], ["receber", "Contas a receber"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"]] as const).map(([id, nome]) => (
           <button key={id} aria-current={aba === id} onClick={() => { setAba(id); setCategoria(""); }}
             className={`border-b-2 pb-3 text-sm font-semibold ${aba === id ? "border-brand text-brand" : "border-transparent text-gray-500 hover:text-gray-800"}`}>{nome}</button>
         ))}
@@ -155,6 +155,7 @@ export function Financeiro() {
     { nome: "A pagar", v: brl(r.aPagar ?? 0), Icone: ArrowDownCircle, cor: "bg-amber/30 text-[#5b3d00]" },
     { nome: "Contas atrasadas", v: String(r.atrasadas ?? 0), Icone: AlarmClock, cor: "bg-red-100 text-red-700" },
   ];
+  const lucroBruto = (r.vendidoComCusto ?? 0) - (r.custoItens ?? 0);
   const base = dados.lancamentos.filter((l) => (aba === "receber" ? l.tipo === "ENTRADA" && !pago(l) : aba === "pagar" ? l.tipo === "SAIDA" && !pago(l) : true));
   const termo = busca.trim().toLowerCase();
   const lista = base
@@ -175,6 +176,19 @@ export function Financeiro() {
           </li>
         ))}
       </ul>
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <h2 className="font-semibold">Lucro bruto das vendas</h2>
+          <p className="text-xs text-gray-500">Vendas no balcão dos produtos com custo cadastrado, menos o custo deles. {r.vendidoComCusto ? "" : "Cadastre o custo em Produtos/Serviços para ver aqui."}</p>
+        </div>
+        <dl className="flex flex-wrap gap-6 text-sm">
+          <div><dt className="text-xs text-gray-500">Vendido</dt><dd className="font-semibold tabular-nums">{brl(r.vendidoComCusto ?? 0)}</dd></div>
+          <div><dt className="text-xs text-gray-500">Custo dos itens</dt><dd className="font-semibold tabular-nums text-red-700">− {brl(r.custoItens ?? 0)}</dd></div>
+          <div><dt className="text-xs text-gray-500">Lucro bruto</dt><dd className={`font-bold tabular-nums ${lucroBruto < 0 ? "text-red-700" : "text-emerald-700"}`}>{brl(lucroBruto)}{r.vendidoComCusto ? ` · ${Math.round((lucroBruto / r.vendidoComCusto) * 100)}%` : ""}</dd></div>
+        </dl>
+      </section>
+      {aba === "fluxo" && <Fluxo lancamentos={dados.lancamentos} mes={mes} />}
+      {aba !== "fluxo" && <>
       <div className="card flex flex-wrap items-center gap-2 p-3">
         <input type="search" aria-label="Buscar lançamentos" placeholder="Buscar descrição" className="h-10 w-64 px-3 text-sm" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select aria-label="Categoria" className="h-10 text-sm" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
@@ -232,8 +246,55 @@ export function Financeiro() {
           </div>
         )}
       </section>
+      </>}
       {editor && <Editor key={editor.id ?? "novo"} inicial={editor} fechar={() => setEditor(null)} salvo={() => { setEditor(null); recarregar(); }} />}
     </div>
+  );
+}
+
+/** Fluxo de caixa do mês: o que entrou e saiu (pago) em cada dia e o saldo acumulado; o que está em aberto aparece como previsto. */
+function Fluxo({ lancamentos, mes }: { lancamentos: Lancamento[]; mes: string }) {
+  const dias = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate();
+  const linhas = Array.from({ length: dias }, (_, i) => {
+    const d = `${mes}-${String(i + 1).padStart(2, "0")}`;
+    const doDia = lancamentos.filter((l) => ((l.pago ?? true) ? (l.pagoEm ?? l.data) : l.data) === d);
+    const soma = (tipo: string, pago: boolean) => doDia.filter((l) => l.tipo === tipo && (l.pago ?? true) === pago).reduce((s, l) => s + l.valor, 0);
+    return { d, entrou: soma("ENTRADA", true), saiu: soma("SAIDA", true), previstoEntrar: soma("ENTRADA", false), previstoSair: soma("SAIDA", false) };
+  });
+  let saldo = 0;
+  const comSaldo = linhas.map((l) => ({ ...l, saldo: (saldo += l.entrou - l.saiu) }));
+  const comMovimento = comSaldo.filter((l) => l.entrou || l.saiu || l.previstoEntrar || l.previstoSair);
+  const max = Math.max(1, ...comSaldo.map((l) => Math.abs(l.saldo)));
+  return (
+    <section className="card grid gap-3 p-4">
+      <div>
+        <h2 className="font-semibold">Fluxo de caixa</h2>
+        <p className="text-xs text-gray-500">Entradas e saídas pagas por dia e o saldo acumulado do mês. Contas em aberto aparecem como previstas no vencimento.</p>
+      </div>
+      <div className="flex h-32 items-end gap-0.5 border-b border-line" role="img" aria-label="Saldo acumulado por dia">
+        {comSaldo.map((l) => (
+          <span key={l.d} title={`${l.d.slice(8)}/${l.d.slice(5, 7)}: ${brl(l.saldo)}`} className={`flex-1 rounded-t ${l.saldo < 0 ? "bg-red-400" : "bg-blue-500"}`} style={{ height: `${Math.max(2, (Math.abs(l.saldo) / max) * 100)}%` }} />
+        ))}
+      </div>
+      {comMovimento.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">Sem movimento neste mês.</p> : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="text-left text-xs text-gray-500"><tr><th className="p-2 font-normal">Dia</th><th className="p-2 text-right font-normal">Entrou</th><th className="p-2 text-right font-normal">Saiu</th><th className="p-2 text-right font-normal">Previsto</th><th className="p-2 text-right font-normal">Saldo do mês</th></tr></thead>
+            <tbody>
+              {comMovimento.map((l) => (
+                <tr key={l.d} className="border-t border-line">
+                  <td className="p-2">{dataBr(l.d)}</td>
+                  <td className="p-2 text-right tabular-nums text-emerald-700">{l.entrou ? brl(l.entrou) : "—"}</td>
+                  <td className="p-2 text-right tabular-nums text-red-700">{l.saiu ? brl(l.saiu) : "—"}</td>
+                  <td className="p-2 text-right text-xs tabular-nums text-gray-500">{l.previstoEntrar || l.previstoSair ? `+${brl(l.previstoEntrar)} / −${brl(l.previstoSair)}` : "—"}</td>
+                  <td className={`p-2 text-right font-semibold tabular-nums ${l.saldo < 0 ? "text-red-700" : ""}`}>{brl(l.saldo)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

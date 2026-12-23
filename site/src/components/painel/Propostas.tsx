@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleDollarSign, FileText, MessageCircle, Plus, Trash2, X, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDollarSign, FileText, MessageCircle, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, hojeISO } from "@/lib/datas";
@@ -12,21 +12,28 @@ import { FORMAS } from "./VendaRapida";
 const dataBr = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR");
 const somarDias = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("sv-SE");
 
-type Situacao = "aberta" | "vencida" | "aceita" | "recusada";
+type Situacao = "aberta" | "visualizada" | "aceitaCliente" | "vencida" | "aceita" | "recusada";
 function situacao(p: Proposta): Situacao {
   if (p.situacao === "ACEITA") return "aceita";
   if (p.situacao === "RECUSADA") return "recusada";
-  return p.validade && p.validade < hojeISO() ? "vencida" : "aberta";
+  if (p.aceitaClienteEm) return "aceitaCliente";
+  if (p.validade && p.validade < hojeISO()) return "vencida";
+  return p.visualizadaEm ? "visualizada" : "aberta";
 }
 const SITUACAO: Record<Situacao, [string, string]> = {
-  aberta: ["Aberta", "bg-sky text-brand"], vencida: ["Vencida", "bg-amber/30 text-[#5b3d00]"],
+  aberta: ["Aberta", "bg-sky text-brand"], visualizada: ["Cliente visualizou", "bg-violet-50 text-violet-700"],
+  aceitaCliente: ["Cliente aceitou · gerar pedido", "bg-emerald-100 text-emerald-800"], vencida: ["Vencida", "bg-amber/30 text-[#5b3d00]"],
   aceita: ["Aceita · virou pedido", "bg-emerald-50 text-emerald-700"], recusada: ["Recusada", "bg-gray-100 text-gray-500"],
 };
 
+const linkProposta = (p: Proposta) => (p.codigoPublico ? `${window.location.origin}/proposta/${p.codigoPublico}` : null);
+
 function textoWhatsApp(p: Proposta, loja: string) {
   const linhas = p.itens.map((i) => `• ${i.qtd}× ${i.nome} — ${brl(i.qtd * i.precoUnit)}`).join("\n");
+  const link = linkProposta(p);
   return `Olá${p.clienteNome ? `, ${p.clienteNome.split(" ")[0]}` : ""}! Segue a proposta ${p.numero} da ${loja}:\n\n*${p.titulo}*\n${linhas}\n\n*Total: ${brl(p.total)}*`
-    + (p.validade ? `\nVálida até ${dataBr(p.validade)}.` : "") + (p.observacoes ? `\n\n${p.observacoes}` : "") + "\n\nQualquer dúvida é só responder por aqui.";
+    + (p.validade ? `\nVálida até ${dataBr(p.validade)}.` : "") + (p.observacoes ? `\n\n${p.observacoes}` : "")
+    + (link ? `\n\nPara aceitar, é só abrir: ${link}` : "\n\nQualquer dúvida é só responder por aqui.");
 }
 
 type Form = { id?: number; cliente: { id: number; nome: string } | null; titulo: string; validade: string; observacoes: string; itens: { produtoId: number; qtd: number }[] };
@@ -205,13 +212,12 @@ export function Propostas() {
   const termo = busca.trim().toLowerCase();
   const lista = dados.lista.filter((p) => !filtro || situacao(p) === filtro)
     .filter((p) => !termo || p.titulo.toLowerCase().includes(termo) || (p.clienteNome ?? "").toLowerCase().includes(termo) || p.numero.toLowerCase().includes(termo));
-  const abertas = dados.lista.filter((p) => situacao(p) === "aberta");
+  const abertas = dados.lista.filter((p) => ["aberta", "visualizada", "aceitaCliente"].includes(situacao(p)));
   const aceitas = dados.lista.filter((p) => p.situacao === "ACEITA");
-  const decididas = dados.lista.filter((p) => p.situacao !== "ABERTA").length;
   const cartoes = [
-    { id: "aberta" as const, nome: "Abertas", v: String(abertas.length), Icone: FileText, cor: "bg-sky text-brand" },
+    { id: "aberta" as const, nome: "Abertas", v: String(dados.lista.filter((p) => situacao(p) === "aberta").length), Icone: FileText, cor: "bg-sky text-brand" },
+    { id: "aceitaCliente" as const, nome: "Cliente aceitou", v: String(dados.lista.filter((p) => situacao(p) === "aceitaCliente").length), Icone: CheckCircle2, cor: "bg-emerald-100 text-emerald-800" },
     { id: "aceita" as const, nome: "Aceitas", v: String(aceitas.length), Icone: CheckCircle2, cor: "bg-emerald-50 text-emerald-700" },
-    { id: "recusada" as const, nome: "Taxa de aceite", v: decididas ? `${Math.round((aceitas.length / decididas) * 100)}%` : "—", Icone: XCircle, cor: "bg-amber/30 text-[#5b3d00]" },
   ];
 
   return (
@@ -284,6 +290,10 @@ export function Propostas() {
                                 href={`https://wa.me/${p.clienteWhatsapp.startsWith("55") ? p.clienteWhatsapp : `55${p.clienteWhatsapp}`}?text=${encodeURIComponent(textoWhatsApp(p, dados.nomeLoja))}`}>
                                 <MessageCircle size={13} className="text-emerald-600" aria-hidden /> Enviar
                               </a>
+                            )}
+                            {linkProposta(p) && (
+                              <button className="btn btn-line !min-h-8 !px-2 !text-xs" title="Copiar o link do cliente"
+                                onClick={() => { navigator.clipboard?.writeText(linkProposta(p)!).then(() => setOk(`Link da ${p.numero} copiado.`)).catch(() => setFalha("Não deu para copiar o link.")); }}>Copiar link</button>
                             )}
                             <button className="btn btn-blue !min-h-8 !px-2 !text-xs" onClick={() => setConverter(p)}><CheckCircle2 size={13} aria-hidden /> Aceita: gerar pedido</button>
                             <button className="btn btn-line !min-h-8 !px-2 !text-xs" onClick={() => acao(() => api.recusarProposta(p.id), `${p.numero} marcada como recusada.`)}>Recusada</button>

@@ -30,7 +30,7 @@ import java.util.List;
 @RestController
 public class ChatEquipeController {
 
-    @Entity
+    @Entity(name = "MensagemEquipe")
     @Table(name = "mensagem_equipe")
     public static class MensagemEquipe {
         @Id
@@ -44,41 +44,72 @@ public class ChatEquipeController {
         private String texto;
         @Column(name = "criada_em", nullable = false)
         private LocalDateTime criadaEm;
+        /** Nulo = canal geral; preenchido = conversa direta com essa pessoa. */
+        @Column(name = "destinatario_login")
+        private String destinatarioLogin;
     }
 
     public interface MensagemEquipeRepository extends JpaRepository<MensagemEquipe, Long> {
-        List<MensagemEquipe> findTop200ByOrderByIdDesc();
+        List<MensagemEquipe> findTop200ByDestinatarioLoginIsNullOrderByIdDesc();
 
-        List<MensagemEquipe> findTop200ByIdGreaterThanOrderByIdAsc(Long id);
+        List<MensagemEquipe> findTop200ByDestinatarioLoginIsNullAndIdGreaterThanOrderByIdAsc(Long id);
+
+        @org.springframework.data.jpa.repository.Query("select m from MensagemEquipe m where m.id > :depois and "
+                + "((m.autorLogin = :eu and m.destinatarioLogin = :outro) or (m.autorLogin = :outro and m.destinatarioLogin = :eu)) order by m.id desc")
+        List<MensagemEquipe> direta(@org.springframework.data.repository.query.Param("eu") String eu,
+                                    @org.springframework.data.repository.query.Param("outro") String outro,
+                                    @org.springframework.data.repository.query.Param("depois") long depois,
+                                    org.springframework.data.domain.Pageable pagina);
     }
 
-    public record MensagemDto(Long id, String autorLogin, String autorNome, String texto, LocalDateTime criadaEm) {
+    public record MensagemDto(Long id, String autorLogin, String autorNome, String texto, LocalDateTime criadaEm, String destinatarioLogin) {
         static MensagemDto de(MensagemEquipe m) {
-            return new MensagemDto(m.id, m.autorLogin, m.autorNome, m.texto, m.criadaEm);
+            return new MensagemDto(m.id, m.autorLogin, m.autorNome, m.texto, m.criadaEm, m.destinatarioLogin);
         }
     }
 
-    public record NovaMensagem(@NotBlank @Size(max = 2000) String texto) {
+    /** {@code para} em branco = canal geral. */
+    public record NovaMensagem(@NotBlank @Size(max = 2000) String texto, String para) {
+    }
+
+    public record Pessoa(String login, String nome) {
     }
 
     private final MensagemEquipeRepository repo;
     private final UsuarioRepository usuarios;
     private final Clock clock;
+    private final String loginDoDono;
 
-    public ChatEquipeController(MensagemEquipeRepository repo, UsuarioRepository usuarios, Clock clock) {
+    public ChatEquipeController(MensagemEquipeRepository repo, UsuarioRepository usuarios, Clock clock,
+                                @org.springframework.beans.factory.annotation.Value("${app.painel.usuario}") String loginDoDono) {
         this.repo = repo;
         this.usuarios = usuarios;
         this.clock = clock;
+        this.loginDoDono = loginDoDono;
+    }
+
+    /** Com quem dá para conversar direto: os usuários ativos e o dono, menos eu. */
+    @GetMapping("/api/chat-equipe/pessoas")
+    public List<Pessoa> pessoas(Authentication quem) {
+        List<Pessoa> lista = new ArrayList<>();
+        if (!loginDoDono.equals(quem.getName())) lista.add(new Pessoa(loginDoDono, "Dono da loja"));
+        usuarios.findAll(org.springframework.data.domain.Sort.by("nome")).stream()
+                .filter(u -> u.isAtivo() && !u.getLogin().equals(quem.getName()) && !u.getLogin().equals(loginDoDono))
+                .forEach(u -> lista.add(new Pessoa(u.getLogin(), u.getNome())));
+        return lista;
     }
 
     /** As últimas 200 mensagens, da mais antiga à mais nova; com {@code depois}, só as que chegaram depois desse id. */
     @GetMapping("/api/chat-equipe")
-    public List<MensagemDto> listar(@RequestParam(defaultValue = "0") long depois) {
+    public List<MensagemDto> listar(@RequestParam(defaultValue = "0") long depois, @RequestParam(required = false) String com, Authentication quem) {
         List<MensagemEquipe> ms;
-        if (depois > 0) {
-            ms = repo.findTop200ByIdGreaterThanOrderByIdAsc(depois);
+        if (com != null && !com.isBlank()) {
+            ms = new ArrayList<>(repo.direta(quem.getName(), com, depois, org.springframework.data.domain.PageRequest.of(0, 200)));
+            Collections.reverse(ms);
+        } else if (depois > 0) {
+            ms = repo.findTop200ByDestinatarioLoginIsNullAndIdGreaterThanOrderByIdAsc(depois);
         } else {
-            ms = new ArrayList<>(repo.findTop200ByOrderByIdDesc());
+            ms = new ArrayList<>(repo.findTop200ByDestinatarioLoginIsNullOrderByIdDesc());
             Collections.reverse(ms);
         }
         return ms.stream().map(MensagemDto::de).toList();
@@ -91,6 +122,12 @@ public class ChatEquipeController {
         m.autorLogin = quem.getName();
         m.autorNome = usuarios.findByLogin(quem.getName()).map(Usuario::getNome).orElse("Dono da loja");
         m.texto = d.texto().strip();
+        if (d.para() != null && !d.para().isBlank()) {
+            String para = d.para().strip();
+            boolean existe = para.equals(loginDoDono) || usuarios.findByLogin(para).map(Usuario::isAtivo).orElse(false);
+            if (!existe || para.equals(quem.getName())) throw new br.com.marcoslab.lojasandrade.erro.Erros.NaoEncontrado("Pessoa não encontrada na equipe.");
+            m.destinatarioLogin = para;
+        }
         m.criadaEm = LocalDateTime.now(clock);
         return MensagemDto.de(repo.save(m));
     }

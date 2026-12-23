@@ -46,7 +46,7 @@ public class SegurancaConfig {
                         .requestMatchers(HttpMethod.GET, "/api/publico/**", "/api/saude", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/publico/garantia", "/api/auth/login", "/api/auth/logout").permitAll()
                         // link do cliente: aprova ou recusa o orçamento pelo código secreto da OS (sem login)
-                        .requestMatchers(HttpMethod.POST, "/api/publico/os/*/decisao").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/publico/os/*/decisao", "/api/publico/proposta/*/decisao").permitAll()
                         // webhook da Meta: sem login, protegido pela assinatura do corpo
                         .requestMatchers("/api/whatsapp/webhook").permitAll()
                         // webhook da Evolution: sem login, protegido pelo token na URL

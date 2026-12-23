@@ -86,6 +86,60 @@ class ComercialExtrasApiTest {
     }
 
     @Test
+    void clienteAceitaPeloLinkEDepoisNaoDecideDeNovo() throws Exception {
+        long cli = criado("/api/clientes", "{\"nome\":\"Maria Link\",\"consentimento\":false}").get("id").asLong();
+        long prod = criado("/api/produtos", "{\"nome\":\"Película Link\",\"categoriaId\":" + categoria("Película")
+                + ",\"preco\":25.00,\"ativo\":true,\"publicado\":true}").get("id").asLong();
+        String codigo = criado("/api/propostas", "{\"clienteId\":" + cli + ",\"titulo\":\"Películas\",\"itens\":[{\"produtoId\":" + prod + ",\"qtd\":2}]}")
+                .get("codigoPublico").asText();
+        JsonNode pub = json.readTree(mvc.perform(get("/api/publico/proposta/" + codigo)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("Maria", pub.get("cliente").asText());
+        assertEquals("ABERTA", pub.get("situacao").asText());
+        mvc.perform(post("/api/publico/proposta/" + codigo + "/decisao").contentType(MediaType.APPLICATION_JSON).content("{\"aceitar\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/publico/proposta/" + codigo + "/decisao").contentType(MediaType.APPLICATION_JSON).content("{\"aceitar\":false}"))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/publico/proposta/codigo-que-nao-existe")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void custoNaoApareceNoSiteEEntraNoLucroBruto() throws Exception {
+        String mes = java.time.YearMonth.now(java.time.ZoneId.of("America/Sao_Paulo")).toString();
+        JsonNode antes = json.readTree(mvc.perform(get("/api/financeiro/resumo?mes=" + mes).with(httpBasic("loja", "senha-teste"))).andReturn().getResponse().getContentAsString());
+        long prod = criado("/api/produtos", "{\"nome\":\"Fone Custo\",\"categoriaId\":" + categoria("Película")
+                + ",\"preco\":50.00,\"custo\":20.00,\"ativo\":true,\"publicado\":true}").get("id").asLong();
+        criado("/api/vendas", "{\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + prod + ",\"qtd\":2}]}");
+        JsonNode depois = json.readTree(mvc.perform(get("/api/financeiro/resumo?mes=" + mes).with(httpBasic("loja", "senha-teste"))).andReturn().getResponse().getContentAsString());
+        assertEquals(0, antes.get("custoItens").decimalValue().add(new java.math.BigDecimal("40")).compareTo(depois.get("custoItens").decimalValue()));
+        assertEquals(0, antes.get("vendidoComCusto").decimalValue().add(new java.math.BigDecimal("100")).compareTo(depois.get("vendidoComCusto").decimalValue()));
+        for (JsonNode p : json.readTree(mvc.perform(get("/api/publico/catalogo")).andReturn().getResponse().getContentAsString())) {
+            assertTrue(p.get("custo").isNull(), "o site não pode mostrar o custo");
+        }
+    }
+
+    @Test
+    void conversaDiretaSoAparecePraQuemEstaNelaETrocaDeSenha() throws Exception {
+        enviar(post("/api/usuarios"), "{\"nome\":\"Ana Chat\",\"login\":\"anachat\",\"papel\":\"ATENDENTE\",\"ativo\":true,\"senha\":\"senha-ana-123\"}")
+                .andExpect(status().isCreated());
+        criado("/api/chat-equipe", "{\"texto\":\"Oi Ana, só pra você\",\"para\":\"anachat\"}");
+        JsonNode daAna = json.readTree(mvc.perform(get("/api/chat-equipe?com=loja").with(httpBasic("anachat", "senha-ana-123")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("Oi Ana, só pra você", daAna.get(daAna.size() - 1).get("texto").asText());
+        for (JsonNode m : json.readTree(mvc.perform(get("/api/chat-equipe").with(httpBasic("loja", "senha-teste"))).andReturn().getResponse().getContentAsString())) {
+            assertTrue(m.get("destinatarioLogin").isNull(), "conversa direta não aparece no geral");
+        }
+        enviar(post("/api/chat-equipe"), "{\"texto\":\"oi\",\"para\":\"ninguem\"}").andExpect(status().isNotFound());
+
+        var ana = httpBasic("anachat", "senha-ana-123");
+        mvc.perform(post("/api/me/senha").with(ana).contentType(MediaType.APPLICATION_JSON).content("{\"atual\":\"errada\",\"nova\":\"nova-senha-123\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/me/senha").with(ana).contentType(MediaType.APPLICATION_JSON).content("{\"atual\":\"senha-ana-123\",\"nova\":\"nova-senha-123\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/me").with(httpBasic("anachat", "nova-senha-123"))).andExpect(status().isOk());
+        enviar(post("/api/me/senha"), "{\"atual\":\"senha-teste\",\"nova\":\"outra-senha-1\"}").andExpect(status().isConflict());
+    }
+
+    @Test
     void notasDoMesSoParaODono() throws Exception {
         mvc.perform(get("/api/notas?mes=2026-12").with(httpBasic("loja", "senha-teste"))).andExpect(status().isOk());
     }

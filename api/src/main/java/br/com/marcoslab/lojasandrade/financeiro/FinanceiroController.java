@@ -146,15 +146,19 @@ public class FinanceiroController {
     }
 
     /** Entradas e saídas já pagas no mês; a receber e a pagar em aberto no mês; atrasadas = em aberto vencidas (qualquer mês). */
-    public record Resumo(String mes, BigDecimal entradas, BigDecimal saidas, BigDecimal saldo, BigDecimal aReceber, BigDecimal aPagar, long atrasadas) {
+    /** ... e o lucro bruto das vendas: valor dos itens com custo cadastrado menos o custo deles. */
+    public record Resumo(String mes, BigDecimal entradas, BigDecimal saidas, BigDecimal saldo, BigDecimal aReceber, BigDecimal aPagar, long atrasadas,
+                         BigDecimal vendidoComCusto, BigDecimal custoItens) {
     }
 
     private final LancamentoRepository repo;
     private final Clock clock;
+    private final br.com.marcoslab.lojasandrade.venda.VendaController.ItemVendaRepository itensVenda;
 
-    public FinanceiroController(LancamentoRepository repo, Clock clock) {
+    public FinanceiroController(LancamentoRepository repo, Clock clock, br.com.marcoslab.lojasandrade.venda.VendaController.ItemVendaRepository itensVenda) {
         this.repo = repo;
         this.clock = clock;
+        this.itensVenda = itensVenda;
     }
 
     @PostMapping("/api/financeiro/lancamentos")
@@ -204,8 +208,9 @@ public class FinanceiroController {
         List<Lancamento> lista = repo.findByDataBetweenOrderByDataDesc(m.atDay(1), m.atEndOfMonth());
         BigDecimal entradas = soma(lista, Tipo.ENTRADA, true);
         BigDecimal saidas = soma(lista, Tipo.SAIDA, true);
+        java.time.LocalDateTime de = m.atDay(1).atStartOfDay(), ate = m.plusMonths(1).atDay(1).atStartOfDay();
         return new Resumo(mes, entradas, saidas, entradas.subtract(saidas), soma(lista, Tipo.ENTRADA, false), soma(lista, Tipo.SAIDA, false),
-                repo.countByPagoFalseAndDataBefore(LocalDate.now(clock)));
+                repo.countByPagoFalseAndDataBefore(LocalDate.now(clock)), itensVenda.vendidoComCusto(de, ate), itensVenda.custoNoPeriodo(de, ate));
     }
 
     private static BigDecimal soma(List<Lancamento> lista, Tipo tipo, boolean pago) {

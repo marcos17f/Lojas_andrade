@@ -68,6 +68,12 @@ public class PropostaController {
         private LocalDateTime criadaEm = LocalDateTime.now();
         @Column(name = "decidida_em")
         private LocalDateTime decididaEm;
+        @Column(name = "codigo_publico")
+        private String codigoPublico;
+        @Column(name = "visualizada_em")
+        private LocalDateTime visualizadaEm;
+        @Column(name = "aceita_cliente_em")
+        private LocalDateTime aceitaClienteEm;
 
         Situacao situacao() { return Situacao.valueOf(situacao); }
     }
@@ -90,6 +96,8 @@ public class PropostaController {
 
     public interface PropostaRepository extends JpaRepository<Proposta, Long> {
         List<Proposta> findTop300ByOrderByIdDesc();
+
+        java.util.Optional<Proposta> findByCodigoPublico(String codigo);
     }
 
     public interface PropostaItemRepository extends JpaRepository<PropostaItem, Long> {
@@ -113,7 +121,16 @@ public class PropostaController {
 
     public record PropostaDto(Long id, String numero, Long clienteId, String clienteNome, String clienteWhatsapp, String titulo, Situacao situacao,
                               LocalDate validade, String observacoes, Long vendaId, BigDecimal total, List<ItemDto> itens,
-                              String criadaPor, LocalDateTime criadaEm, LocalDateTime decididaEm) {
+                              String criadaPor, LocalDateTime criadaEm, LocalDateTime decididaEm,
+                              String codigoPublico, LocalDateTime visualizadaEm, LocalDateTime aceitaClienteEm) {
+    }
+
+    /** O que o cliente vê no link (sem dados internos). */
+    public record PropostaPublica(String numero, String loja, String endereco, String whatsappLoja, String cliente, String titulo, List<ItemDto> itens,
+                                  BigDecimal total, LocalDate validade, String observacoes, String situacao, boolean aceitaPeloCliente) {
+    }
+
+    public record DecisaoPublica(boolean aceitar) {
     }
 
     private final PropostaRepository repo;
@@ -122,9 +139,11 @@ public class PropostaController {
     private final ClienteRepository clientes;
     private final VendaController vendas;
     private final Clock clock;
+    private final br.com.marcoslab.lojasandrade.loja.LojaRepository lojas;
 
     public PropostaController(PropostaRepository repo, PropostaItemRepository itens, ProdutoRepository produtos, ClienteRepository clientes,
-                              VendaController vendas, Clock clock) {
+                              VendaController vendas, Clock clock, br.com.marcoslab.lojasandrade.loja.LojaRepository lojas) {
+        this.lojas = lojas;
         this.repo = repo;
         this.itens = itens;
         this.produtos = produtos;
@@ -188,6 +207,48 @@ public class PropostaController {
         repo.delete(p);
     }
 
+    /** Link do cliente: marca a primeira visualização. */
+    @GetMapping("/api/publico/proposta/{codigo}")
+    @Transactional
+    public PropostaPublica publica(@org.springframework.web.bind.annotation.PathVariable String codigo) {
+        Proposta p = porCodigo(codigo);
+        if (p.visualizadaEm == null) {
+            p.visualizadaEm = LocalDateTime.now(clock);
+            repo.save(p);
+        }
+        return publica(p);
+    }
+
+    /** O cliente aceita (a equipe gera o pedido) ou recusa pelo link. */
+    @PostMapping("/api/publico/proposta/{codigo}/decisao")
+    @Transactional
+    public PropostaPublica decidirPublico(@org.springframework.web.bind.annotation.PathVariable String codigo, @RequestBody DecisaoPublica d) {
+        Proposta p = porCodigo(codigo);
+        if (p.situacao() != Situacao.ABERTA || p.aceitaClienteEm != null) throw new Erros.Conflito("Essa proposta já foi respondida.");
+        if (p.validade != null && p.validade.isBefore(LocalDate.now(clock))) throw new Erros.Conflito("Essa proposta venceu. Fale com a loja para uma nova.");
+        if (d.aceitar()) {
+            p.aceitaClienteEm = LocalDateTime.now(clock);
+        } else {
+            p.situacao = Situacao.RECUSADA.name();
+            p.decididaEm = LocalDateTime.now(clock);
+        }
+        return publica(repo.save(p));
+    }
+
+    private Proposta porCodigo(String codigo) {
+        return repo.findByCodigoPublico(codigo).orElseThrow(() -> new Erros.NaoEncontrado("Proposta não encontrada."));
+    }
+
+    private PropostaPublica publica(Proposta p) {
+        PropostaDto d = dtos(List.of(p)).get(0);
+        var l = lojas.findById(1L).orElse(null);
+        String situacao = p.situacao() != Situacao.ABERTA ? p.situacao().name()
+                : p.validade != null && p.validade.isBefore(LocalDate.now(clock)) ? "VENCIDA" : "ABERTA";
+        String cliente = d.clienteNome() == null ? null : d.clienteNome().strip().split("\\s+")[0];
+        return new PropostaPublica(d.numero(), l == null ? null : l.getNome(), l == null ? null : l.getEndereco(), l == null ? null : l.getWhatsapp(),
+                cliente, d.titulo(), d.itens(), d.total(), d.validade(), d.observacoes(), situacao, p.aceitaClienteEm != null);
+    }
+
     private Proposta aberta(Long id) {
         Proposta p = repo.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Proposta não encontrada."));
         if (p.situacao() != Situacao.ABERTA) throw new Erros.Conflito("A proposta já foi " + (p.situacao() == Situacao.ACEITA ? "aceita" : "recusada") + ".");
@@ -200,6 +261,7 @@ public class PropostaController {
         p.titulo = d.titulo().trim();
         p.validade = d.validade();
         p.observacoes = d.observacoes() == null || d.observacoes().isBlank() ? null : d.observacoes().trim();
+        if (p.codigoPublico == null) p.codigoPublico = br.com.marcoslab.lojasandrade.ordem.CodigoPublico.novo();
         p = repo.save(p);
         for (ItemEntrada i : d.itens()) {
             Produto pr = produtos.findById(i.produtoId()).orElseThrow(() -> new Erros.NaoEncontrado("Produto não encontrado."));
@@ -227,7 +289,8 @@ public class PropostaController {
             BigDecimal total = its.stream().map(i -> i.precoUnit().multiply(BigDecimal.valueOf(i.qtd()))).reduce(BigDecimal.ZERO, BigDecimal::add);
             var c = cls.get(p.clienteId);
             return new PropostaDto(p.id, String.format("PROP-%05d", p.id), p.clienteId, c == null ? null : c.getNome(), c == null ? null : c.getWhatsapp(),
-                    p.titulo, p.situacao(), p.validade, p.observacoes, p.vendaId, total, its, p.criadaPor, p.criadaEm, p.decididaEm);
+                    p.titulo, p.situacao(), p.validade, p.observacoes, p.vendaId, total, its, p.criadaPor, p.criadaEm, p.decididaEm,
+                    p.codigoPublico, p.visualizadaEm, p.aceitaClienteEm);
         }).toList();
     }
 }

@@ -720,9 +720,13 @@ export const demo: Dados = {
   },
   destinatariosCampanha: async (id) => structuredClone(destDemo.get(id) ?? []),
   filaAutomatica: async () => [],
-  chatEquipe: async (depois) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0))),
-  async enviarChatEquipe(texto) {
-    const m: MensagemEquipe = { id: novoId(), autorLogin: "dono", autorNome: "Dono da loja", texto, criadaEm: new Date().toISOString() };
+  chatEquipe: async (depois, com) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0) && (m.destinatarioLogin ?? null) === (com ?? null))),
+  pessoasChat: async () => [],
+  trocarSenha: async () => { throw new ErroApi(409, "Na demonstração a senha não muda."); },
+  propostaPublica: async () => { throw new ErroApi(404, "Proposta não encontrada."); },
+  decidirProposta: async () => { throw new ErroApi(404, "Proposta não encontrada."); },
+  async enviarChatEquipe(texto, para) {
+    const m: MensagemEquipe = { id: novoId(), autorLogin: "dono", autorNome: "Dono da loja", texto, criadaEm: new Date().toISOString(), destinatarioLogin: para ?? null };
     chatDemo.push(m);
     return structuredClone(m);
   },
