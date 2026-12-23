@@ -49,6 +49,15 @@ public class LlmGemini extends LlmClaude {
     }
 
     @Override
+    public java.util.Optional<String> transcreverAudio(byte[] dados, String tipoMime) {
+        // WhatsApp manda "audio/ogg; codecs=opus": o Gemini quer só o tipo
+        String tipo = tipoMime == null ? "audio/ogg" : tipoMime.split(";")[0].trim();
+        String t = chamarImagem("Você transcreve áudios de clientes de uma assistência técnica de celulares. Não invente nada.", dados, tipo,
+                "Transcreva este áudio em português, exatamente o que a pessoa disse, sem comentários. Se não der para entender, responda só: ???", 400).texto().strip();
+        return t.isBlank() || t.contains("???") ? java.util.Optional.empty() : java.util.Optional.of(t);
+    }
+
+    @Override
     Resposta chamarImagem(String sistema, byte[] dados, String tipoMime, String pergunta, int maxTokens) {
         ArrayNode partes = json.createArrayNode();
         partes.addObject().putObject("inline_data").put("mime_type", tipoMime).put("data", Base64.getEncoder().encodeToString(dados));

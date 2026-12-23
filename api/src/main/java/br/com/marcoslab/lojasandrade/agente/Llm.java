@@ -49,4 +49,9 @@ public interface Llm {
 
     /** Descrição curta de uma foto de aparelho (E8). */
     String descreverImagem(byte[] dados, String tipoMime);
+
+    /** Transcrição de um áudio do cliente; vazio se o modelo não ouve áudio. */
+    default java.util.Optional<String> transcreverAudio(byte[] dados, String tipoMime) {
+        return java.util.Optional.empty();
+    }
 }

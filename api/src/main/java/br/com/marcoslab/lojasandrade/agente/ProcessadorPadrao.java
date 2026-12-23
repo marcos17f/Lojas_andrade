@@ -2,6 +2,7 @@ package br.com.marcoslab.lojasandrade.agente;
 
 import br.com.marcoslab.lojasandrade.crm.CrmRepos.MensagemRepository;
 import br.com.marcoslab.lojasandrade.crm.Mensagem;
+import br.com.marcoslab.lojasandrade.whatsapp.MidiaDoWhatsApp;
 import br.com.marcoslab.lojasandrade.whatsapp.WebhookService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,8 +40,9 @@ public class ProcessadorPadrao implements ProcessadorDeMidia {
     private final String transcricaoUrl;
     private final String transcricaoChave;
     private final String transcricaoModelo;
+    private final Optional<MidiaDoWhatsApp> evolution;
 
-    public ProcessadorPadrao(Llm llm, MensagemRepository mensagens, ObjectMapper json,
+    public ProcessadorPadrao(Llm llm, MensagemRepository mensagens, ObjectMapper json, Optional<MidiaDoWhatsApp> evolution,
                              @Value("${app.whatsapp.api-base:https://graph.facebook.com/v21.0}") String apiMeta, @Value("${app.whatsapp.access-token:}") String tokenMeta,
                              @Value("${app.agente.transcricao-url:https://api.openai.com}") String transcricaoUrl,
                              @Value("${app.agente.transcricao-api-key:}") String transcricaoChave,
@@ -53,6 +55,7 @@ public class ProcessadorPadrao implements ProcessadorDeMidia {
         this.transcricaoUrl = transcricaoUrl;
         this.transcricaoChave = transcricaoChave;
         this.transcricaoModelo = transcricaoModelo;
+        this.evolution = evolution;
     }
 
     private record Arquivo(byte[] bytes, String tipoMime) {
@@ -69,7 +72,9 @@ public class ProcessadorPadrao implements ProcessadorDeMidia {
                 return guardar(m, transcrever(m));
             case IMAGEM:
                 if (texto.contains("[foto:")) return Optional.of(texto);
-                return guardar(m, descrever(m).map(d -> (texto.isEmpty() ? "" : texto + " ") + "[foto: " + d + "]"));
+                // sem conseguir ver a foto, vale ao menos a legenda
+                return guardar(m, descrever(m).map(d -> (texto.isEmpty() ? "" : texto + " ") + "[foto: " + d + "]"))
+                        .or(() -> texto.isEmpty() ? Optional.empty() : Optional.of(texto));
             default:
                 return texto.isEmpty() ? Optional.empty() : Optional.of(texto);
         }
@@ -84,6 +89,10 @@ public class ProcessadorPadrao implements ProcessadorDeMidia {
     }
 
     private Optional<Arquivo> baixar(Mensagem m) {
+        if (m.getMidiaUrl() != null && m.getMidiaUrl().startsWith(WebhookService.PREFIXO_MIDIA_EVOLUTION)) {
+            String id = m.getMidiaUrl().substring(WebhookService.PREFIXO_MIDIA_EVOLUTION.length());
+            return evolution.flatMap(e -> e.baixarMidia(id)).map(a -> new Arquivo(a.dados(), a.tipoMime()));
+        }
         if (tokenMeta.isEmpty() || m.getMidiaUrl() == null || !m.getMidiaUrl().startsWith(WebhookService.PREFIXO_MIDIA)) return Optional.empty();
         String id = m.getMidiaUrl().substring(WebhookService.PREFIXO_MIDIA.length());
         try {
@@ -115,7 +124,8 @@ public class ProcessadorPadrao implements ProcessadorDeMidia {
     }
 
     private Optional<String> transcrever(Mensagem m) {
-        if (transcricaoChave.isEmpty()) return Optional.empty();
+        // sem serviço de transcrição próprio, o modelo da agente ouve o áudio (o Gemini entende; os outros devolvem vazio)
+        if (transcricaoChave.isEmpty()) return baixar(m).flatMap(a -> llm.transcreverAudio(a.bytes(), a.tipoMime()));
         return baixar(m).flatMap(a -> {
             try {
                 String limite = "----agente" + UUID.randomUUID();
