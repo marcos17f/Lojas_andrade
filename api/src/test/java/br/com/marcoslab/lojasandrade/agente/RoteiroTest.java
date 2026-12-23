@@ -165,7 +165,7 @@ class RoteiroTest {
 
         Decisao diz(String msg) {
             List<String> lojas = f.unidades().stream().map(UnidadeInfo::nome).toList();
-            var x = llm.extrair(new PedidoExtracao(msg, e.passo.name(), lojas, e.horarios, List.of())).extracao();
+            var x = llm.extrair(new PedidoExtracao(msg, Roteiro.passoParaIa(e), lojas, e.horarios, List.of())).extracao();
             ultima = Roteiro.decidir(e, x, "5589999990000", cfg, f);
             ultima.saidas().stream().filter(s -> !s.ehImagem()).forEach(s -> textos.add(s.texto()));
             return ultima;
@@ -285,7 +285,7 @@ class RoteiroTest {
         c.diz("meu Moto G54 não carrega");
         assertEquals("não carrega", c.e.defeito);
         c.diz("1");
-        assertTrue(c.texto().contains("sinal"));
+        assertTrue(c.texto().contains("mexer no cabo") && c.texto().contains("outro carregador"), "carga tem pergunta própria: o celular liga");
     }
 
     // ---------- preço ----------
@@ -616,11 +616,63 @@ class RoteiroTest {
         Sim s = nova();
         s.diz("Bom dia");
         assertTrue(s.texto().contains(Roteiro.cumprimento(s.f.agora())) && s.texto().contains("Oie"));
-        assertTrue(s.texto().contains("Em que podemos te ajudar"));
+        assertTrue(s.texto().contains("Com quem eu falo"), "no primeiro oi pergunta o nome");
         assertFalse(s.texto().contains("aparelho"), "não supõe que é conserto");
+        s.diz("Carla");
+        assertEquals("Carla", s.e.nome);
+        assertTrue(s.texto().contains("Prazer, Carla") && s.texto().contains("Em que podemos te ajudar"), s.texto());
         s.diz("minha tela quebrou, é um iPhone 13");
         assertTrue(s.texto().toLowerCase().contains("iphone 13") && s.texto().contains("tela"), s.texto());
         assertFalse(s.texto().contains("Oie"), "cumprimenta uma vez só");
+    }
+
+    @Test
+    void nomeJuntoComOPedidoSegueOAtendimentoENaoPedeONomeDeNovo() {
+        Sim s = nova();
+        s.diz("oi");
+        s.diz("meu nome é Carla, quebrei a tela do meu iPhone 11");
+        assertTrue(s.texto().contains("Prazer, Carla") && s.texto().toLowerCase().contains("iphone 11"), s.texto());
+        s.diz("a primeira");
+        s.diz("tem uma linha na tela");
+        s.diz("sim, faz sentido");
+        assertFalse(s.texto().contains("qual é o seu nome") || s.texto().contains("Qual é o seu nome"), "já sabe o nome");
+        assertTrue(s.texto().contains("Carla, na ") && !s.texto().contains("Prazer"), "oferece os horários sem repetir o prazer: " + s.texto());
+    }
+
+    @Test
+    void obrigadoSeDespedeSemVoltarAoRoteiro() {
+        Sim s = nova();
+        s.diz("meu iPhone 12 não liga mais");
+        Decisao d = s.diz("obrigado");
+        assertTrue(s.texto().contains("Por nada"), s.texto());
+        assertFalse(s.texto().contains("diagnóstico") || s.texto().contains("?"), "não puxa o roteiro de volta");
+        assertNull(d.handoff());
+        assertEquals(Passo.HUMANO, s.e.passo, "não fica esperando resposta: sem reengajamento");
+
+        Sim ag = nova().agendada();
+        ag.diz("valeu");
+        assertTrue(ag.texto().contains("Por nada") && ag.texto().contains("10:00"), "lembra o horário marcado: " + ag.texto());
+    }
+
+    @Test
+    void enderecoRespondeSoOEnderecoEPerguntaEmAberto() {
+        Sim s = nova();
+        s.diz("onde fica a loja?");
+        assertFalse(s.texto().contains("Funcionamos"), "endereço não repete o horário: " + s.texto());
+        assertTrue(s.texto().contains("Em que mais podemos te ajudar"), s.texto());
+    }
+
+    @Test
+    void aceitarAOfertaReservaEOMaisBaratoEscolheOMenorPreco() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("Capinha couro", new BigDecimal("55.00"), null), new ProdutoInfo("Capinha semi case", new BigDecimal("20.00"), null));
+        s.diz("tem capinha?");
+        // a IA de verdade lê "pode separar a mais barata" como PRODUTO + aceitou: a resposta é à oferta, não uma busca nova
+        Decisao d = Roteiro.decidir(s.e, new Llm.Extracao(Llm.Intencao.PRODUTO, null, null, null, null, null, true, null, "capinha mais barata", null),
+                "5589999990000", s.cfg, s.f);
+        assertEquals("separar para retirada: Capinha semi case", d.handoff());
+        assertTrue(d.saidas().get(d.saidas().size() - 1).texto().contains("Capinha semi case"));
+        assertTrue(s.e.produtosOferecidos.isEmpty());
     }
 
     @Test

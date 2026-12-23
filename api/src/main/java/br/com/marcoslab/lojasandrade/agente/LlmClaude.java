@@ -34,10 +34,11 @@ public class LlmClaude implements Llm {
     private static final String SISTEMA_EXTRACAO = """
             Você lê a mensagem de um cliente de uma assistência técnica de celulares e loja de acessórios, no WhatsApp, e extrai dados.
             Responda SOMENTE com um objeto JSON, sem nenhum texto fora dele, com estas chaves:
-            - "intencao": uma de ATENDIMENTO, HORARIO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR
+            - "intencao": uma de ATENDIMENTO, HORARIO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR, AGRADECIMENTO, ENDERECO
               (ATENDIMENTO é o padrão: conserto, dúvida do aparelho, resposta às perguntas da atendente; FORA_ESCOPO é assunto que não é da loja;
               CONFIRMAR é o cliente confirmando que vai ao horário marcado; HORARIO é pergunta sobre horário de funcionamento, se está aberto,
-              se abre sábado/domingo, endereço ou onde fica a loja — NÃO use HORARIO quando o cliente está escolhendo um horário de agendamento).
+              se abre sábado/domingo — NÃO use HORARIO quando o cliente está escolhendo um horário de agendamento; ENDERECO é pergunta de endereço,
+              onde fica a loja ou como chegar; AGRADECIMENTO é o cliente só agradecendo ou se despedindo, sem pedir mais nada: "obrigado", "valeu", "tchau").
             - "aparelho": celular, tablet, notebook, videogame, computador ou null
             - "modelo": modelo do aparelho como o cliente disse, ou null
             - "defeito": o problema em poucas palavras, ou null

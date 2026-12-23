@@ -9,7 +9,7 @@ import java.util.List;
  */
 public interface Llm {
 
-    enum Intencao { ATENDIMENTO, HORARIO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR }
+    enum Intencao { ATENDIMENTO, HORARIO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR, AGRADECIMENTO, ENDERECO }
 
     /** Um item da conversa recente (cliente = true, agente ou equipe = false). */
     record Turno(boolean cliente, String texto) {

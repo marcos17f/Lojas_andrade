@@ -262,7 +262,7 @@ public class AgenteService {
                         : "Recebi! Pode me contar por escrito o que você precisa? 😊", true)), List.of(), null, false);
             } else {
                 List<String> lojas = ferramentas.unidades().stream().map(u -> u.nome() + " — " + u.endereco()).toList();
-                ResultadoExtracao rx = llm.extrair(new PedidoExtracao(entrada, estado.passo.name(), lojas, estado.horarios, historico(conversaId, novas.get(0).getId() - 1)));
+                ResultadoExtracao rx = llm.extrair(new PedidoExtracao(entrada, Roteiro.passoParaIa(estado), lojas, estado.horarios, historico(conversaId, novas.get(0).getId() - 1)));
                 x = rx.extracao();
                 uso[0] = uso[0].mais(rx.uso());
                 decisao = Roteiro.decidir(estado, x, c.getWhatsapp(), new Roteiro.Config(cfg.getNomeAgente(), cfg.isAvisaAssistenteVirtual(), cfg.isOrcamentoDireto()), ferramentas);

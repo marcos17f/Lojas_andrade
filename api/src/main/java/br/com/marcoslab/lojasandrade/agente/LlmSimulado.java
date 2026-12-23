@@ -43,7 +43,9 @@ public class LlmSimulado implements Llm {
         else if (tem(t, "cancelar|desmarcar")) intencao = Intencao.CANCELAR;
         else if (tem(t, "(^|\\W)(confirmado|confirmo|estarei la|pode deixar|vou sim)(\\W|$)")) intencao = Intencao.CONFIRMAR;
         else if (tem(t, "igreja|religi|politic|futebol|bitcoin|namorad|piada|receita de|previsao do tempo|horoscopo|jogo do bicho|eleicao")) intencao = Intencao.FORA_ESCOPO;
-        else if (tem(t, "que horas|horario de funcionamento|horario de atendimento|abre(m)?\\b|fecha(m)? que horas|esta(o)? aberto|endereco|onde fica|onde voces ficam|localizacao")) intencao = Intencao.HORARIO;
+        else if (tem(t, "endereco|onde fica|onde voces ficam|localizacao|como chego")) intencao = Intencao.ENDERECO;
+        else if (tem(t, "que horas|horario de funcionamento|horario de atendimento|abre(m)?\\b|fecha(m)? que horas|esta(o)? aberto")) intencao = Intencao.HORARIO;
+        else if (tem(t, "^\\W*(ok )?(muito )?(obrigad[oa]|brigad[oa]|valeu|vlw|tchau|falou|ate mais)\\W*$")) intencao = Intencao.AGRADECIMENTO;
         else if (tem(t, "quanto|valor|preco|custa|orcamento|sai por quanto")) intencao = Intencao.PRECO;
         else if (tem(t, "pelicula|capinha|capa |carregador|fone|caixa de som|cabo |comprar|comprar um|tem .*novo")
                 && !tem(t, "quebr|trinc|conserta|arrum|nao liga|nao carrega|molhou|defeito|problema")) intencao = Intencao.PRODUTO;
