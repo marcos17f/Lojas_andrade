@@ -156,7 +156,9 @@ public class PublicoOsController {
     @Transactional(readOnly = true)
     public ResponseEntity<byte[]> foto(@PathVariable String codigo, @PathVariable Long fotoId) {
         OrdemServico o = porCodigo(codigo);
-        FotoOrdem f = fotos.findByIdAndOrdemId(fotoId, o.getId()).orElseThrow(PublicoOsController::naoAchou);
+        FotoOrdem f = fotos.findByIdAndOrdemId(fotoId, o.getId())
+                .filter(foto -> foto.getTipo() == FotoOrdem.Tipo.ENTRADA)
+                .orElseThrow(PublicoOsController::naoAchou);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType(f.getContentType())).body(f.getConteudo());
     }
 

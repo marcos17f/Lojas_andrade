@@ -366,4 +366,38 @@ class FollowupIntegracaoTest {
         assertTrue(lista.size() >= 5);
         dono(put("/api/agente/modelos/nao_existe"), "{\"nomeMeta\":\"x\"}").andExpect(status().isNotFound());
     }
+
+    @Test
+    void pilotoEmHorarioComercialCancelaComercialMasEnviaTransacional() {
+        String foneAgenda = "5589990020015";
+        String foneComercial = "5589990020016";
+        long cAgenda = reservar(foneAgenda);
+        long cComercial = fala(foneComercial, "meu celular não liga");
+
+        // garante abertoAgora() == true em qualquer horário em que o teste rodar
+        Long unidadeAtiva = unidades.findAll().stream().filter(Unidade::isAtiva).findFirst().orElseThrow().getId();
+        RegraVaga hoje = new RegraVaga();
+        hoje.setUnidadeId(unidadeAtiva);
+        hoje.setDiaSemana(LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).getDayOfWeek().getValue());
+        hoje.setInicio(LocalTime.of(0, 0));
+        hoje.setFim(LocalTime.of(23, 59));
+        hoje.setDuracaoMin(60);
+        hoje.setVagas(10);
+        regras.save(hoje);
+
+        ConfigAgente cfg = config.findById(1L).orElseGet(ConfigAgente::new);
+        cfg.setAtiva(true);
+        cfg.setModo(Modo.PILOTO);
+        cfg.setPilotoForaDoHorario(true);
+        config.save(cfg);
+
+        enviador.limpar();
+        vencer(job(cComercial, FollowupJob.Tipo.REENGAJAMENTO_1, Status.PENDENTE));
+        vencer(job(cAgenda, FollowupJob.Tipo.LEMBRETE_1H, Status.PENDENTE));
+        runner.executarVencidos();
+
+        assertEquals("piloto em horário comercial", job(cComercial, FollowupJob.Tipo.REENGAJAMENTO_1, Status.CANCELADO).getDetalhe());
+        assertEquals(Status.ENVIADO, job(cAgenda, FollowupJob.Tipo.LEMBRETE_1H, Status.ENVIADO).getStatus());
+        assertTrue(todos(foneAgenda).contains("diagnóstico"), "lembrete transacional deve sair mesmo no piloto em horário comercial");
+    }
 }

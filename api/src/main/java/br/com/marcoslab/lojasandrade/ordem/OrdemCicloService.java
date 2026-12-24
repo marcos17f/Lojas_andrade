@@ -316,6 +316,10 @@ public class OrdemCicloService {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
+    private static String truncar(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    }
+
     /** Previsão de pronto: aprovação + prazo da opção aprovada, em dias úteis (gravada na aprovação); null antes dela. */
     public LocalDate dataPrevista(OrdemServico o) {
         return o.getDataPrevista();
@@ -336,7 +340,7 @@ public class OrdemCicloService {
 
     @Transactional
     public OrdemServico mudarSituacao(Long ordemId, Status para, String formaPagamento) {
-        OrdemServico o = buscar(ordemId);
+        OrdemServico o = publicas.travar(ordemId).orElseThrow(() -> new Erros.NaoEncontrado("Ordem de serviço não encontrada."));
         if (!OrdemServico.podeIr(o.getStatus(), para)) {
             throw new Erros.Conflito("A ordem está em \"" + nomeDaSituacao(o.getStatus()) + "\" e não pode ir para \"" + nomeDaSituacao(para) + "\".");
         }
@@ -380,7 +384,8 @@ public class OrdemCicloService {
             total = total.add(i.getValor());
             if (i.getProdutoId() != null && !estoque.baixarSePuder(i.getProdutoId(), unidade, i.getQuantidade(), "Entrega da " + o.getNumero())) faltaram.add(i.getDescricao());
         }
-        if (!faltaram.isEmpty()) evento(id, EventoOrdem.Tipo.ESTOQUE_INSUFICIENTE, "Estoque não tinha o suficiente de: " + String.join(", ", faltaram));
+        if (!faltaram.isEmpty()) evento(id, EventoOrdem.Tipo.ESTOQUE_INSUFICIENTE,
+                truncar("Estoque não tinha o suficiente de: " + String.join(", ", faltaram), 300));
         o.setStatus(Status.ENTREGUE);
         o.setEntregueEm(hoje);
         o.setFormaPagamento(forma);

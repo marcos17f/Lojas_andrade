@@ -74,4 +74,25 @@ class ImportacaoApiTest {
         String cats = mvc.perform(get("/api/categorias").with(httpBasic("loja", "senha-teste"))).andReturn().getResponse().getContentAsString();
         assertTrue(cats.contains("Fones Importados"), "categoria nova criada");
     }
+
+    @Test
+    void valoresComSeparadorDeMilharEDecimalSaoConvertidosCerto() throws Exception {
+        JsonNode r = importar("produtos", """
+                [{"nome":"Celular Milhar","preco":"1.500"},
+                 {"nome":"Lote Grande","preco":"12.345.678"},
+                 {"nome":"Decimal Ponto","preco":"1234.56"},
+                 {"nome":"Decimal Brasil","preco":"1.234,56"},
+                 {"nome":"Com Cifrao","preco":"R$ 19,90"}]""");
+        assertEquals(5, r.get("criados").asInt(), r.toString());
+        assertEquals(0, r.get("erros").size());
+
+        JsonNode lista = json.readTree(mvc.perform(get("/api/produtos").with(httpBasic("loja", "senha-teste"))).andReturn().getResponse().getContentAsString());
+        java.util.Map<String, java.math.BigDecimal> precos = new java.util.HashMap<>();
+        for (JsonNode p : lista) precos.put(p.get("nome").asText(), p.get("preco").decimalValue());
+        assertEquals(0, new java.math.BigDecimal("1500.00").compareTo(precos.get("Celular Milhar")));
+        assertEquals(0, new java.math.BigDecimal("12345678.00").compareTo(precos.get("Lote Grande")));
+        assertEquals(0, new java.math.BigDecimal("1234.56").compareTo(precos.get("Decimal Ponto")));
+        assertEquals(0, new java.math.BigDecimal("1234.56").compareTo(precos.get("Decimal Brasil")));
+        assertEquals(0, new java.math.BigDecimal("19.90").compareTo(precos.get("Com Cifrao")));
+    }
 }

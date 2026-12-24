@@ -9,6 +9,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.Table;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -17,6 +18,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
@@ -98,6 +100,9 @@ public class PropostaController {
         List<Proposta> findTop300ByOrderByIdDesc();
 
         java.util.Optional<Proposta> findByCodigoPublico(String codigo);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        java.util.Optional<Proposta> findWithLockById(Long id);
     }
 
     public interface PropostaItemRepository extends JpaRepository<PropostaItem, Long> {
@@ -188,7 +193,7 @@ public class PropostaController {
     @PostMapping("/api/propostas/{id}/converter")
     @Transactional
     public PropostaDto converter(@PathVariable Long id, @Valid @RequestBody Conversao c) {
-        Proposta p = aberta(id);
+        Proposta p = abertaParaConverter(id);
         List<VendaController.ItemDto> lista = itens.findByPropostaIdIn(List.of(id)).stream()
                 .map(i -> new VendaController.ItemDto(i.produtoId, i.qtd, null)).toList();
         var venda = vendas.vender(new VendaController.VendaDto(p.clienteId, c.unidadeId(), c.formaPagamento(), lista));
@@ -251,6 +256,12 @@ public class PropostaController {
 
     private Proposta aberta(Long id) {
         Proposta p = repo.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Proposta não encontrada."));
+        if (p.situacao() != Situacao.ABERTA) throw new Erros.Conflito("A proposta já foi " + (p.situacao() == Situacao.ACEITA ? "aceita" : "recusada") + ".");
+        return p;
+    }
+
+    private Proposta abertaParaConverter(Long id) {
+        Proposta p = repo.findWithLockById(id).orElseThrow(() -> new Erros.NaoEncontrado("Proposta não encontrada."));
         if (p.situacao() != Situacao.ABERTA) throw new Erros.Conflito("A proposta já foi " + (p.situacao() == Situacao.ACEITA ? "aceita" : "recusada") + ".");
         return p;
     }

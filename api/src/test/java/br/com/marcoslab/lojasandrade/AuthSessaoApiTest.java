@@ -141,6 +141,26 @@ class AuthSessaoApiTest {
     }
 
     @Test
+    void trocarPropriaSenhaRevogaOutrasSessoesMantendoAAtual() throws Exception {
+        var dono = httpBasic("loja", "senha-teste");
+        mvc.perform(post("/api/usuarios").with(dono).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Propria Senha\",\"login\":\"propria-senha\",\"papel\":\"ATENDENTE\",\"ativo\":true,\"senha\":\"senha-12345\"}"))
+                .andExpect(status().isCreated());
+        String login = "{\"usuario\":\"propria-senha\",\"senha\":\"senha-12345\"}";
+        Cookie celular = extrairCookie(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.SET_COOKIE));
+        Cookie pc = extrairCookie(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.SET_COOKIE));
+
+        mvc.perform(post("/api/me/senha").cookie(pc).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"atual\":\"senha-12345\",\"nova\":\"nova-senha-123\"}"))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/me").cookie(celular)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").cookie(pc)).andExpect(status().isOk());
+    }
+
+    @Test
     void urlsPerigosasSaoRecusadasEmMidiaProdutoEUnidade() throws Exception {
         var dono = httpBasic("loja", "senha-teste");
         mvc.perform(post("/api/midias").with(dono).contentType(MediaType.APPLICATION_JSON)

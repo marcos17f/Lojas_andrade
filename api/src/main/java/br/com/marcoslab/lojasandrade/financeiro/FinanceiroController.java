@@ -185,7 +185,7 @@ public class FinanceiroController {
 
     @PostMapping("/api/financeiro/lancamentos/{id}/pagar")
     public LancamentoDto pagar(@PathVariable Long id, @RequestParam(defaultValue = "true") boolean pago) {
-        Lancamento l = repo.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Lançamento não encontrado."));
+        Lancamento l = manual(id);
         l.pagar(pago, LocalDate.now(clock));
         return LancamentoDto.de(repo.save(l));
     }

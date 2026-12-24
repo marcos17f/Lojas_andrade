@@ -1,6 +1,8 @@
 package br.com.marcoslab.lojasandrade.ordem;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -49,6 +51,10 @@ public final class OrdemRepos {
         Optional<OrdemServico> findByCodigoPublico(String codigo);
 
         Optional<OrdemServico> findByCodigoRecibo(String codigo);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select o from OrdemServico o where o.id = :id")
+        Optional<OrdemServico> travar(@Param("id") Long id);
 
         /** Grava a decisão só se a OS ainda espera por ela: a segunda decisão não muda nada. */
         @Modifying(clearAutomatically = true, flushAutomatically = true)
