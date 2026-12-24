@@ -74,6 +74,16 @@ class EvolutionWebhookTest {
         List<Mensagem> ms = doNumero("5511900000003");
         assertEquals(Tipo.IMAGEM, ms.get(0).getTipo());
         assertEquals("assim", ms.get(0).getTexto());
+        assertEquals("evo:media:EVO3", ms.get(0).getMidiaUrl(), "guarda o id para a agente baixar a foto pela Evolution");
+    }
+
+    @Test
+    void registraAudioComOIdParaBaixar() throws Exception {
+        enviar(evento("5511900000006@s.whatsapp.net", false, "EVO6", "audioMessage", "{\"audioMessage\":{\"seconds\":5}}"), "token-evolution")
+                .andExpect(status().isOk());
+        List<Mensagem> ms = doNumero("5511900000006");
+        assertEquals(Tipo.AUDIO, ms.get(0).getTipo());
+        assertEquals("evo:media:EVO6", ms.get(0).getMidiaUrl());
     }
 
     @Test

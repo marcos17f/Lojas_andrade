@@ -14,6 +14,24 @@ const ORIGENS = ["WhatsApp", "Instagram", "Indicação", "Loja física", "Anúnc
 const POR_PAGINA = 20;
 const hoje = () => new Date().toISOString().slice(0, 10);
 
+type Filtro = { nome: string; busca: string; etapa: string; prioridade: string; origem: string; responsavel: string; etiqueta: string };
+// shortcut: filtros salvos ficam no navegador de quem salvou; levar para a API se a equipe quiser compartilhar
+const CHAVE_FILTROS = "la_filtros_leads";
+function lerFiltros(): Filtro[] {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_FILTROS) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+function gravarFiltros(f: Filtro[]) {
+  try {
+    localStorage.setItem(CHAVE_FILTROS, JSON.stringify(f));
+  } catch {
+    // sem armazenamento (aba anônima): o filtro vale só nesta visita
+  }
+}
+
 type Lead = CardKanban & { etapa: string; prioridade: string; origem: string; retorno: string; proxima: string };
 
 function leadsDe(q: Quadro): Lead[] {
@@ -154,15 +172,18 @@ export function Leads() {
   const [prioridade, setPrioridade] = useState("");
   const [origem, setOrigem] = useState("");
   const [responsavel, setResponsavel] = useState("");
+  const [etiqueta, setEtiqueta] = useState("");
+  const [salvos, setSalvos] = useState<Filtro[]>([]);
   const [atalho, setAtalho] = useState<"" | "prioritarios" | "semResp" | "atrasados">("");
   const [ordem, setOrdem] = useState<"recentes" | "valor" | "nome">("recentes");
   const [pagina, setPagina] = useState(1);
 
   useEffect(() => {
     api.tagsKanban().then(setTags).catch(() => undefined);
+    setSalvos(lerFiltros());
     api.equipe().then((u) => setEquipe(u.filter((x) => x.ativo).map((x) => x.nome))).catch(() => undefined);
   }, []);
-  useEffect(() => setPagina(1), [busca, etapa, prioridade, origem, responsavel, atalho, ordem]);
+  useEffect(() => setPagina(1), [busca, etapa, prioridade, origem, responsavel, etiqueta, atalho, ordem]);
 
   if (!quadro) return <Carregando erro={erro} />;
   if (novo) return <NovoLead quadro={quadro} equipe={equipe} voltar={() => setNovo(false)} pronto={() => { setNovo(false); recarregar(); }} />;
@@ -178,12 +199,30 @@ export function Leads() {
     .filter((l) => !prioridade || l.prioridade === prioridade)
     .filter((l) => !origem || l.origem === origem)
     .filter((l) => !responsavel || (responsavel === "-" ? !l.responsavel : l.responsavel === responsavel))
+    .filter((l) => !etiqueta || l.tags.some((t) => t.nome === etiqueta))
     .filter((l) => (atalho === "prioritarios" ? prioritario(l) : atalho === "semResp" ? !l.responsavel : atalho === "atrasados" ? atrasado(l) : true))
     .sort((a, b) => (ordem === "valor" ? (b.valor ?? 0) - (a.valor ?? 0) : ordem === "nome" ? a.nome.localeCompare(b.nome) : b.atualizadoEm.localeCompare(a.atualizadoEm)));
   const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
   const pag = filtrados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
   const responsaveis = [...new Set([...equipe, ...todos.map((l) => l.responsavel).filter((r): r is string => !!r)])];
   const cardAberto = todos.find((l) => l.id === aberto) ?? null;
+
+  const temFiltro = !!(busca || etapa || prioridade || origem || responsavel || etiqueta);
+  function aplicar(f: Filtro) {
+    setBusca(f.busca); setEtapa(f.etapa); setPrioridade(f.prioridade); setOrigem(f.origem); setResponsavel(f.responsavel); setEtiqueta(f.etiqueta);
+  }
+  function salvarFiltro() {
+    const nome = window.prompt("Nome do filtro", "")?.trim();
+    if (!nome) return;
+    const novos = [...salvos.filter((f) => f.nome !== nome), { nome, busca, etapa, prioridade, origem, responsavel, etiqueta }];
+    setSalvos(novos);
+    gravarFiltros(novos);
+  }
+  function apagarFiltro(nome: string) {
+    const novos = salvos.filter((f) => f.nome !== nome);
+    setSalvos(novos);
+    gravarFiltros(novos);
+  }
 
   function exportar() {
     const linhas = [["Nome", "WhatsApp", "Etapa", "Prioridade", "Origem", "Responsável", "Retorno", "Valor"],
@@ -246,6 +285,26 @@ export function Leads() {
         <select aria-label="Responsável" className="h-10 text-sm" value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
           <option value="">Todos os responsáveis</option><option value="-">Sem responsável</option>{responsaveis.map((r) => <option key={r}>{r}</option>)}
         </select>
+        <select aria-label="Etiqueta" className="h-10 text-sm" value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)}>
+          <option value="">Todas as etiquetas</option>{tags.map((t) => <option key={t.id}>{t.nome}</option>)}
+        </select>
+        {temFiltro && (
+          <>
+            <button className="btn btn-line !min-h-10" onClick={salvarFiltro}>Salvar filtro</button>
+            <button className="text-sm font-semibold text-gray-500 hover:text-gray-800" onClick={() => aplicar({ nome: "", busca: "", etapa: "", prioridade: "", origem: "", responsavel: "", etiqueta: "" })}>Limpar</button>
+          </>
+        )}
+        {salvos.length > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-1.5 text-sm">
+            <span className="text-xs font-semibold text-gray-500">Filtros salvos:</span>
+            {salvos.map((f) => (
+              <span key={f.nome} className="inline-flex items-center gap-1 rounded-full bg-sky px-3 py-1 text-brand">
+                <button className="font-semibold" onClick={() => aplicar(f)}>{f.nome}</button>
+                <button aria-label={`Apagar filtro ${f.nome}`} className="text-brand/60 hover:text-red-700" onClick={() => apagarFiltro(f.nome)}>×</button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <section className="card grid gap-2 p-4">

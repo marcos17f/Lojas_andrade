@@ -218,9 +218,10 @@ public class AgenteService {
         conversas.save(fresca);
     }
 
-    private List<Turno> historico(Long conversaId, long ate) {
+    /** As últimas 8 mensagens deste atendimento (de {@code desde} até {@code ate}, inclusive), do cliente e da agente: a IA precisa ver o que a agente perguntou. */
+    private List<Turno> historico(Long conversaId, long desde, long ate) {
         List<Mensagem> todas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream()
-                .filter(m -> m.getId() <= ate && m.getTipo() != Tipo.EVENTO && m.getStatus() == Status.ENVIADA && m.getTexto() != null).toList();
+                .filter(m -> m.getId() >= desde && m.getId() <= ate && m.getTipo() != Tipo.EVENTO && m.getStatus() == Status.ENVIADA && m.getTexto() != null).toList();
         return todas.subList(Math.max(0, todas.size() - 8), todas.size()).stream().map(m -> new Turno(m.getAutor() == Autor.CLIENTE, m.getTexto())).toList();
     }
 
@@ -231,7 +232,8 @@ public class AgenteService {
         // a IA nunca fica pausada: a equipe responde junto quando precisar
         if (c == null) return;
 
-        long ultimo = runs.findFirstByConversaIdAndMensagemIdIsNotNullOrderByIdDesc(conversaId).map(AgenteRun::getMensagemId).orElse(0L);
+        Optional<AgenteRun> anterior = runs.findFirstByConversaIdAndMensagemIdIsNotNullOrderByIdDesc(conversaId);
+        long ultimo = anterior.map(AgenteRun::getMensagemId).orElse(0L);
         List<Mensagem> novas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream()
                 .filter(m -> m.getId() > ultimo && m.getDirecao() == Direcao.ENTRADA && m.getStatus() == Status.ENVIADA).toList();
         if (novas.isEmpty()) return;
@@ -241,6 +243,15 @@ public class AgenteService {
         run.setConversaId(conversaId);
         run.setModo(cfg.getModo().name());
         Estado estado = lerEstado(c);
+        // cliente que volta depois de horas começa um atendimento novo ("Bom dia" no dia seguinte não continua o de ontem)
+        if (anterior.isPresent() && Roteiro.deveRecomecar(anterior.get().getCriadoEm(), ferramentas.agora())) estado = Roteiro.recomecar(estado);
+        // atendimento novo (primeiro contato, depois de 12 h ou zerado): o histórico começa nesta mensagem
+        if (!estado.saudou) estado.inicioId = novas.get(0).getId();
+        // nome do perfil do WhatsApp: a agente já cumprimenta pelo nome e não precisa perguntar
+        if (estado.nome == null && !estado.saudou) {
+            estado.nome = Roteiro.primeiroNome(c.getNome());
+            estado.apresentou = estado.nome != null;
+        }
         run.setPassoAntes(estado.passo.name());
         Uso[] uso = {Uso.ZERO};
         Decisao decisao = null;
@@ -258,7 +269,7 @@ public class AgenteService {
                         : "Recebi! Pode me contar por escrito o que você precisa? 😊", true)), List.of(), null, false);
             } else {
                 List<String> lojas = ferramentas.unidades().stream().map(u -> u.nome() + " — " + u.endereco()).toList();
-                ResultadoExtracao rx = llm.extrair(new PedidoExtracao(entrada, estado.passo.name(), lojas, estado.horarios, historico(conversaId, ultimo)));
+                ResultadoExtracao rx = llm.extrair(new PedidoExtracao(entrada, Roteiro.passoParaIa(estado), lojas, estado.horarios, historico(conversaId, estado.inicioId, novas.get(0).getId() - 1)));
                 x = rx.extracao();
                 uso[0] = uso[0].mais(rx.uso());
                 decisao = Roteiro.decidir(estado, x, c.getWhatsapp(), new Roteiro.Config(cfg.getNomeAgente(), cfg.isAvisaAssistenteVirtual(), cfg.isOrcamentoDireto()), ferramentas);
@@ -266,7 +277,7 @@ public class AgenteService {
             run.setExtraido(json.writeValueAsString(x));
             run.setAcoes(json.writeValueAsString(decisao.acoes()));
 
-            List<Saida> finais = reescrever(cfg, decisao.saidas(), historico(conversaId, novas.get(novas.size() - 1).getId()), uso);
+            List<Saida> finais = reescrever(cfg, decisao.saidas(), historico(conversaId, estado.inicioId, novas.get(novas.size() - 1).getId()), uso);
             aplicarAcoes(c, decisao.acoes(), cfg.getNomeAgente());
             enviar(conversaId, finais, automatico(cfg), enviados);
 
@@ -288,8 +299,16 @@ public class AgenteService {
             // grava o estado como ficou: o roteiro pode já ter agendado e aberto a OS; voltar ao passo anterior faria a agente agendar de novo
             estado.erros++;
             gravarEstado(conversaId, estado);
-            if (estado.erros >= 2) {
-                crm.passarParaEquipe(conversas.findById(conversaId).orElseThrow(), "duas falhas seguidas da agente: a equipe foi avisada");
+            // o cliente não fica sem resposta: na primeira falha recebe um texto fixo (nada gerado) e a equipe assume a resposta
+            if (estado.erros == 1) {
+                if (enviados.isEmpty()) {
+                    try {
+                        enviar(conversaId, List.of(Saida.texto(MENSAGEM_DE_FALHA, false)), automatico(cfg), enviados);
+                    } catch (RuntimeException falhouEnvio) {
+                        log.warn("Não foi possível avisar o cliente da falha da agente ({})", falhouEnvio.getClass().getSimpleName());
+                    }
+                }
+                crm.passarParaEquipe(conversas.findById(conversaId).orElseThrow(), "a IA não conseguiu responder (falha técnica): a equipe precisa responder");
                 run.setHandoff(true);
             }
         }
@@ -325,6 +344,9 @@ public class AgenteService {
             return saidas; // falha na redação não derruba o atendimento: segue com o texto padrão
         }
     }
+
+    /** Texto fixo quando a IA falha: não promete nada nem traz dado, só avisa que uma pessoa responde. */
+    public static final String MENSAGEM_DE_FALHA = "Recebi sua mensagem! Já já alguém da nossa equipe te responde 😊";
 
     private static final Pattern NUMEROS = Pattern.compile("\\d+");
 

@@ -1,11 +1,25 @@
 "use client";
 
-import { Building2, CalendarClock, CalendarX, Cake, CheckCircle2, Truck, UserPlus } from "lucide-react";
+import { Building2, CalendarClock, CalendarX, Cake, CheckCircle2, FileSpreadsheet, Truck, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { formatarData, formatarTelefone } from "@/lib/datas";
 import type { Aparelho, Cliente, ClienteEntrada, Garantia } from "@/lib/tipos";
 import { ComoUsar } from "./Ajuda";
+import { ImportarPlanilha, type Coluna } from "./ImportarPlanilha";
+
+const COLUNAS_CLIENTE: Coluna[] = [
+  { campo: "nome", rotulo: "Nome", nomes: ["nome", "cliente", "nome completo", "razao social"], obrigatoria: true },
+  { campo: "whatsapp", rotulo: "WhatsApp", nomes: ["whatsapp", "telefone", "celular", "fone", "contato", "telefone celular"] },
+  { campo: "email", rotulo: "E-mail", nomes: ["email", "e mail"] },
+  { campo: "documento", rotulo: "CPF/CNPJ", nomes: ["cpf", "cnpj", "cpf cnpj", "documento"] },
+  { campo: "cidade", rotulo: "Cidade", nomes: ["cidade", "municipio"] },
+  { campo: "uf", rotulo: "UF", nomes: ["uf", "estado"] },
+  { campo: "nascimento", rotulo: "Nascimento", nomes: ["nascimento", "data de nascimento", "aniversario", "data nascimento"] },
+  { campo: "origem", rotulo: "Origem", nomes: ["origem", "como conheceu"] },
+  { campo: "observacoes", rotulo: "Observações", nomes: ["observacoes", "observacao", "obs"] },
+  { campo: "tipo", rotulo: "Tipo", nomes: ["tipo"] },
+];
 import { Aviso, ChipGarantia, Carregando, inputCls, msgErro, useCarregar } from "./ui";
 
 const ORIGENS = ["WhatsApp", "Instagram", "Indicação", "Loja física", "Anúncio", "Site", "Cadastro manual"];
@@ -196,11 +210,12 @@ function Cadastro({ inicial, id, voltar, pronto }: { inicial: ClienteEntrada; id
 }
 
 /** Clientes e fornecedores numa lista só: cartões, filtros (inclusive aniversariantes do mês), lista paginada e cadastro em etapas. */
-export function Clientes() {
+export function Clientes({ dono = false }: { dono?: boolean }) {
   const carregar = useCallback(() => api.clientes(""), []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const [editando, setEditando] = useState<{ id?: number; inicial: ClienteEntrada } | null>(null);
   const [busca, setBusca] = useState("");
+  const [importando, setImportando] = useState(false);
   const [tipo, setTipo] = useState("");
   const [origem, setOrigem] = useState("");
   const [contato, setContato] = useState("");
@@ -259,6 +274,7 @@ export function Clientes() {
         <div className="flex flex-wrap gap-2">
           <ComoUsar aba="clientes" acao={() => setEditando({ inicial: vazio("CLIENTE") })} />
           <button className="btn btn-line" onClick={exportar}>⇩ Exportar</button>
+          {dono && <button className="btn btn-line" onClick={() => setImportando(true)}><FileSpreadsheet size={16} aria-hidden /> Importar</button>}
           <button className="btn btn-line" onClick={() => setEditando({ inicial: vazio("FORNECEDOR") })}><Truck size={16} aria-hidden /> Novo fornecedor</button>
           <button className="btn btn-blue" onClick={() => setEditando({ inicial: vazio("CLIENTE") })}><UserPlus size={16} aria-hidden /> Novo cliente</button>
         </div>
@@ -329,6 +345,10 @@ export function Clientes() {
           <button className="btn btn-line !min-h-9" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Próxima</button>
         </div>
       </section>
+      {importando && (
+        <ImportarPlanilha titulo="Importar clientes" colunas={COLUNAS_CLIENTE} exemplo={"Nome;WhatsApp;Cidade;Nascimento;Origem\nMaria Souza;(89) 99999-0000;Bom Jesus;15/03/1990;Instagram"}
+          enviar={api.importarClientes} fechar={() => setImportando(false)} concluido={recarregar} />
+      )}
     </div>
   );
 }

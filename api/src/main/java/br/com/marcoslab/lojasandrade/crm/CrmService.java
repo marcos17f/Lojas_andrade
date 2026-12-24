@@ -174,6 +174,7 @@ public class CrmService {
 
         c.setUltimaMensagemEm(m.getCriadaEm());
         c.setNaoLida(true);
+        c.setArquivada(false); // o cliente voltou a escrever: a conversa volta para a caixa
         c.setJanelaExpiraEm(m.getCriadaEm().plus(JANELA));
         conversas.save(c);
         tocar(c.getId());
@@ -193,22 +194,29 @@ public class CrmService {
         }
     }
 
+    /** Números do simulador da agente (DDD 00) nunca saem pelo WhatsApp de verdade. */
+    private static final br.com.marcoslab.lojasandrade.whatsapp.EnviadorSimulado SIMULADOR = new br.com.marcoslab.lojasandrade.whatsapp.EnviadorSimulado();
+
+    private br.com.marcoslab.lojasandrade.whatsapp.EnviadorWhatsApp para(String whatsapp) {
+        return br.com.marcoslab.lojasandrade.agente.SimuladorController.ehSimulado(whatsapp) ? SIMULADOR : enviador;
+    }
+
     /** Texto para o cliente, pelo WhatsApp (só dentro da janela de 24 h). Autor IA ou EQUIPE. */
     public Mensagem enviarTexto(Conversa c, Autor autor, String texto) {
         exigirJanela(c);
-        String wamid = enviador.enviarTexto(c.getWhatsapp(), texto);
+        String wamid = para(c.getWhatsapp()).enviarTexto(c.getWhatsapp(), texto);
         return tx.execute(s -> gravarSaida(c, autor, Tipo.TEXTO, texto, null, wamid));
     }
 
     public Mensagem enviarImagem(Conversa c, Autor autor, String url, String legenda) {
         exigirJanela(c);
-        String wamid = enviador.enviarImagem(c.getWhatsapp(), url, legenda);
+        String wamid = para(c.getWhatsapp()).enviarImagem(c.getWhatsapp(), url, legenda);
         return tx.execute(s -> gravarSaida(c, autor, Tipo.IMAGEM, legenda, url, wamid));
     }
 
     /** Modelo aprovado pela Meta: único tipo de mensagem que pode sair com a janela de 24 h fechada. */
     public Mensagem enviarModelo(Conversa c, String nomeMeta, java.util.List<String> parametros, String textoRenderizado) {
-        String wamid = enviador.enviarModelo(c.getWhatsapp(), nomeMeta, parametros, textoRenderizado);
+        String wamid = para(c.getWhatsapp()).enviarModelo(c.getWhatsapp(), nomeMeta, parametros, textoRenderizado);
         return tx.execute(s -> gravarSaida(c, Autor.IA, Tipo.TEXTO, textoRenderizado, null, wamid));
     }
 
@@ -242,7 +250,7 @@ public class CrmService {
     /** Resposta da equipe: sai pelo WhatsApp (fora da transação), só então descarta rascunhos, grava e pausa a IA. */
     public Mensagem registrarSaidaEquipe(Conversa c, String texto, String quem) {
         exigirJanela(c);
-        String wamid = enviador.enviarTexto(c.getWhatsapp(), texto);
+        String wamid = para(c.getWhatsapp()).enviarTexto(c.getWhatsapp(), texto);
         return tx.execute(s -> {
             descartarRascunhos(c.getId());
             Mensagem m = gravarSaida(c, Autor.EQUIPE, Tipo.TEXTO, texto, null, wamid);
@@ -286,8 +294,8 @@ public class CrmService {
         });
         String wamid;
         try {
-            wamid = p.tipo() == Tipo.IMAGEM ? enviador.enviarImagem(p.conversa().getWhatsapp(), p.midiaUrl(), p.texto())
-                    : enviador.enviarTexto(p.conversa().getWhatsapp(), p.texto());
+            wamid = p.tipo() == Tipo.IMAGEM ? para(p.conversa().getWhatsapp()).enviarImagem(p.conversa().getWhatsapp(), p.midiaUrl(), p.texto())
+                    : para(p.conversa().getWhatsapp()).enviarTexto(p.conversa().getWhatsapp(), p.texto());
         } catch (RuntimeException e) {
             tx.executeWithoutResult(s -> mensagens.liberarRascunho(mensagemId));
             throw e;

@@ -76,6 +76,30 @@ public class ConversaController {
         return dto(buscar(id));
     }
 
+    public record Marca(boolean valor) {
+    }
+
+    /** Favoritar a conversa (aparece no filtro "Favoritas" da caixa). */
+    @PutMapping("/api/conversas/{id}/favorita")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void favorita(@PathVariable Long id, @RequestBody Marca d) {
+        Conversa c = buscar(id);
+        c.setFavorita(d.valor());
+        conversas.save(c);
+        crm.avisarQuadro();
+    }
+
+    /** Arquivar tira a conversa da caixa até o cliente escrever de novo. */
+    @PutMapping("/api/conversas/{id}/arquivada")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void arquivada(@PathVariable Long id, @RequestBody Marca d) {
+        Conversa c = buscar(id);
+        c.setArquivada(d.valor());
+        if (d.valor()) c.setNaoLida(false);
+        conversas.save(c);
+        crm.avisarQuadro();
+    }
+
     @GetMapping("/api/conversas/{id}/timeline")
     public List<ItemDto> timeline(@PathVariable Long id) {
         buscar(id);

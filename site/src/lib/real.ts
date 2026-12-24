@@ -1,5 +1,5 @@
 import type { Dados } from "./dados";
-import { ErroApi, type FotoResumo, type MidiaLoja } from "./tipos";
+import { ErroApi, type FotoResumo, type MensagemEquipe, type MidiaLoja } from "./tipos";
 
 // No navegador, todas as chamadas vão same-origin (/api/...) via proxy do Next.js para usar cookie HttpOnly (SameSite=Lax)
 // sem jamais guardar usuário/senha em sessionStorage.
@@ -80,6 +80,10 @@ export const real: Dados = {
   produtos: () => get("/api/produtos"),
   catalogo: () => req("GET", "/api/publico/catalogo"),
   salvarProduto: (p) => (p.id ? put(`/api/produtos/${p.id}`, p) : post("/api/produtos", p)),
+  importarClientes: (linhas, inicio) => post(`/api/importar/clientes?inicio=${inicio}`, linhas),
+  importarProdutos: (linhas, inicio) => post(`/api/importar/produtos?inicio=${inicio}`, linhas),
+  cancelarVenda: (id, motivo) => post(`/api/vendas/${id}/cancelar`, { motivo }),
+  vendas: (de, ate) => get(`/api/vendas?${new URLSearchParams({ ...(de ? { de } : {}), ...(ate ? { ate } : {}) })}`),
   vender: (v) => post("/api/vendas", v),
   ordens: () => get("/api/ordens"),
   abrirOrdem: (o) => post("/api/ordens", o),
@@ -92,7 +96,13 @@ export const real: Dados = {
   },
   lancamentos: (mes) => get(`/api/financeiro/lancamentos?mes=${mes}`),
   resumo: (mes) => get(`/api/financeiro/resumo?mes=${mes}`),
+  lancamentosPeriodo: (de, ate) => get(`/api/financeiro/lancamentos?de=${de}&ate=${ate}`),
+  resumoPeriodo: (de, ate) => get(`/api/financeiro/resumo?de=${de}&ate=${ate}`),
+  painelWhatsapp: (de, ate) => get(`/api/painel/whatsapp?de=${de}&ate=${ate}`),
   lancar: (l) => post("/api/financeiro/lancamentos", l),
+  editarLancamento: (id, l) => put(`/api/financeiro/lancamentos/${id}`, l),
+  pagarLancamento: (id, pago) => post(`/api/financeiro/lancamentos/${id}/pagar?pago=${pago}`, {}),
+  excluirLancamento: (id) => del(`/api/financeiro/lancamentos/${id}`),
   consultar: (codigo, ultimos4) => req("POST", "/api/publico/garantia", { codigo, ultimos4 }),
   eu: () => get("/api/me"),
   trocarPerfil: () => undefined, // só existe na demonstração
@@ -101,6 +111,64 @@ export const real: Dados = {
   publicoCampanha: () => get("/api/campanhas/publico"),
   campanhas: () => get("/api/campanhas"),
   criarCampanha: (c) => post("/api/campanhas", c),
+  destinatariosCampanha: (id) => get(`/api/campanhas/${id}/destinatarios`),
+  tarefas: (concluidas) => get(`/api/tarefas?concluidas=${!!concluidas}`),
+  chatEquipe: (depois, com, grupo) => get(`/api/chat-equipe?depois=${depois ?? 0}${grupo ? `&grupo=${grupo}` : com ? `&com=${encodeURIComponent(com)}` : ""}`),
+  enviarChatEquipe: (texto, para, grupo) => post("/api/chat-equipe", { texto, para: grupo ? null : para ?? null, grupo: grupo ?? null }),
+  async anexarChatEquipe(arquivo, texto, para, grupo) {
+    const corpo = new FormData();
+    corpo.append("arquivo", arquivo);
+    if (texto) corpo.append("texto", texto);
+    if (grupo) corpo.append("grupo", String(grupo));
+    else if (para) corpo.append("para", para);
+    const r = await fetch("/api/chat-equipe/anexo", { method: "POST", credentials: "include", body: corpo });
+    const json = lerJsonSeguro(await r.text());
+    if (!r.ok) throw new ErroApi(r.status, mensagemErro(r.status, json));
+    return json as unknown as MensagemEquipe;
+  },
+  urlAnexoEquipe: (id) => `/api/chat-equipe/anexo/${id}`,
+  gruposChat: () => get("/api/chat-equipe/grupos"),
+  criarGrupoChat: (nome, membros) => post("/api/chat-equipe/grupos", { nome, membros }),
+  async sairGrupoChat(id) {
+    await del(`/api/chat-equipe/grupos/${id}/membros/eu`);
+  },
+  pessoasChat: () => get("/api/chat-equipe/pessoas"),
+  trocarSenha: (atual, nova) => post("/api/me/senha", { atual, nova }),
+  atualizarPerfil: (p) => put("/api/me", p),
+  sessoes: () => get("/api/me/sessoes"),
+  modelosProposta: () => get("/api/propostas/modelos"),
+  chamados: () => get("/api/chamados"),
+  abrirChamado: (c) => post("/api/chamados", c),
+  responderChamado: (id, texto) => post(`/api/chamados/${id}/mensagens`, { texto }),
+  situacaoChamado: (id, situacao) => put(`/api/chamados/${id}/situacao`, { situacao }),
+  salvarModeloProposta: (m) => post("/api/propostas/modelos", m),
+  async excluirModeloProposta(id) {
+    await del(`/api/propostas/modelos/${id}`);
+  },
+  async encerrarSessao(id) {
+    await del(`/api/me/sessoes/${id}`);
+  },
+  sairDasOutras: () => post("/api/me/sessoes/sair-das-outras", undefined),
+  propostaPublica: (codigo) => get(`/api/publico/proposta/${encodeURIComponent(codigo)}`),
+  decidirProposta: (codigo, aceitar) => post(`/api/publico/proposta/${encodeURIComponent(codigo)}/decisao`, { aceitar }),
+  propostas: () => get("/api/propostas"),
+  salvarProposta: ({ id, ...p }) => (id ? put(`/api/propostas/${id}`, p) : post("/api/propostas", p)),
+  recusarProposta: (id) => post(`/api/propostas/${id}/recusar`, {}),
+  converterProposta: (id, c) => post(`/api/propostas/${id}/converter`, c),
+  excluirProposta: (id) => del(`/api/propostas/${id}`),
+  contratos: () => get("/api/contratos"),
+  salvarContrato: ({ id, ...c }) => (id ? put(`/api/contratos/${id}`, c) : post("/api/contratos", c)),
+  cancelarContrato: (id, cancelado) => post(`/api/contratos/${id}/cancelar?cancelado=${cancelado}`, {}),
+  notasDoMes: (mes) => get(`/api/notas?mes=${mes}`),
+  metas: (mes) => get(`/api/metas?mes=${mes}`),
+  definirMeta: (m) => put("/api/metas", m),
+  excluirMeta: (id) => del(`/api/metas/${id}`),
+  filaAutomatica: (dias) => get(`/api/agente/fila?dias=${dias}`),
+  cancelarEnvio: (id) => post(`/api/agente/fila/${id}/cancelar`, {}),
+  salvarTarefa: ({ id, ...t }) => (id ? put(`/api/tarefas/${id}`, t) : post("/api/tarefas", t)),
+  concluirTarefa: (id, feita) => post(`/api/tarefas/${id}/concluir?feita=${feita}`, {}),
+  excluirTarefa: (id) => del(`/api/tarefas/${id}`),
+  cancelarCampanha: (id) => post(`/api/campanhas/${id}/cancelar`, {}),
   funis: () => get("/api/funis"),
   quadro: (funilId) => get(funilId ? `/api/funis/${funilId}/quadro` : "/api/funis/padrao/quadro"),
   criarFunil: (nome) => post("/api/funis", { nome }),
@@ -113,6 +181,12 @@ export const real: Dados = {
   },
   async marcarLida(conversaId) {
     await put(`/api/conversas/${conversaId}/lida`, undefined);
+  },
+  async marcarFavorita(conversaId, valor) {
+    await put(`/api/conversas/${conversaId}/favorita`, { valor });
+  },
+  async arquivarConversa(conversaId, valor) {
+    await put(`/api/conversas/${conversaId}/arquivada`, { valor });
   },
   async editarColuna(id, c) {
     await put(`/api/colunas/${id}`, c);
@@ -213,8 +287,11 @@ export const real: Dados = {
     await put("/api/ui/estado", { json });
   },
   menuConfig: () => get("/api/ui/menu"),
+  salvarMenu: (itens) => put("/api/ui/menu", itens),
   estoque: () => get("/api/estoque"),
   definirEstoque: (e) => put("/api/estoque", e),
+  movimentarEstoque: (m) => post("/api/estoque/movimentos", m),
+  movimentosEstoque: (de, ate, produtoId) => get(`/api/estoque/movimentos?de=${de}&ate=${ate}${produtoId ? `&produtoId=${produtoId}` : ""}`),
   servicos: () => get("/api/servicos"),
   salvarServico: (s) => (s.id ? put(`/api/servicos/${s.id}`, s) : post("/api/servicos", s)),
   detalheOrdem: (id) => get(`/api/ordens/${id}`),

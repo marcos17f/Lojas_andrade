@@ -25,6 +25,8 @@ public class ItemVenda {
     private BigDecimal precoUnit;
     @Column(name = "dias_garantia")
     private Integer diasGarantia;
+    @Column(name = "custo_unit")
+    private BigDecimal custoUnit;
 
     public ItemVenda() {
     }
@@ -37,9 +39,16 @@ public class ItemVenda {
         this.diasGarantia = diasGarantia;
     }
 
+    public ItemVenda(Long vendaId, Long produtoId, int qtd, BigDecimal precoUnit, Integer diasGarantia, BigDecimal custoUnit) {
+        this(vendaId, produtoId, qtd, precoUnit, diasGarantia);
+        this.custoUnit = custoUnit;
+    }
+
     public Long getId() { return id; }
+    public Long getVendaId() { return vendaId; }
     public Long getProdutoId() { return produtoId; }
     public int getQtd() { return qtd; }
     public BigDecimal getPrecoUnit() { return precoUnit; }
     public Integer getDiasGarantia() { return diasGarantia; }
+    public BigDecimal getCustoUnit() { return custoUnit; }
 }

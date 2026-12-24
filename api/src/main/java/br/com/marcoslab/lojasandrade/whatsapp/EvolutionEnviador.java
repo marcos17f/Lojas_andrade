@@ -19,7 +19,7 @@ import java.util.Map;
 /** Envio pela Evolution API (WhatsApp conectado por QR code). Só existe quando há EVOLUTION_URL; tem prioridade sobre a Meta. */
 @Component
 @ConditionalOnExpression("!'${app.whatsapp.evolution.url:}'.isEmpty()")
-public class EvolutionEnviador implements EnviadorWhatsApp {
+public class EvolutionEnviador implements EnviadorWhatsApp, MidiaDoWhatsApp {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EvolutionEnviador.class);
 
@@ -63,6 +63,22 @@ public class EvolutionEnviador implements EnviadorWhatsApp {
             http.delete().uri("/instance/logout/{instancia}", instancia).retrieve().toBodilessEntity();
         } catch (RestClientException e) {
             throw new Erros.Indisponivel("Não foi possível falar com a Evolution agora. Tente de novo em instantes.");
+        }
+    }
+
+    /** POST /chat/getBase64FromMediaMessage/{instancia}: devolve base64 e mimetype da mensagem. */
+    @Override
+    public java.util.Optional<Arquivo> baixarMidia(String idMensagem) {
+        try {
+            JsonNode r = http.post().uri("/chat/getBase64FromMediaMessage/{instancia}", instancia).contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("message", Map.of("key", Map.of("id", idMensagem)), "convertToMp4", false)).retrieve().body(JsonNode.class);
+            String b64 = r == null ? "" : r.path("base64").asText("");
+            // base64 ocupa 4/3 do arquivo: confere o tamanho antes de decodificar
+            if (b64.isBlank() || b64.length() > MAX_BYTES / 3L * 4 + 4) return java.util.Optional.empty();
+            return java.util.Optional.of(new Arquivo(java.util.Base64.getMimeDecoder().decode(b64), r.path("mimetype").asText("application/octet-stream")));
+        } catch (RestClientException | IllegalArgumentException e) {
+            log.warn("Não foi possível baixar a mídia da Evolution: {}", e.getClass().getSimpleName());
+            return java.util.Optional.empty();
         }
     }
 

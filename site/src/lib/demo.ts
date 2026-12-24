@@ -10,6 +10,7 @@ import {
   type OsPublica,
   type Servico,
   type StatusOrdem,
+  type VendaResumo,
   PODE_IR,
   type Aparelho,
   type Categoria,
@@ -22,6 +23,10 @@ import {
   type StatusGarantia,
   type Usuario,
   type Campanha,
+  type DestinatarioDisparo,
+  type Tarefa,
+  type Meta,
+  type MensagemEquipe,
   type ArtigoLoja,
   type CardKanban,
   type FunilKanban,
@@ -71,6 +76,7 @@ const prods: Produto[] = [
   { id: 9, nome: "Redmi 13C 256GB", categoriaId: 2, preco: 899, ativo: true, publicado: true },
 ];
 
+const vendasDemo: VendaResumo[] = [];
 const clis: Cliente[] = [
   { id: 1, nome: "Maria Souza", whatsapp: "89999991111", consentimento: true },
   { id: 2, nome: "João Pereira", whatsapp: "89988882222", consentimento: true },
@@ -98,7 +104,8 @@ const ords: (Ordem & { itens: { valor: number }[] })[] = [
 
 const lancs: Lancamento[] = [
   { id: 1, tipo: "ENTRADA", descricao: "Venda #1", valor: 85, data: hoje, origem: "VENDA", origemId: 1 },
-  { id: 2, tipo: "SAIDA", descricao: "Compra de películas", valor: 120, data: hoje, origem: "MANUAL", origemId: null },
+  { id: 2, tipo: "SAIDA", descricao: "Compra de películas", valor: 120, data: hoje, origem: "MANUAL", origemId: null, categoria: "Mercadoria" },
+  { id: 3, tipo: "SAIDA", descricao: "Aluguel da loja", valor: 1500, data: hoje, origem: "MANUAL", origemId: null, pago: false, categoria: "Aluguel" },
 ];
 
 const status = (fim: string): StatusGarantia => {
@@ -131,7 +138,16 @@ const equipeDemo: Usuario[] = [
   { id: 3, nome: "Ana (balcão)", login: "ana", papel: "ATENDENTE", ativo: true },
 ];
 const camps: Campanha[] = [];
+const destDemo = new Map<number, DestinatarioDisparo[]>();
+const tarefasDemo: Tarefa[] = [];
+const metasDemo: Meta[] = [];
+const chatDemo: MensagemEquipe[] = [];
+const gruposDemo: import("./tipos").GrupoChat[] = [];
 let atual = equipeDemo[0];
+const menuDemo: import("./menu").ConfigItem[] = [];
+const movimentosDemo: import("./tipos").MovimentoEstoque[] = [];
+const modelosPropostaDemo: import("./tipos").ModeloProposta[] = [];
+const chamadosDemo: import("./tipos").Chamado[] = [];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
 
@@ -173,7 +189,7 @@ const tagsK: TagKanban[] = [
 ];
 const TAG_IA_PAUSADA = 5;
 
-type ConversaDemo = { id: number; nome: string; whatsapp: string; iaPausada: boolean; aguardandoHumano: boolean; naoLida: boolean; itens: ItemTimeline[] };
+type ConversaDemo = { id: number; nome: string; whatsapp: string; iaPausada: boolean; aguardandoHumano: boolean; naoLida: boolean; itens: ItemTimeline[]; favorita?: boolean; arquivada?: boolean };
 type CardDemo = { id: number; conversaId: number; colunaId: number; valor: number | null; resumo: string | null; atualizadoEm: string; posicao: number | null; responsavel: string | null; tags: number[]; campos: Record<string, string> };
 const convsK: ConversaDemo[] = [];
 const cardsK: CardDemo[] = [];
@@ -300,6 +316,8 @@ const cardK = (c: CardDemo): CardKanban => {
     posicao: c.posicao,
     tags: c.tags.map((id) => tagsK.find((t) => t.id === id)!),
     campos: { ...c.campos },
+    favorita: !!v.favorita,
+    arquivada: !!v.arquivada,
   };
 };
 const buscarCardK = (id: number) => {
@@ -553,6 +571,19 @@ export const demo: Dados = {
     else prods.push({ ...p, id: novoId() });
     return structuredClone(existente ?? prods[prods.length - 1]);
   },
+  // na demonstração a planilha só é conferida: nada é gravado
+  importarClientes: async (linhas, inicio) => ({ criados: linhas.filter((l) => l.nome?.trim()).length, atualizados: 0, ignorados: 0,
+    erros: linhas.flatMap((l, i) => (l.nome?.trim() ? [] : [{ linha: inicio + i, motivo: "sem nome" }])) }),
+  importarProdutos: async (linhas, inicio) => ({ criados: linhas.filter((l) => l.nome?.trim() && l.preco?.trim()).length, atualizados: 0, ignorados: 0,
+    erros: linhas.flatMap((l, i) => (l.nome?.trim() && l.preco?.trim() ? [] : [{ linha: inicio + i, motivo: "sem nome ou preço" }])) }),
+  async cancelarVenda(id, motivo) {
+    const v = vendasDemo.find((x) => x.id === id);
+    if (!v) throw new ErroApi(404, "Venda não encontrada.");
+    if (v.situacao === "CANCELADA") throw new ErroApi(409, "Esta venda já foi cancelada.");
+    Object.assign(v, { situacao: "CANCELADA", canceladaEm: new Date().toISOString(), motivoCancelamento: motivo.trim() });
+    return structuredClone(v);
+  },
+  vendas: async (de, ate) => structuredClone(vendasDemo.filter((x) => (!de || x.criadaEm.slice(0, 10) >= de) && (!ate || x.criadaEm.slice(0, 10) <= ate)).reverse()),
   async vender(v) {
     if (v.itens.some((i) => i.qtd < 1)) throw new ErroApi(400, "A quantidade precisa ser 1 ou mais.");
     let total = 0;
@@ -569,6 +600,11 @@ export const demo: Dados = {
       }
     }
     lancs.push({ id: novoId(), tipo: "ENTRADA", descricao: `Venda #${id}`, valor: total, data: hoje, origem: "VENDA", origemId: id });
+    vendasDemo.push({
+      id, criadaEm: new Date().toISOString(), clienteId: v.clienteId ?? null, clienteNome: clis.find((c) => c.id === v.clienteId)?.nome ?? null,
+      formaPagamento: v.formaPagamento, total, codigoRecibo: null,
+      itens: v.itens.map((i) => { const p = prods.find((x) => x.id === i.produtoId)!; return { nome: p.nome, qtd: i.qtd, precoUnit: p.preco }; }),
+    });
     return { id, total, garantias: geradas };
   },
   ordens: () => espera(ords.map(listarDemo)),
@@ -631,16 +667,54 @@ export const demo: Dados = {
     avisadas.add(garantiaId);
   },
   lancamentos: (mes) => espera(lancs.filter((l) => l.data.startsWith(mes))),
+  lancamentosPeriodo: (de, ate) => espera(lancs.filter((l) => l.data >= de && l.data <= ate)),
+  async resumoPeriodo(de, ate) {
+    const r = await demo.resumo("");
+    const l = lancs.filter((x) => x.data >= de && x.data <= ate);
+    const soma = (tipo: string, pago: boolean) => l.filter((x) => x.tipo === tipo && (x.pago ?? true) === pago).reduce((s, x) => s + x.valor, 0);
+    return { ...r, mes: `${de}/${ate}`, entradas: soma("ENTRADA", true), saidas: soma("SAIDA", true), saldo: soma("ENTRADA", true) - soma("SAIDA", true),
+      aReceber: soma("ENTRADA", false), aPagar: soma("SAIDA", false) };
+  },
+  async painelWhatsapp(de, ate) {
+    const porDia: { dia: string; conversas: number; recebidas: number; enviadas: number }[] = [];
+    for (let d = new Date(de + "T12:00:00"); d.toISOString().slice(0, 10) <= ate; d.setDate(d.getDate() + 1)) {
+      const n = d.getDate() % 5;
+      porDia.push({ dia: d.toISOString().slice(0, 10), conversas: n, recebidas: n * 3, enviadas: n * 4 });
+    }
+    const soma = (k: "conversas" | "recebidas" | "enviadas") => porDia.reduce((s, x) => s + x[k], 0);
+    return espera({ de, ate, conversas: soma("conversas"), recebidas: soma("recebidas"), enviadas: soma("enviadas"), clientesQueEscreveram: soma("conversas"),
+      respondidas: soma("conversas"), primeiraRespostaMediaSeg: 42, aguardando: 1, porDia });
+  },
   async resumo(mes) {
     const l = lancs.filter((x) => x.data.startsWith(mes));
-    const entradas = l.filter((x) => x.tipo === "ENTRADA").reduce((s, x) => s + x.valor, 0);
-    const saidas = l.filter((x) => x.tipo === "SAIDA").reduce((s, x) => s + x.valor, 0);
-    return { mes, entradas, saidas, saldo: entradas - saidas };
+    const soma = (tipo: string, pago: boolean) => l.filter((x) => x.tipo === tipo && (x.pago ?? true) === pago).reduce((s, x) => s + x.valor, 0);
+    const entradas = soma("ENTRADA", true);
+    const saidas = soma("SAIDA", true);
+    return { mes, entradas, saidas, saldo: entradas - saidas, aReceber: soma("ENTRADA", false), aPagar: soma("SAIDA", false),
+      atrasadas: lancs.filter((x) => x.pago === false && x.data < hoje).length };
   },
   async lancar(l) {
-    const novo: Lancamento = { id: novoId(), ...l, origem: "MANUAL", origemId: null };
+    const pago = l.pago ?? true;
+    const novo: Lancamento = { id: novoId(), ...l, pago, pagoEm: pago ? l.data : null, origem: "MANUAL", origemId: null };
     lancs.push(novo);
     return structuredClone(novo);
+  },
+  async editarLancamento(id, l) {
+    const x = lancs.find((y) => y.id === id)!;
+    if (x.origem !== "MANUAL") throw new ErroApi(409, "Lançamento de venda ou ordem de serviço: altere pela origem.");
+    Object.assign(x, l, { pago: l.pago ?? true, pagoEm: (l.pago ?? true) ? x.pagoEm ?? l.data : null });
+    return structuredClone(x);
+  },
+  async pagarLancamento(id, pago) {
+    const x = lancs.find((y) => y.id === id)!;
+    x.pago = pago;
+    x.pagoEm = pago ? hoje : null;
+    return structuredClone(x);
+  },
+  async excluirLancamento(id) {
+    const i = lancs.findIndex((y) => y.id === id);
+    if (lancs[i].origem !== "MANUAL") throw new ErroApi(409, "Lançamento de venda ou ordem de serviço: altere pela origem.");
+    lancs.splice(i, 1);
   },
   async consultar(codigo, ultimos4) {
     const g = gars.find((x) => x.codigo === codigo.trim().toUpperCase());
@@ -672,11 +746,122 @@ export const demo: Dados = {
   publicoCampanha: () => espera(publico()),
   campanhas: () => espera([...camps].reverse()),
   async criarCampanha(c) {
-    const n = publico().length;
-    if (n === 0) throw new ErroApi(400, "Nenhum cliente aceitou receber promoções.");
-    const nova: Campanha = { id: novoId(), ...c, data: hoje, destinatarios: n };
+    const aptos = new Set(publico().map((x) => x.id));
+    if (!c.clienteIds.length || c.clienteIds.some((id) => !aptos.has(id))) throw new ErroApi(409, "Só dá para enviar para quem tem WhatsApp e aceitou receber mensagens.");
+    const n = new Set(c.clienteIds).size;
+    // demonstração: nada sai de verdade; o disparo fica como enviado
+    const nova: Campanha = { id: novoId(), titulo: c.titulo, texto: c.texto, criadaEm: new Date().toISOString(), agendadaPara: c.agendarPara ?? null, destinatarios: n, pendentes: 0, enviados: n, falhas: 0, cancelados: 0 };
     camps.push(nova);
+    destDemo.set(nova.id, [...new Set(c.clienteIds)].map((id) => ({ clienteId: id, nome: clis.find((x) => x.id === id)?.nome ?? null, status: "ENVIADO" as const, executarEm: nova.criadaEm, executadoEm: nova.criadaEm, detalhe: null })));
     return { ...nova };
+  },
+  destinatariosCampanha: async (id) => structuredClone(destDemo.get(id) ?? []),
+  filaAutomatica: async () => [],
+  chatEquipe: async (depois, com, grupo) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0) && (m.grupoId ?? null) === (grupo ?? null)
+    && (grupo ? true : (m.destinatarioLogin ?? null) === (com ?? null)))),
+  async anexarChatEquipe() {
+    throw new ErroApi(400, "Anexos funcionam só no painel real.");
+  },
+  urlAnexoEquipe: () => "#",
+  gruposChat: async () => structuredClone(gruposDemo),
+  async criarGrupoChat(nome, membros) {
+    const g = { id: novoId(), nome, membros: [...membros, "loja"].map((l) => ({ login: l, nome: l })) };
+    gruposDemo.push(g);
+    return structuredClone(g);
+  },
+  async sairGrupoChat(id) {
+    gruposDemo.splice(gruposDemo.findIndex((g) => g.id === id), 1);
+  },
+  pessoasChat: async () => [],
+  trocarSenha: async () => { throw new ErroApi(409, "Na demonstração a senha não muda."); },
+  modelosProposta: () => espera(modelosPropostaDemo),
+  chamados: () => espera(chamadosDemo),
+  async abrirChamado(c) {
+    const agora = new Date().toISOString();
+    const novo = { id: novoId(), numero: "", assunto: c.assunto, tela: c.tela ?? null, descricao: c.descricao, situacao: "ABERTO" as const, abertoPor: "loja",
+      criadoEm: agora, atualizadoEm: agora, mensagens: [] };
+    novo.numero = `CH-${String(novo.id).padStart(5, "0")}`;
+    chamadosDemo.unshift(novo);
+    return structuredClone(novo);
+  },
+  async responderChamado(id, texto) {
+    const c = chamadosDemo.find((x) => x.id === id)!;
+    c.mensagens.push({ id: novoId(), autor: "loja", texto, criadaEm: new Date().toISOString() });
+    if (c.situacao === "RESOLVIDO") c.situacao = "EM_ANDAMENTO";
+    return structuredClone(c);
+  },
+  async situacaoChamado(id, situacao) {
+    const c = chamadosDemo.find((x) => x.id === id)!;
+    c.situacao = situacao;
+    return structuredClone(c);
+  },
+  async salvarModeloProposta(m) {
+    const novo = { ...m, id: novoId() };
+    modelosPropostaDemo.push(novo);
+    return novo;
+  },
+  async excluirModeloProposta(id) {
+    const i = modelosPropostaDemo.findIndex((m) => m.id === id);
+    if (i >= 0) modelosPropostaDemo.splice(i, 1);
+  },
+  sessoes: () => espera([{ id: "demo000000000000", aparelho: "Este navegador", criadaEm: new Date().toISOString(), expiraEm: new Date(Date.now() + 7 * 864e5).toISOString(), atual: true }]),
+  encerrarSessao: async () => undefined,
+  sairDasOutras: async () => ({ encerradas: 0 }),
+  atualizarPerfil: async (p) => {
+    if (!p.nome.trim()) throw new ErroApi(400, "Informe o seu nome.");
+    atual = { ...atual, nome: p.nome.trim(), email: p.email.trim() || null, telefone: p.telefone.replace(/\D/g, "") || null, cargo: p.cargo.trim() || null };
+    const i = equipeDemo.findIndex((u) => u.id === atual.id);
+    if (i >= 0) equipeDemo[i] = { ...equipeDemo[i], nome: atual.nome };
+    return espera(atual);
+  },
+  propostaPublica: async () => { throw new ErroApi(404, "Proposta não encontrada."); },
+  decidirProposta: async () => { throw new ErroApi(404, "Proposta não encontrada."); },
+  async enviarChatEquipe(texto, para, grupo) {
+    const m: MensagemEquipe = { id: novoId(), autorLogin: "dono", autorNome: "Dono da loja", texto, criadaEm: new Date().toISOString(),
+      destinatarioLogin: grupo ? null : para ?? null, grupoId: grupo ?? null };
+    chatDemo.push(m);
+    return structuredClone(m);
+  },
+  // demonstração: propostas, contratos e notas ficam vazios (só existem com a API)
+  propostas: async () => [],
+  salvarProposta: async () => { throw new ErroApi(400, "Propostas só funcionam com a API ligada."); },
+  recusarProposta: async () => { throw new ErroApi(400, "Propostas só funcionam com a API ligada."); },
+  converterProposta: async () => { throw new ErroApi(400, "Propostas só funcionam com a API ligada."); },
+  excluirProposta: async () => undefined,
+  contratos: async () => [],
+  salvarContrato: async () => { throw new ErroApi(400, "Contratos só funcionam com a API ligada."); },
+  cancelarContrato: async () => { throw new ErroApi(400, "Contratos só funcionam com a API ligada."); },
+  notasDoMes: async () => [],
+  metas: async (mes) => structuredClone(metasDemo.filter((m) => m.mes === mes)),
+  async definirMeta(m) {
+    const atual = metasDemo.find((x) => x.mes === m.mes && x.indicador === m.indicador && (x.responsavel ?? null) === (m.responsavel ?? null));
+    if (atual) atual.alvo = m.alvo; else metasDemo.push({ id: novoId(), ...m });
+    return structuredClone(atual ?? metasDemo[metasDemo.length - 1]);
+  },
+  async excluirMeta(id) {
+    metasDemo.splice(metasDemo.findIndex((x) => x.id === id), 1);
+  },
+  cancelarEnvio: async () => undefined,
+  tarefas: async (concluidas) => structuredClone(tarefasDemo.filter((t) => t.concluida === !!concluidas)),
+  async salvarTarefa({ id, ...t }) {
+    const clienteNome = clis.find((c) => c.id === t.clienteId)?.nome ?? null;
+    const atual = tarefasDemo.find((x) => x.id === id);
+    const nova: Tarefa = { ...(atual ?? { id: novoId(), concluida: false, concluidaEm: null, criadaPor: "dono", criadaEm: new Date().toISOString() }),
+      titulo: t.titulo, descricao: t.descricao ?? null, tipo: t.tipo, prioridade: t.prioridade, responsavel: t.responsavel ?? null, prazo: t.prazo ?? null, clienteId: t.clienteId ?? null, clienteNome };
+    if (atual) Object.assign(atual, nova); else tarefasDemo.push(nova);
+    return structuredClone(nova);
+  },
+  async concluirTarefa(id, feita) {
+    const t = tarefasDemo.find((x) => x.id === id)!;
+    t.concluida = feita;
+    t.concluidaEm = feita ? new Date().toISOString() : null;
+    return structuredClone(t);
+  },
+  async excluirTarefa(id) {
+    tarefasDemo.splice(tarefasDemo.findIndex((x) => x.id === id), 1);
+  },
+  async cancelarCampanha(id) {
+    return { ...camps.find((x) => x.id === id)! };
   },
   async funis() {
     return structuredClone(funisK);
@@ -759,6 +944,14 @@ export const demo: Dados = {
   },
   async marcarLida(conversaId) {
     buscarConvK(conversaId).naoLida = false;
+  },
+  async marcarFavorita(conversaId, valor) {
+    buscarConvK(conversaId).favorita = valor;
+  },
+  async arquivarConversa(conversaId, valor) {
+    const c = buscarConvK(conversaId);
+    c.arquivada = valor;
+    if (valor) c.naoLida = false;
   },
   async editarColuna(id, c) {
     const col = colunasK.find((x) => x.id === id);
@@ -936,8 +1129,28 @@ export const demo: Dados = {
       localStorage.setItem("la_ui_estado", json);
     } catch {}
   },
-  menuConfig: () => espera([]),
+  menuConfig: () => espera(menuDemo),
+  salvarMenu: (itens) => {
+    for (const i of itens) {
+      const ex = menuDemo.findIndex((m) => m.chave === i.chave);
+      if (ex >= 0) menuDemo[ex] = i;
+      else menuDemo.push(i);
+    }
+    return espera(menuDemo);
+  },
   estoque: () => espera(estoqueDemo),
+  async movimentarEstoque(m) {
+    const ex = estoqueDemo.find((x) => x.produtoId === m.produtoId && x.unidadeId === m.unidadeId);
+    const antes = ex?.quantidade ?? 0;
+    const depois = m.tipo === "ENTRADA" ? antes + m.quantidade : m.tipo === "SAIDA" ? antes - m.quantidade : m.quantidade;
+    if (depois < 0) throw new ErroApi(409, `Saída maior que o saldo (${antes}).`);
+    if (ex) ex.quantidade = depois;
+    else estoqueDemo.push({ produtoId: m.produtoId, unidadeId: m.unidadeId, quantidade: depois });
+    movimentosDemo.unshift({ id: novoId(), produtoId: m.produtoId, produto: prods.find((p) => p.id === m.produtoId)?.nome ?? null, unidadeId: m.unidadeId,
+      tipo: m.tipo, quantidade: depois - antes, saldo: depois, motivo: m.motivo, usuario: atual.login, criadoEm: new Date().toISOString() });
+    return { produtoId: m.produtoId, unidadeId: m.unidadeId, quantidade: depois };
+  },
+  movimentosEstoque: (de, ate, produtoId) => espera(movimentosDemo.filter((m) => m.criadoEm.slice(0, 10) >= de && m.criadoEm.slice(0, 10) <= ate && (!produtoId || m.produtoId === produtoId))),
   async definirEstoque(e) {
     if (e.quantidade < 0) throw new ErroApi(400, "A quantidade não pode ser negativa.");
     const ex = estoqueDemo.find((x) => x.produtoId === e.produtoId && x.unidadeId === e.unidadeId);

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { formatarTelefone } from "@/lib/datas";
 import type { CardKanban, ConfigAgente, Metricas, ModeloMeta, ModoAgente, RunAgente } from "@/lib/tipos";
-import { Aviso, Campo, Carregando, Kpi, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
+import { Bot, Clock, FileText, Gauge, MessagesSquare } from "lucide-react";
+import { ComoUsar } from "./Ajuda";
+import { Aviso, Campo, Carregando, Kpi, Painel, inputCls, msgErro, useCarregar } from "./ui";
 
 const MODOS: { id: ModoAgente; nome: string; texto: string }[] = [
   { id: "SOMBRA", nome: "Sombra", texto: "A agente escreve, mas nada sai: a equipe aprova cada resposta com um clique. Comece por aqui." },
@@ -245,22 +247,117 @@ function ModelosMeta() {
 }
 
 /** Configuração, indicadores e replay da agente de IA. Só o dono. */
+const ABAS = [
+  { id: "geral", nome: "Visão geral", Icone: Gauge },
+  { id: "atendimentos", nome: "Atendimentos", Icone: MessagesSquare },
+  { id: "modelos", nome: "Mensagens automáticas", Icone: FileText },
+  { id: "horario", nome: "Horário e limites", Icone: Clock },
+] as const;
+
+/** Horário e limites: quando as mensagens automáticas comerciais podem sair e quantas por cliente. A IA responde 24 h, isso não muda. */
+function HorarioLimites({ inicial, salvou }: { inicial: ConfigAgente; salvou: () => void }) {
+  const hhmm = (s?: string) => (s ?? "").slice(0, 5);
+  const [ini, setIni] = useState(hhmm(inicial.envioInicio) || "08:00");
+  const [fim, setFim] = useState(hhmm(inicial.envioFim) || "18:00");
+  const [domingo, setDomingo] = useState(!!inicial.envioDomingo);
+  const [max, setMax] = useState(String(inicial.maxAutoClienteDia ?? 2));
+  const [disparos, setDisparos] = useState(String(inicial.disparosPorDia ?? 200));
+  const [erro, setErro] = useState("");
+  const [ok, setOk] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro("");
+    setOk("");
+    if (ini >= fim) return setErro("O fim precisa ser depois do início.");
+    setSalvando(true);
+    try {
+      await api.salvarConfigAgente({ ...inicial, envioInicio: ini, envioFim: fim, envioDomingo: domingo, maxAutoClienteDia: Number(max), disparosPorDia: Number(disparos) });
+      setOk("Horário e limites salvos.");
+      salvou();
+    } catch (x) {
+      setErro(msgErro(x));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const rot = "grid gap-1.5 text-xs font-semibold text-gray-600";
+  return (
+    <form onSubmit={salvar} className="card grid gap-5 p-5">
+      <div>
+        <h2 className="flex items-center gap-2 font-semibold"><Clock size={16} className="text-brand" aria-hidden /> Horário e limites</h2>
+        <p className="text-sm text-gray-500">Quando as mensagens automáticas de venda podem sair. Fora do horário, a mensagem não se perde: vai no começo da próxima janela.</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label className={rot}>Começa às<input type="time" className={inputCls} value={ini} onChange={(e) => setIni(e.target.value)} required /></label>
+        <label className={rot}>Para às<input type="time" className={inputCls} value={fim} onChange={(e) => setFim(e.target.value)} required /></label>
+        <label className={rot}>Máximo por cliente por dia
+          <input type="number" min={1} max={10} className={inputCls} value={max} onChange={(e) => setMax(e.target.value)} required />
+        </label>
+        <label className={rot}>Disparos em massa por dia
+          <input type="number" min={1} max={1000} className={inputCls} value={disparos} onChange={(e) => setDisparos(e.target.value)} required />
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-blue-600" checked={domingo} onChange={(e) => setDomingo(e.target.checked)} /> Enviar também aos domingos</label>
+      <div className="grid gap-2 rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
+        <p><b>Seguem este horário:</b> reengajamento de quem parou de responder, pós-venda (pedido de avaliação), aviso de aparelho esquecido e disparos em massa.</p>
+        <p><b>Saem na hora certa, sempre:</b> lembretes do horário marcado, aviso de falta, orçamento enviado e OS pronta, porque fazem parte do serviço do cliente.</p>
+        <p><b>A agente de IA responde 24 h</b> quando o cliente escreve. Isto aqui só vale para as mensagens que a loja manda por conta própria.</p>
+      </div>
+      <Aviso texto={erro} />
+      <Aviso tipo="ok" texto={ok} />
+      <div className="flex justify-end"><button className="btn btn-blue" disabled={salvando}>{salvando ? "Salvando…" : "Salvar horário e limites"}</button></div>
+    </form>
+  );
+}
+
+/** Automações: a agente de IA que atende o WhatsApp (configuração, indicadores, histórico de atendimentos e mensagens automáticas). */
 export function AgenteIA() {
   const carregar = useCallback(() => api.configAgente(), []);
   const { dados, erro, recarregar } = useCarregar(carregar);
+  const [aba, setAba] = useState<(typeof ABAS)[number]["id"]>("geral");
   if (!dados) return <Carregando erro={erro} />;
+  const modo = MODOS.find((m) => m.id === dados.modo)?.nome ?? dados.modo;
   return (
     <div className="grid gap-4">
-      <Titulo sub="Atendimento automático no WhatsApp">Agente de IA</Titulo>
-      {dados.ativa ? (
-        <Aviso tipo="ok" texto={`Agente ligada em modo ${MODOS.find((m) => m.id === dados.modo)?.nome.toLowerCase()}.`} />
-      ) : (
-        <Aviso texto="A agente está desligada: nenhuma conversa é respondida por ela." />
+      <div className="card grid gap-3 p-5 pb-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="grid size-11 place-items-center rounded-xl bg-sky text-brand"><Bot size={20} /></span>
+            <div>
+              <h1 className="text-3xl font-semibold leading-tight">Automações</h1>
+              <p className="text-sm text-gray-500">A agente de IA que atende o WhatsApp da loja: entende o cliente, responde com os dados cadastrados e agenda.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${dados.ativa ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+              <span aria-hidden className={`size-2 rounded-full ${dados.ativa ? "bg-emerald-500" : "bg-red-500"}`} />
+              {dados.ativa ? `Ligada · modo ${modo.toLowerCase()}` : "Desligada"}
+            </span>
+            <ComoUsar aba="agente" />
+          </div>
+        </div>
+        <nav className="flex gap-4" aria-label="Automações">
+          {ABAS.map((a) => (
+            <button key={a.id} aria-current={aba === a.id} onClick={() => setAba(a.id)}
+              className={`flex items-center gap-1.5 border-b-2 pb-3 text-sm font-semibold ${aba === a.id ? "border-brand text-brand" : "border-transparent text-gray-500 hover:text-gray-800"}`}>
+              <a.Icone size={15} aria-hidden /> {a.nome}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {!dados.ativa && <Aviso texto="A agente está desligada: nenhuma conversa é respondida por ela." />}
+      {aba === "geral" && (
+        <>
+          <Indicadores />
+          <Configuracao inicial={dados} salvou={recarregar} />
+        </>
       )}
-      <Configuracao inicial={dados} salvou={recarregar} />
-      <Indicadores />
-      <ModelosMeta />
-      <Replay />
+      {aba === "atendimentos" && <Replay />}
+      {aba === "modelos" && <ModelosMeta />}
+      {aba === "horario" && <HorarioLimites inicial={dados} salvou={recarregar} />}
     </div>
   );
 }

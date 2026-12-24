@@ -35,8 +35,8 @@ public class LimiteDeCorpo extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
-        // foto da OS: até 5 MB de imagem mais o envelope do envio
-        long max = "POST".equals(req.getMethod()) && req.getRequestURI().matches("/api/ordens/\\d+/fotos") ? Math.max(maxBytes, 6L * 1024 * 1024) : maxBytes;
+        // foto da OS e anexo do chat da equipe: até 5 MB de arquivo mais o envelope do envio
+        long max = "POST".equals(req.getMethod()) && req.getRequestURI().matches("/api/ordens/\\d+/fotos|/api/chat-equipe/anexo") ? Math.max(maxBytes, 6L * 1024 * 1024) : maxBytes;
         if (req.getContentLengthLong() > max) {
             res.setStatus(HttpStatus.PAYLOAD_TOO_LARGE.value());
             res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

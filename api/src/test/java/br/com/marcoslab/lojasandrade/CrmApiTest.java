@@ -194,6 +194,22 @@ class CrmApiTest {
     }
 
     @Test
+    void favoritarEArquivarEMensagemNovaDesarquiva() throws Exception {
+        long c = entrar("89911110077", "wamid-77-a", "oi");
+        enviar(put("/api/conversas/" + c + "/favorita"), "{\"valor\":true}")
+                .andExpect(status().isNoContent());
+        enviar(put("/api/conversas/" + c + "/arquivada"), "{\"valor\":true}")
+                .andExpect(status().isNoContent());
+        JsonNode card = cardDaConversa(c);
+        assertTrue(card.get("favorita").asBoolean() && card.get("arquivada").asBoolean());
+        assertFalse(card.get("naoLida").asBoolean(), "arquivar marca como lida");
+        entrar("89911110077", "wamid-77-b", "voltei");
+        card = cardDaConversa(c);
+        assertFalse(card.get("arquivada").asBoolean(), "o cliente escreveu: volta para a caixa");
+        assertTrue(card.get("favorita").asBoolean(), "continua favorita");
+    }
+
+    @Test
     void quadroSoParaDonoEAtendente() throws Exception {
         for (String papel : new String[]{"TECNICO", "ATENDENTE"}) {
             String login = "crm-" + papel.toLowerCase();

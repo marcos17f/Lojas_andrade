@@ -27,6 +27,16 @@ public class ConfigAgente {
     private boolean orcamentoDireto;
     @Column(name = "piloto_fora_do_horario", nullable = false)
     private boolean pilotoForaDoHorario = true;
+    @Column(name = "envio_inicio", nullable = false)
+    private java.time.LocalTime envioInicio = JanelaEnvio.PADRAO.abre();
+    @Column(name = "envio_fim", nullable = false)
+    private java.time.LocalTime envioFim = JanelaEnvio.PADRAO.fecha();
+    @Column(name = "envio_domingo", nullable = false)
+    private boolean envioDomingo;
+    @Column(name = "max_auto_cliente_dia", nullable = false)
+    private int maxAutoClienteDia = 2;
+    @Column(name = "disparos_por_dia", nullable = false)
+    private int disparosPorDia = 200;
 
     public Long getId() { return id; }
     public boolean isAtiva() { return ativa; }
@@ -41,4 +51,18 @@ public class ConfigAgente {
     public void setOrcamentoDireto(boolean v) { orcamentoDireto = v; }
     public boolean isPilotoForaDoHorario() { return pilotoForaDoHorario; }
     public void setPilotoForaDoHorario(boolean v) { pilotoForaDoHorario = v; }
+    public java.time.LocalTime getEnvioInicio() { return envioInicio; }
+    public void setEnvioInicio(java.time.LocalTime v) { envioInicio = v; }
+    public java.time.LocalTime getEnvioFim() { return envioFim; }
+    public void setEnvioFim(java.time.LocalTime v) { envioFim = v; }
+    public boolean isEnvioDomingo() { return envioDomingo; }
+    public void setEnvioDomingo(boolean v) { envioDomingo = v; }
+    public int getMaxAutoClienteDia() { return maxAutoClienteDia; }
+    public void setMaxAutoClienteDia(int v) { maxAutoClienteDia = v; }
+    public int getDisparosPorDia() { return disparosPorDia; }
+    public void setDisparosPorDia(int v) { disparosPorDia = v; }
+
+    public JanelaEnvio janela() {
+        return new JanelaEnvio(envioInicio, envioFim, envioDomingo);
+    }
 }

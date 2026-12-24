@@ -2,6 +2,15 @@ import type { ConfigItem } from "./menu";
 import { demo } from "./demo";
 import { real } from "./real";
 import type {
+  Chamado,
+  GrupoChat,
+  SituacaoChamado,
+  ModeloProposta,
+  SessaoAparelho,
+  MovimentoEstoque,
+  ResultadoImportacao,
+  PainelWhatsapp,
+  PerfilEntrada,
   Aparelho,
   Categoria,
   Cliente,
@@ -9,6 +18,7 @@ import type {
   ConsultaResposta,
   ItemVenda,
   Lancamento,
+  LancamentoEntrada,
   Lembrete,
   Loja,
   Ordem,
@@ -17,6 +27,20 @@ import type {
   Resumo,
   StatusOrdem,
   Campanha,
+  DestinatarioDisparo,
+  MensagemEquipe,
+  PessoaChat,
+  PropostaPublica,
+  Proposta,
+  PropostaEntrada,
+  Contrato,
+  ContratoEntrada,
+  LinhaNota,
+  IndicadorMeta,
+  Meta,
+  EnvioAutomatico,
+  Tarefa,
+  TarefaEntrada,
   ArtigoLoja,
   CardKanban,
   ConfigAgente,
@@ -46,6 +70,7 @@ import type {
   TagKanban,
   Usuario,
   VendaResposta,
+  VendaResumo,
 } from "./tipos";
 
 /** O que o site precisa da API. A versão real fala com o Spring Boot; a de demonstração guarda tudo na memória. */
@@ -68,6 +93,12 @@ export interface Dados {
   produtos(): Promise<Produto[]>;
   catalogo(): Promise<Produto[]>;
   salvarProduto(p: Omit<Produto, "id"> & { id?: number }): Promise<Produto>;
+  vendas(de?: string, ate?: string): Promise<VendaResumo[]>;
+  /** Só o dono: linhas da planilha (CSV lido no navegador); {@code inicio} é o nº da linha na planilha, para apontar os erros. */
+  importarClientes(linhas: Record<string, string>[], inicio: number): Promise<ResultadoImportacao>;
+  importarProdutos(linhas: Record<string, string>[], inicio: number): Promise<ResultadoImportacao>;
+  /** Só o dono: devolve ao estoque, estorna no caixa e encerra as garantias da venda. */
+  cancelarVenda(id: number, motivo: string): Promise<VendaResumo>;
   vender(v: { clienteId?: number; unidadeId?: number; formaPagamento: string; itens: ItemVenda[] }): Promise<VendaResposta>;
   ordens(): Promise<Ordem[]>;
   abrirOrdem(o: { clienteId: number; aparelhoId: number; defeito: string; unidadeId?: number | null }): Promise<Ordem>;
@@ -78,7 +109,14 @@ export interface Dados {
   marcarEnviado(garantiaId: number): Promise<void>;
   lancamentos(mes: string): Promise<Lancamento[]>;
   resumo(mes: string): Promise<Resumo>;
-  lancar(l: { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string }): Promise<Lancamento>;
+  /** Filtro de período do dashboard (datas ISO, inclusive). */
+  lancamentosPeriodo(de: string, ate: string): Promise<Lancamento[]>;
+  resumoPeriodo(de: string, ate: string): Promise<Resumo>;
+  painelWhatsapp(de: string, ate: string): Promise<PainelWhatsapp>;
+  lancar(l: LancamentoEntrada): Promise<Lancamento>;
+  editarLancamento(id: number, l: LancamentoEntrada): Promise<Lancamento>;
+  pagarLancamento(id: number, pago: boolean): Promise<Lancamento>;
+  excluirLancamento(id: number): Promise<void>;
   consultar(codigo: string, ultimos4: string): Promise<ConsultaResposta>;
   eu(): Promise<Usuario>;
   trocarPerfil(login: string): void;
@@ -87,7 +125,51 @@ export interface Dados {
   salvarUsuario(u: Omit<Usuario, "id"> & { id?: number; senha?: string }): Promise<Usuario>;
   publicoCampanha(): Promise<Cliente[]>;
   campanhas(): Promise<Campanha[]>;
-  criarCampanha(c: { titulo: string; texto: string }): Promise<Campanha>;
+  criarCampanha(c: { titulo: string; texto: string; clienteIds: number[]; agendarPara?: string | null }): Promise<Campanha>;
+  destinatariosCampanha(id: number): Promise<DestinatarioDisparo[]>;
+  tarefas(concluidas?: boolean): Promise<Tarefa[]>;
+  chatEquipe(depois?: number, com?: string | null, grupo?: number | null): Promise<MensagemEquipe[]>;
+  enviarChatEquipe(texto: string, para?: string | null, grupo?: number | null): Promise<MensagemEquipe>;
+  anexarChatEquipe(arquivo: File, texto: string, para?: string | null, grupo?: number | null): Promise<MensagemEquipe>;
+  urlAnexoEquipe(mensagemId: number): string;
+  gruposChat(): Promise<GrupoChat[]>;
+  criarGrupoChat(nome: string, membros: string[]): Promise<GrupoChat>;
+  sairGrupoChat(id: number): Promise<void>;
+  pessoasChat(): Promise<PessoaChat[]>;
+  trocarSenha(atual: string, nova: string): Promise<void>;
+  /** Os próprios dados (nome, e-mail, telefone, cargo); login e papel só o dono muda, em Equipe. */
+  atualizarPerfil(p: PerfilEntrada): Promise<Usuario>;
+  /** Aparelhos conectados (sessões de login) de quem está logado. */
+  sessoes(): Promise<SessaoAparelho[]>;
+  modelosProposta(): Promise<ModeloProposta[]>;
+  chamados(): Promise<Chamado[]>;
+  abrirChamado(c: { assunto: string; tela?: string | null; descricao: string }): Promise<Chamado>;
+  responderChamado(id: number, texto: string): Promise<Chamado>;
+  situacaoChamado(id: number, situacao: SituacaoChamado): Promise<Chamado>;
+  salvarModeloProposta(m: Omit<ModeloProposta, "id">): Promise<ModeloProposta>;
+  excluirModeloProposta(id: number): Promise<void>;
+  encerrarSessao(id: string): Promise<void>;
+  sairDasOutras(): Promise<{ encerradas: number }>;
+  propostaPublica(codigo: string): Promise<PropostaPublica>;
+  decidirProposta(codigo: string, aceitar: boolean): Promise<PropostaPublica>;
+  propostas(): Promise<Proposta[]>;
+  salvarProposta(p: PropostaEntrada & { id?: number }): Promise<Proposta>;
+  recusarProposta(id: number): Promise<Proposta>;
+  converterProposta(id: number, c: { formaPagamento: string; unidadeId?: number | null }): Promise<Proposta>;
+  excluirProposta(id: number): Promise<void>;
+  contratos(): Promise<Contrato[]>;
+  salvarContrato(c: ContratoEntrada & { id?: number }): Promise<Contrato>;
+  cancelarContrato(id: number, cancelado: boolean): Promise<Contrato>;
+  notasDoMes(mes: string): Promise<LinhaNota[]>;
+  metas(mes: string): Promise<Meta[]>;
+  definirMeta(m: { mes: string; indicador: IndicadorMeta; alvo: number; responsavel?: string | null }): Promise<Meta>;
+  excluirMeta(id: number): Promise<void>;
+  filaAutomatica(dias: number): Promise<EnvioAutomatico[]>;
+  cancelarEnvio(id: number): Promise<unknown>;
+  salvarTarefa(t: TarefaEntrada & { id?: number }): Promise<Tarefa>;
+  concluirTarefa(id: number, feita: boolean): Promise<Tarefa>;
+  excluirTarefa(id: number): Promise<void>;
+  cancelarCampanha(id: number): Promise<Campanha>;
   // Atendimentos (CRM Kanban)
   funis(): Promise<FunilKanban[]>;
   quadro(funilId?: number): Promise<Quadro>;
@@ -98,6 +180,9 @@ export interface Dados {
   atribuirCard(id: number, responsavel: string | null): Promise<CardKanban>;
   excluirCard(id: number): Promise<void>;
   marcarLida(conversaId: number): Promise<void>;
+  marcarFavorita(conversaId: number, valor: boolean): Promise<void>;
+  /** Arquivada sai da caixa até o cliente escrever de novo. */
+  arquivarConversa(conversaId: number, valor: boolean): Promise<void>;
   editarColuna(id: number, c: { nome: string; info: string | null; cor: string | null }): Promise<void>;
   excluirColuna(id: number): Promise<void>;
   moverColuna(id: number, indice: number): Promise<void>;
@@ -138,8 +223,13 @@ export interface Dados {
   estadoUi(): Promise<string>;
   salvarEstadoUi(json: string): Promise<void>;
   menuConfig(): Promise<ConfigItem[]>;
+  /** Só o dono: quais módulos aparecem no menu de toda a equipe. */
+  salvarMenu(itens: ConfigItem[]): Promise<ConfigItem[]>;
   estoque(): Promise<EstoqueLinha[]>;
   definirEstoque(e: EstoqueLinha): Promise<EstoqueLinha>;
+  /** Entrada, saída ou balanço: o servidor calcula o saldo e guarda no histórico. */
+  movimentarEstoque(m: { produtoId: number; unidadeId: number; tipo: "ENTRADA" | "SAIDA" | "BALANCO"; quantidade: number; motivo: string | null }): Promise<EstoqueLinha>;
+  movimentosEstoque(de: string, ate: string, produtoId?: number): Promise<MovimentoEstoque[]>;
   // ciclo da OS (spec 006)
   servicos(): Promise<Servico[]>;
   salvarServico(s: Servico): Promise<Servico>;

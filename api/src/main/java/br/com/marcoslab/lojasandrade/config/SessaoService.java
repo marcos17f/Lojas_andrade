@@ -28,6 +28,18 @@ public class SessaoService {
         @Modifying
         @Query("delete from Sessao s where s.login = :login")
         int removerDoLogin(@Param("login") String login);
+
+        java.util.List<Sessao> findByLoginOrderByCriadaEmDesc(String login);
+    }
+
+    /** "Chrome no Windows", "Safari no iPhone"... a partir do User-Agent (sem guardar o texto inteiro). */
+    static String aparelhoDe(String ua) {
+        if (ua == null || ua.isBlank()) return "Aparelho desconhecido";
+        String nav = ua.contains("Edg/") ? "Edge" : ua.contains("OPR/") ? "Opera" : ua.contains("SamsungBrowser") ? "Samsung Internet"
+                : ua.contains("Chrome/") ? "Chrome" : ua.contains("Firefox/") ? "Firefox" : ua.contains("Safari/") ? "Safari" : "Navegador";
+        String so = ua.contains("iPhone") ? "iPhone" : ua.contains("iPad") ? "iPad" : ua.contains("Android") ? "Android" : ua.contains("Windows") ? "Windows"
+                : ua.contains("Mac OS") ? "Mac" : ua.contains("Linux") ? "Linux" : "outro sistema";
+        return nav + " no " + so;
     }
 
     private final SessaoRepository repo;
@@ -41,10 +53,44 @@ public class SessaoService {
     /** Gera token aleatório de 256 bits e guarda apenas o SHA-256 no banco. */
     @Transactional
     public String criar(String login) {
+        return criar(login, null);
+    }
+
+    @Transactional
+    public String criar(String login, String userAgent) {
         String token = Tokens.aleatorio(32);
         LocalDateTime agora = LocalDateTime.now(clock);
-        repo.save(new Sessao(Tokens.sha256(token), login, agora.plus(DURACAO), agora));
+        Sessao s = new Sessao(Tokens.sha256(token), login, agora.plus(DURACAO), agora);
+        s.setAparelho(aparelhoDe(userAgent));
+        repo.save(s);
         return token;
+    }
+
+    public record SessaoDto(String id, String aparelho, LocalDateTime criadaEm, LocalDateTime expiraEm, boolean atual) {
+    }
+
+    /** As sessões ativas de quem está logado; {@code id} é o começo do hash (o token nunca sai daqui). */
+    public java.util.List<SessaoDto> doLogin(String login, String tokenAtual) {
+        String atual = tokenAtual == null ? "" : Tokens.sha256(tokenAtual);
+        LocalDateTime agora = LocalDateTime.now(clock);
+        return repo.findByLoginOrderByCriadaEmDesc(login).stream().filter(s -> s.getExpiraEm().isAfter(agora))
+                .map(s -> new SessaoDto(s.getTokenHash().substring(0, 16), s.getAparelho() == null ? "Aparelho desconhecido" : s.getAparelho(),
+                        s.getCriadaEm(), s.getExpiraEm(), s.getTokenHash().equals(atual))).toList();
+    }
+
+    /** Encerra uma sessão do próprio login pelo id curto; não mexe nas de outras pessoas. */
+    @Transactional
+    public void revogarDoLogin(String login, String id) {
+        repo.findByLoginOrderByCriadaEmDesc(login).stream().filter(s -> s.getTokenHash().startsWith(id)).forEach(repo::delete);
+    }
+
+    /** "Sair de todos os outros aparelhos": fica só a sessão atual. */
+    @Transactional
+    public int revogarOutras(String login, String tokenAtual) {
+        String atual = tokenAtual == null ? "" : Tokens.sha256(tokenAtual);
+        var outras = repo.findByLoginOrderByCriadaEmDesc(login).stream().filter(s -> !s.getTokenHash().equals(atual)).toList();
+        repo.deleteAll(outras);
+        return outras.size();
     }
 
     /** Devolve o login se o token existir e não tiver expirado. */

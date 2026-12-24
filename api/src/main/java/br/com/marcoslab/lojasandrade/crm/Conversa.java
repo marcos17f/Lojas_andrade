@@ -36,6 +36,10 @@ public class Conversa {
     /** Mensagem do cliente que a equipe ainda não abriu (ponto verde no card). */
     @Column(name = "nao_lida", nullable = false)
     private boolean naoLida;
+    @Column(nullable = false)
+    private boolean favorita;
+    @Column(nullable = false)
+    private boolean arquivada;
     @Column(name = "ultima_mensagem_em", nullable = false)
     private LocalDateTime ultimaMensagemEm = LocalDateTime.now();
     @Column(name = "criada_em", nullable = false)
@@ -56,6 +60,10 @@ public class Conversa {
     public void setAguardandoHumano(boolean v) { aguardandoHumano = v; }
     public LocalDateTime getJanelaExpiraEm() { return janelaExpiraEm; }
     public void setJanelaExpiraEm(LocalDateTime v) { janelaExpiraEm = v; }
+    public boolean isFavorita() { return favorita; }
+    public void setFavorita(boolean v) { favorita = v; }
+    public boolean isArquivada() { return arquivada; }
+    public void setArquivada(boolean v) { arquivada = v; }
     public String getEstadoIa() { return estadoIa; }
     public void setEstadoIa(String v) { estadoIa = v; }
     public boolean isNaoLida() { return naoLida; }

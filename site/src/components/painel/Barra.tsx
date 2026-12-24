@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut, SlidersHorizontal } from "lucide-react";
 import { useMemo } from "react";
-import { ITENS, SECOES, type ConfigItem, type EstadoUi } from "@/lib/menu";
+import { ITENS, SECOES, SEMPRE_VISIVEIS, type ConfigItem, type EstadoUi } from "@/lib/menu";
 import type { Papel, Usuario } from "@/lib/tipos";
 
 type Props = {
@@ -19,11 +19,13 @@ type Props = {
   sair: () => void;
   gaveta: boolean;
   fecharGaveta: () => void;
+  /** Só para o dono: abre o "Personalizar menu". */
+  personalizar?: () => void;
   demo?: { perfis: { login: string; rotulo: string }[]; trocar: (login: string) => void };
 };
 
 /** Barra lateral: logo, itens com ícone, seções que recolhem, modo só-ícones e gaveta no celular. */
-export function Barra({ aba, papel, liberadas, eu, nomePapel, config, estado, mudarEstado, irPara, sair, gaveta, fecharGaveta, demo }: Props) {
+export function Barra({ aba, papel, liberadas, eu, nomePapel, config, estado, mudarEstado, irPara, sair, gaveta, fecharGaveta, demo, personalizar }: Props) {
   const mini = !!estado.barraRecolhida && !gaveta;
   const fechadas = estado.secoesFechadas ?? {};
 
@@ -32,7 +34,7 @@ export function Barra({ aba, papel, liberadas, eu, nomePapel, config, estado, mu
     const cfg = new Map(config.map((c) => [c.chave, c]));
     return SECOES.map((s) => {
       const itens = ITENS.filter((i) => i.secao === s.id)
-        .filter((i) => cfg.get(i.chave)?.ativo !== false)
+        .filter((i) => SEMPRE_VISIVEIS.includes(i.chave) || cfg.get(i.chave)?.ativo !== false)
         .filter((i) => (i.aba ? liberadas === "todas" || liberadas.includes(i.aba) : papel !== "TECNICO"))
         .sort((a, b) => (cfg.get(a.chave)?.ordem ?? 1e6) - (cfg.get(b.chave)?.ordem ?? 1e6));
       return { ...s, itens };
@@ -122,6 +124,13 @@ export function Barra({ aba, papel, liberadas, eu, nomePapel, config, estado, mu
             </div>
           );
         })}
+        {personalizar && (
+          <button onClick={personalizar} title={mini ? "Personalizar menu" : undefined} aria-label={mini ? "Personalizar menu" : undefined}
+            className={`mt-3 flex h-10 w-full items-center rounded-lg text-[13px] text-gray-500 hover:bg-gray-50 ${mini ? "justify-center" : "gap-3 px-3 text-left"}`}>
+            <SlidersHorizontal size={17} strokeWidth={1.75} aria-hidden className="shrink-0" />
+            {!mini && "Personalizar menu"}
+          </button>
+        )}
       </nav>
 
       <div className="shrink-0 border-t border-line p-3">

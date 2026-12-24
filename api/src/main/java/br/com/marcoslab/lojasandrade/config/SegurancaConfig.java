@@ -46,7 +46,7 @@ public class SegurancaConfig {
                         .requestMatchers(HttpMethod.GET, "/api/publico/**", "/api/saude", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/publico/garantia", "/api/auth/login", "/api/auth/logout").permitAll()
                         // link do cliente: aprova ou recusa o orçamento pelo código secreto da OS (sem login)
-                        .requestMatchers(HttpMethod.POST, "/api/publico/os/*/decisao").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/publico/os/*/decisao", "/api/publico/proposta/*/decisao").permitAll()
                         // webhook da Meta: sem login, protegido pela assinatura do corpo
                         .requestMatchers("/api/whatsapp/webhook").permitAll()
                         // webhook da Evolution: sem login, protegido pelo token na URL
@@ -55,7 +55,7 @@ public class SegurancaConfig {
                         .requestMatchers("/api/whatsapp/**").hasRole("DONO")
                         // dono: dinheiro, equipe e configurações; atendente: balcão (venda, produtos, campanhas);
                         // técnico: só o que sobra (ordens, clientes, garantias, lembretes, leitura de categorias e da loja)
-                        .requestMatchers("/api/usuarios/**", "/api/financeiro/**").hasRole("DONO")
+                        .requestMatchers("/api/usuarios/**", "/api/financeiro/**", "/api/metas/**", "/api/notas/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/loja").hasRole("DONO")
                         // o que o agente consulta (unidades, vagas, preços, artigos, mídias): todos leem, só o dono escreve
                         .requestMatchers(HttpMethod.POST, "/api/unidades/**", "/api/precos/**", "/api/artigos/**", "/api/midias/**").hasRole("DONO")
@@ -72,7 +72,10 @@ public class SegurancaConfig {
                         .requestMatchers("/api/painel/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
-                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**", "/api/agendamentos/**").hasAnyRole("DONO", "ATENDENTE")
+                        .requestMatchers("/api/importar/**").hasRole("DONO")
+                        // cancelar venda mexe no caixa: só o dono
+                        .requestMatchers(HttpMethod.POST, "/api/vendas/*/cancelar").hasRole("DONO")
+                        .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**", "/api/agendamentos/**", "/api/propostas/**", "/api/contratos/**").hasAnyRole("DONO", "ATENDENTE")
                         // barra lateral: só o dono muda quais itens aparecem; o estado de cada usuário é dele
                         .requestMatchers(HttpMethod.PUT, "/api/ui/menu").hasRole("DONO")
                         // agente de atendimento: configuração, execuções e indicadores só do dono

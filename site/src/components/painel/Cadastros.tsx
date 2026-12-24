@@ -3,8 +3,8 @@
 import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl } from "@/lib/datas";
-import type { ArtigoLoja, EstoqueLinha, FinalidadeMidia, MidiaLoja, PrecoLoja, RegraVagaLoja, Servico, UnidadeLoja } from "@/lib/tipos";
-import { Aviso, Campo, Carregando, Painel, Titulo, inputCls, msgErro, useCarregar } from "./ui";
+import type { ArtigoLoja, FinalidadeMidia, MidiaLoja, PrecoLoja, RegraVagaLoja, UnidadeLoja } from "@/lib/tipos";
+import { Aviso, Campo, Carregando, Painel, inputCls, msgErro, useCarregar } from "./ui";
 
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const FINALIDADES: Record<FinalidadeMidia, string> = { PROVA_SOCIAL: "Avaliações (prova social)", FACHADA: "Fachada da loja", MAPA: "Mapa" };
@@ -86,7 +86,7 @@ function Horarios({ unidade }: { unidade: UnidadeLoja }) {
   );
 }
 
-function Lojas() {
+export function Lojas() {
   const carregar = useCallback(() => api.unidades(), []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const [nova, setNova] = useState(false);
@@ -112,7 +112,7 @@ function Lojas() {
 
 // ---------- Preços ----------
 
-function Precos() {
+export function Precos() {
   const carregar = useCallback(async () => ({ precos: await api.precos(), lojas: await api.unidades() }), []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const vazioP: PrecoLoja = { servico: "", modelo: "", unidadeId: null, valorMin: 0, valorMax: 0, observacao: null };
@@ -167,7 +167,7 @@ function Precos() {
 
 // ---------- Base técnica ----------
 
-function BaseTecnica() {
+export function BaseTecnica() {
   const carregar = useCallback(() => api.artigos(), []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const vazioA: ArtigoLoja = { tipoAparelho: "Celular", defeito: "", titulo: "", texto: "" };
@@ -213,7 +213,7 @@ function BaseTecnica() {
 
 // ---------- Mídias ----------
 
-function Midias() {
+export function Midias() {
   const carregar = useCallback(async () => ({ midias: await api.midiasLoja(), lojas: await api.unidades() }), []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const [m, setM] = useState<MidiaLoja>({ unidadeId: null, finalidade: "FACHADA", url: "", legenda: null });
@@ -261,151 +261,5 @@ function Midias() {
         <button className="btn btn-blue sm:col-span-2">Adicionar mídia</button>
       </form>
     </Painel>
-  );
-}
-
-// ---------- Estoque ----------
-
-function Estoque() {
-  const carregar = useCallback(async () => ({ produtos: await api.produtos(), lojas: await api.unidades(), linhas: await api.estoque() }), []);
-  const { dados, erro, recarregar } = useCarregar(carregar);
-  const [falha, setFalha] = useState("");
-  const [ok, setOk] = useState("");
-  if (!dados) return <Carregando erro={erro} />;
-  const quantidade = (produtoId: number, unidadeId: number) => dados.linhas.find((l: EstoqueLinha) => l.produtoId === produtoId && l.unidadeId === unidadeId)?.quantidade;
-  async function gravar(produtoId: number, unidadeId: number, texto: string) {
-    setFalha("");
-    setOk("");
-    const q = Number(texto);
-    if (texto.trim() === "" || !Number.isInteger(q) || q < 0) return setFalha("Informe uma quantidade inteira, a partir de 0.");
-    try {
-      await api.definirEstoque({ produtoId, unidadeId, quantidade: q });
-      setOk("Estoque salvo.");
-      recarregar();
-    } catch (x) {
-      setFalha(msgErro(x));
-    }
-  }
-  return (
-    <Painel titulo="Estoque por loja">
-      <p className="text-sm text-ink/70">A agente só diz que tem o produto se houver quantidade aqui. Produto sem número conta como “sem estoque confirmado”: ela chama alguém da equipe para confirmar.</p>
-      <Aviso texto={falha} />
-      <Aviso tipo="ok" texto={ok} />
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[480px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-line">
-              <th className="py-2 pr-3">Produto</th>
-              {dados.lojas.map((l) => <th key={l.id} className="py-2 pr-3">{l.nome}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {dados.produtos.map((p) => (
-              <tr key={p.id} className="border-b border-line/60">
-                <td className="py-2 pr-3 font-bold">{p.nome}</td>
-                {dados.lojas.map((l) => (
-                  <td key={l.id} className="py-1 pr-3">
-                    <input
-                      aria-label={`Estoque de ${p.nome} em ${l.nome}`}
-                      className="min-h-11 w-24 rounded-xl border border-line bg-white px-3"
-                      type="number"
-                      min={0}
-                      defaultValue={quantidade(p.id, l.id!) ?? ""}
-                      placeholder="—"
-                      onBlur={(e) => {
-                        const atual = quantidade(p.id, l.id!);
-                        if (e.target.value !== String(atual ?? "")) void gravar(p.id, l.id!, e.target.value);
-                      }}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {dados.lojas.length === 0 && <p className="text-sm text-ink/70">Cadastre as lojas primeiro.</p>}
-    </Painel>
-  );
-}
-
-const SERVICO_VAZIO: Servico = { nome: "", preco: 0, prazoDias: 1, garantiaDias: 90, ativo: true };
-
-/** Mão de obra usada nos orçamentos das OS (spec 006). */
-function Servicos() {
-  const carregar = useCallback(() => api.servicos(), []);
-  const { dados, erro, recarregar } = useCarregar(carregar);
-  const [s, setS] = useState<Servico>(SERVICO_VAZIO);
-  const [falha, setFalha] = useState("");
-  if (!dados) return <Carregando erro={erro} />;
-  async function salvar(e: React.FormEvent) {
-    e.preventDefault();
-    setFalha("");
-    try {
-      await api.salvarServico({ ...s, nome: s.nome.trim() });
-      setS(SERVICO_VAZIO);
-      recarregar();
-    } catch (x) {
-      setFalha(msgErro(x));
-    }
-  }
-  return (
-    <Painel titulo="Serviços (mão de obra)">
-      <p className="text-sm text-ink/70">Usados nas opções do orçamento da OS, junto com as peças do estoque. Prazo e garantia são o padrão sugerido.</p>
-      <ul className="grid gap-1 text-sm">
-        {dados.map((x) => (
-          <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-black/5 px-3 py-1.5">
-            <span className={x.ativo ? "" : "text-ink/50 line-through"}>
-              <b>{x.nome}</b> · {brl(x.preco)} · prazo {x.prazoDias} dia(s) · garantia {x.garantiaDias} dias
-            </span>
-            <button className="font-bold underline" onClick={() => setS(x)}>editar</button>
-          </li>
-        ))}
-        {dados.length === 0 && <li className="text-ink/70">Nenhum serviço cadastrado.</li>}
-      </ul>
-      <form onSubmit={salvar} className="grid gap-2 sm:grid-cols-4">
-        <Campo rotulo="Serviço"><input className={inputCls} value={s.nome} onChange={(e) => setS({ ...s, nome: e.target.value })} placeholder="Troca de tela" maxLength={120} required /></Campo>
-        <Campo rotulo="Preço (R$)"><input className={inputCls} type="number" min={0} step="0.01" value={s.preco} onChange={(e) => setS({ ...s, preco: Number(e.target.value) })} required /></Campo>
-        <Campo rotulo="Prazo (dias)"><input className={inputCls} type="number" min={0} value={s.prazoDias} onChange={(e) => setS({ ...s, prazoDias: Number(e.target.value) })} /></Campo>
-        <Campo rotulo="Garantia (dias)"><input className={inputCls} type="number" min={0} value={s.garantiaDias} onChange={(e) => setS({ ...s, garantiaDias: Number(e.target.value) })} /></Campo>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-bold sm:col-span-4">
-          <input type="checkbox" className="size-5" checked={s.ativo} onChange={(e) => setS({ ...s, ativo: e.target.checked })} /> Ativo (aparece no orçamento)
-        </label>
-        <div className="sm:col-span-4"><Aviso texto={falha} /></div>
-        <button className="btn btn-blue sm:col-span-4">{s.id ? "Salvar alteração" : "Adicionar serviço"}</button>
-      </form>
-    </Painel>
-  );
-}
-
-const SECOES = [
-  { id: "lojas", nome: "Lojas e horários" },
-  { id: "precos", nome: "Preços" },
-  { id: "servicos", nome: "Serviços" },
-  { id: "base", nome: "Base técnica" },
-  { id: "midias", nome: "Mídias" },
-  { id: "estoque", nome: "Estoque" },
-] as const;
-
-/** Tudo que a agente consulta para nunca inventar nada. Só o dono. */
-export function Cadastros() {
-  const [secao, setSecao] = useState<(typeof SECOES)[number]["id"]>("lojas");
-  return (
-    <div className="grid gap-4">
-      <Titulo sub="O que a agente consulta antes de responder">Cadastros do atendimento</Titulo>
-      <nav aria-label="Seções dos cadastros" className="flex flex-wrap gap-2">
-        {SECOES.map((s) => (
-          <button key={s.id} onClick={() => setSecao(s.id)} aria-current={secao === s.id ? "page" : undefined} className={`min-h-11 rounded-full border-2 px-4 text-sm font-bold ${secao === s.id ? "border-brand bg-sky" : "border-line bg-white"}`}>
-            {s.nome}
-          </button>
-        ))}
-      </nav>
-      {secao === "lojas" && <Lojas />}
-      {secao === "precos" && <Precos />}
-      {secao === "servicos" && <Servicos />}
-      {secao === "base" && <BaseTecnica />}
-      {secao === "midias" && <Midias />}
-      {secao === "estoque" && <Estoque />}
-    </div>
   );
 }

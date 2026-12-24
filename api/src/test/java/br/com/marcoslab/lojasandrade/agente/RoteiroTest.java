@@ -28,7 +28,6 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -158,14 +157,26 @@ class RoteiroTest {
         final List<String> textos = new ArrayList<>();
         Decisao ultima;
 
+        /** Nome do perfil do WhatsApp; null = perfil sem nome (a agente pergunta). */
+        String perfil = "Maria Teste";
+
         Sim(Fake f, Config cfg) {
             this.f = f;
             this.cfg = cfg;
         }
 
+        Sim semNomeNoPerfil() {
+            perfil = null;
+            return this;
+        }
+
         Decisao diz(String msg) {
+            if (e.nome == null && !e.saudou) {
+                e.nome = Roteiro.primeiroNome(perfil);
+                e.apresentou = e.nome != null;
+            }
             List<String> lojas = f.unidades().stream().map(UnidadeInfo::nome).toList();
-            var x = llm.extrair(new PedidoExtracao(msg, e.passo.name(), lojas, e.horarios, List.of())).extracao();
+            var x = llm.extrair(new PedidoExtracao(msg, Roteiro.passoParaIa(e), lojas, e.horarios, List.of())).extracao();
             ultima = Roteiro.decidir(e, x, "5589999990000", cfg, f);
             ultima.saidas().stream().filter(s -> !s.ehImagem()).forEach(s -> textos.add(s.texto()));
             return ultima;
@@ -194,8 +205,7 @@ class RoteiroTest {
             diz("a primeira");
             diz("tem uma linha na tela");
             diz("sim, faz sentido");
-            diz("Maria");
-            assertEquals(Passo.HORARIOS, e.passo);
+            assertEquals(Passo.HORARIOS, e.passo, "o nome veio do perfil: vai direto aos horários");
             return this;
         }
     }
@@ -225,11 +235,8 @@ class RoteiroTest {
         assertFalse(s.texto().contains("R$"), "não fala preço antes do aceite");
 
         s.diz("faz sentido sim");
-        assertEquals(Passo.RESERVA_NOME, s.e.passo);
-        assertTrue(s.texto().toLowerCase().contains("nome"));
-
-        s.diz("Maria");
-        assertEquals(Passo.HORARIOS, s.e.passo);
+        assertEquals(Passo.HORARIOS, s.e.passo, "o nome veio do perfil do WhatsApp: não pergunta de novo");
+        assertTrue(s.texto().contains("Maria, na "), s.texto());
         assertTrue(s.texto().contains("22/12") && s.texto().contains("10:00") && s.texto().contains("11:00"));
 
         Decisao d = s.diz("o segundo");
@@ -285,7 +292,7 @@ class RoteiroTest {
         c.diz("meu Moto G54 não carrega");
         assertEquals("não carrega", c.e.defeito);
         c.diz("1");
-        assertTrue(c.texto().contains("sinal"));
+        assertTrue(c.texto().contains("mexer no cabo") && c.texto().contains("outro carregador"), "carga tem pergunta própria: o celular liga");
     }
 
     // ---------- preço ----------
@@ -354,6 +361,43 @@ class RoteiroTest {
         assertTrue(s.texto().contains("não tenho confirmado"));
     }
 
+    @Test
+    void produtoSemEstoqueControladoEOferecidoSemAfirmarQueTem() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("PELÍCULA 3D VIDRO", new BigDecimal("15.00"), null));
+        s.diz("tem película pro iPhone 15?");
+        assertTrue(s.texto().contains("PELÍCULA 3D VIDRO") && s.texto().contains("15,00"));
+        assertTrue(s.texto().contains("disponibilidade"));
+        assertFalse(s.texto().contains("Temos sim"));
+    }
+
+    @Test
+    void recomecaSoDepoisDe12Horas() {
+        LocalDateTime ontem = LocalDateTime.of(2026, 12, 22, 13, 0);
+        assertFalse(Roteiro.deveRecomecar(ontem, ontem.plusHours(11).plusMinutes(59)));
+        assertTrue(Roteiro.deveRecomecar(ontem, ontem.plusHours(12)));
+        assertTrue(Roteiro.deveRecomecar(ontem, ontem.plusDays(1)));
+    }
+
+    @Test
+    void atendimentoNovoEsqueceOPassoMasGuardaClienteEAgendamento() {
+        Estado velho = new Estado();
+        velho.passo = Passo.NECESSIDADE;
+        velho.defeito = "tela quebrada";
+        velho.saudou = true;
+        velho.nome = "Ana";
+        velho.unidadeId = 1L;
+        velho.agendamentoId = 7L;
+        velho.produtosOferecidos = List.of("Película");
+        Estado e = Roteiro.recomecar(velho);
+        assertEquals(Passo.ABORDAGEM, e.passo);
+        assertEquals(null, e.defeito);
+        assertFalse(e.saudou, "cumprimenta de novo");
+        assertTrue(e.produtosOferecidos.isEmpty());
+        assertEquals("Ana", e.nome);
+        assertEquals(7L, e.agendamentoId);
+    }
+
     // ---------- comportamento do cliente ----------
 
     @Test
@@ -376,7 +420,7 @@ class RoteiroTest {
         s.diz("tela está preta");
         s.diz("sim, quero");
         assertEquals(Passo.HORARIOS, s.e.passo, "o nome já era conhecido: vai direto aos horários");
-        assertTrue(s.texto().contains("Prazer, Ana"));
+        assertTrue(s.texto().contains("Ana, na "), s.texto());
     }
 
     @Test
@@ -417,9 +461,8 @@ class RoteiroTest {
         s.diz("meu celular não liga");
         s.diz("1");
         s.diz("não acende");
-        s.diz("sim");
-        Decisao d = s.diz("Pedro");
-        assertEquals("sem vagas livres para agendar", d.handoff());
+        Decisao d = s.diz("sim");
+        assertEquals("sem vagas livres para agendar", d.handoff(), "o nome veio do perfil: já tenta os horários");
         assertTrue(s.f.agendados.isEmpty());
     }
 
@@ -434,11 +477,29 @@ class RoteiroTest {
     }
 
     @Test
-    void mensagensSemSentidoEsgotamAsTentativasEPassamParaAEquipe() {
+    void duasMensagensSeguidasSemEntenderPassamParaAEquipe() {
         Sim s = nova();
-        Decisao d = null;
-        for (int i = 0; i < 4; i++) d = s.diz("...");
-        assertNotNull(d.handoff());
+        assertNull(s.diz("oi").handoff(), "o primeiro oi é cumprimento, não falha");
+        assertNull(s.diz("...").handoff(), "a primeira sem entender pergunta de novo");
+        Decisao d = s.diz("???");
+        assertEquals("duas mensagens seguidas sem entender", d.handoff());
+        assertTrue(s.texto().contains("equipe"));
+    }
+
+    @Test
+    void entenderAlgoZeraAContagem() {
+        Sim s = nova();
+        s.diz("oi");
+        s.diz("...");
+        assertNull(s.diz("minha tela quebrou").handoff());
+        assertNull(s.diz("...").handoff(), "a contagem recomeça depois de uma mensagem entendida");
+    }
+
+    @Test
+    void agradecerDepoisDeAgendarNaoChamaAEquipe() {
+        Sim s = nova().agendada();
+        assertNull(s.diz("ok").handoff());
+        assertNull(s.diz("valeu").handoff());
     }
 
     @Test
@@ -557,10 +618,205 @@ class RoteiroTest {
     // ---------- tom e identificação ----------
 
     @Test
+    void soOiCumprimentaPelaHoraEPerguntaEmAberto() {
+        Sim s = nova().semNomeNoPerfil();
+        s.diz("Bom dia");
+        assertTrue(s.texto().contains(Roteiro.cumprimento(s.f.agora())) && s.texto().contains("Oie"));
+        assertTrue(s.texto().contains("Com quem eu falo"), "no primeiro oi pergunta o nome");
+        assertFalse(s.texto().contains("aparelho"), "não supõe que é conserto");
+        s.diz("Carla");
+        assertEquals("Carla", s.e.nome);
+        assertTrue(s.texto().contains("Prazer, Carla") && s.texto().contains("Em que podemos te ajudar"), s.texto());
+        s.diz("minha tela quebrou, é um iPhone 13");
+        assertTrue(s.texto().toLowerCase().contains("iphone 13") && s.texto().contains("tela"), s.texto());
+        assertFalse(s.texto().contains("Oie"), "cumprimenta uma vez só");
+    }
+
+    @Test
+    void nomeJuntoComOPedidoSegueOAtendimentoENaoPedeONomeDeNovo() {
+        Sim s = nova().semNomeNoPerfil();
+        s.diz("oi");
+        s.diz("meu nome é Carla, quebrei a tela do meu iPhone 11");
+        assertTrue(s.texto().contains("Prazer, Carla") && s.texto().toLowerCase().contains("iphone 11"), s.texto());
+        s.diz("a primeira");
+        s.diz("tem uma linha na tela");
+        s.diz("sim, faz sentido");
+        assertFalse(s.texto().contains("qual é o seu nome") || s.texto().contains("Qual é o seu nome"), "já sabe o nome");
+        assertTrue(s.texto().contains("Carla, na ") && !s.texto().contains("Prazer"), "oferece os horários sem repetir o prazer: " + s.texto());
+    }
+
+    @Test
+    void obrigadoSeDespedeSemVoltarAoRoteiro() {
+        Sim s = nova();
+        s.diz("meu iPhone 12 não liga mais");
+        Decisao d = s.diz("obrigado");
+        assertTrue(s.texto().contains("Por nada"), s.texto());
+        assertFalse(s.texto().contains("diagnóstico") || s.texto().contains("?"), "não puxa o roteiro de volta");
+        assertNull(d.handoff());
+        assertEquals(Passo.HUMANO, s.e.passo, "não fica esperando resposta: sem reengajamento");
+
+        Sim ag = nova().agendada();
+        ag.diz("valeu");
+        assertTrue(ag.texto().contains("Por nada") && ag.texto().contains("10:00"), "lembra o horário marcado: " + ag.texto());
+    }
+
+    @Test
+    void enderecoRespondeSoOEnderecoEPerguntaEmAberto() {
+        Sim s = nova();
+        s.diz("onde fica a loja?");
+        assertFalse(s.texto().contains("Funcionamos"), "endereço não repete o horário: " + s.texto());
+        assertTrue(s.texto().contains("Em que mais podemos te ajudar"), s.texto());
+    }
+
+    @Test
+    void aceitarAOfertaReservaEOMaisBaratoEscolheOMenorPreco() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("Capinha couro", new BigDecimal("55.00"), null), new ProdutoInfo("Capinha semi case", new BigDecimal("20.00"), null));
+        s.diz("tem capinha?");
+        // a IA de verdade lê "pode separar a mais barata" como PRODUTO + aceitou: a resposta é à oferta, não uma busca nova
+        Decisao d = Roteiro.decidir(s.e, new Llm.Extracao(Llm.Intencao.PRODUTO, null, null, null, null, null, true, null, "capinha mais barata", null),
+                "5589999990000", s.cfg, s.f);
+        assertEquals("separar para retirada: Capinha semi case", d.handoff());
+        assertTrue(d.saidas().get(d.saidas().size() - 1).texto().contains("Capinha semi case"));
+        assertTrue(s.e.produtosOferecidos.isEmpty());
+
+        // a IA já devolve o nome do escolhido ("Capinha semi case"): vale esse
+        assertEquals("CAPINHA SEMI CASE", Roteiro.qualOferecido("Capinha semi case", List.of("CAPINHA CARTEIRA", "CAPINHA EM COURO", "CAPINHA SEMI CASE")));
+        assertNull(Roteiro.qualOferecido("capinha", List.of("CAPINHA CARTEIRA", "CAPINHA EM COURO")), "nome genérico não escolhe nenhuma");
+    }
+
+    @Test
+    void perfilComNomeCumprimentaPeloNomeSemPerguntar() {
+        Sim s = nova();
+        s.diz("oi");
+        assertTrue(s.texto().contains("Oie, Maria! " + Roteiro.cumprimento(s.f.agora()).replace("!", ",")), s.texto());
+        assertFalse(s.texto().contains("Com quem eu falo"));
+        assertTrue(s.texto().contains("Em que podemos te ajudar"));
+    }
+
+    @Test
+    void semNomeEContandoOProblemaPerguntaONomeAntesESegueDeOndeParou() {
+        Sim s = nova().semNomeNoPerfil();
+        s.diz("quebrei a tela do meu iPhone 11");
+        assertTrue(s.texto().contains("com quem eu falo"), s.texto());
+        assertFalse(s.texto().toLowerCase().contains("iphone 11"), "ainda não seguiu o atendimento");
+        s.diz("Carla");
+        assertEquals("Carla", s.e.nome);
+        assertTrue(s.texto().contains("Prazer, Carla") && s.texto().toLowerCase().contains("iphone 11"), "segue com o que ele já tinha contado: " + s.texto());
+    }
+
+    @Test
+    void semNomePedindoProdutoRespondeDireto() {
+        Sim s = nova().semNomeNoPerfil();
+        s.f.produtos = List.of(new ProdutoInfo("Película 3D", new BigDecimal("15.00"), null));
+        s.diz("tem película pro iPhone 15?");
+        assertTrue(s.texto().contains("Película 3D") && !s.texto().contains("com quem eu falo"), "não atrasa a venda: " + s.texto());
+    }
+
+    @Test
+    void primeiroNomeDoPerfilSoQuandoPareceNomeDePessoa() {
+        assertEquals("Renê", Roteiro.primeiroNome("Renê Filho"));
+        assertEquals("Carla", Roteiro.primeiroNome("carla"));
+        assertNull(Roteiro.primeiroNome("UseDonaAnna"), "nome de marca colado");
+        assertNull(Roteiro.primeiroNome("Cell Center"));
+        assertNull(Roteiro.primeiroNome("💕✨"));
+        assertNull(Roteiro.primeiroNome("5589999990000"));
+        assertNull(Roteiro.primeiroNome(null));
+    }
+
+    @Test
+    void perguntaDeTelaDeReposicaoEhConsertoENaoProdutoDoCatalogo() {
+        Sim s = nova();
+        s.f.produtos = List.of(new ProdutoInfo("SMARTWATCH S11 PRO +TELA AMOLED", new BigDecimal("320.00"), null));
+        s.diz("a tela do meu iPhone 16 Pro Max quebrou");
+        Decisao d = Roteiro.decidir(s.e, new Llm.Extracao(Llm.Intencao.PRODUTO, "celular", "iPhone 16 Pro Max", "tela preta", null, null, null, null, "tela", null),
+                "5589999990000", s.cfg, s.f);
+        String t = d.saidas().stream().map(Roteiro.Saida::texto).filter(java.util.Objects::nonNull).collect(Collectors.joining("\n"));
+        assertFalse(t.contains("SMARTWATCH"), "não oferece relógio para quem pergunta da tela: " + t);
+        assertTrue(t.contains("original") && t.contains("compatível") && t.contains("avaliação"), t);
+        assertFalse(t.contains("R$"), "valor da peça só na avaliação");
+    }
+
+    @Test
+    void pecaDeConsertoXAcessorio() {
+        assertTrue(Roteiro.ehPecaDeConserto("tela"));
+        assertTrue(Roteiro.ehPecaDeConserto("tela original do iPhone 12"));
+        assertTrue(Roteiro.ehPecaDeConserto("bateria pro moto g54"));
+        assertFalse(Roteiro.ehPecaDeConserto("película de tela"), "película é acessório");
+        assertFalse(Roteiro.ehPecaDeConserto("carregador 20w"));
+        assertFalse(Roteiro.ehPecaDeConserto(null));
+    }
+
+    @Test
+    void nomeComMaiusculasCertas() {
+        assertEquals("Ana Karine", Roteiro.nomeBonito("Ana karine"));
+        assertEquals("Maria das Dores", Roteiro.nomeBonito("MARIA DAS DORES"));
+        assertEquals("José", Roteiro.nomeBonito(" josé "));
+    }
+
+    static Llm.Extracao extracao(Llm.Intencao i, String modelo, String defeito, String produto) {
+        return new Llm.Extracao(i, modelo == null ? null : "celular", modelo, defeito, null, null, null, null, produto, null);
+    }
+
+    static String textos(Decisao d) {
+        return d.saidas().stream().map(Roteiro.Saida::texto).filter(java.util.Objects::nonNull).collect(Collectors.joining("\n"));
+    }
+
+    @Test
+    void cumprimentoEhFixoParaAIaNaoTrocarPorTudoBem() {
+        Sim s = nova();
+        Decisao d = s.diz("oi");
+        assertFalse(d.saidas().get(0).reescrever(), "a IA não reescreve o cumprimento");
+        assertTrue(d.saidas().get(0).texto().contains("assistente da Lojas Andrade"));
+    }
+
+    @Test
+    void tudoBemEnquantoEsperaONomeRespondeEContinuaEsperando() {
+        Sim s = nova().semNomeNoPerfil();
+        s.diz("quebrei a tela do meu iPhone 11");
+        s.diz("tudo bem sim e você?");
+        assertTrue(s.texto().contains("Tudo ótimo") && s.texto().contains("qual é o seu nome"), s.texto());
+        assertTrue(s.e.pediuNome, "continua esperando o nome");
+        s.diz("Ana karine");
+        assertEquals("Ana Karine", s.e.nome);
+        assertTrue(s.texto().contains("Prazer, Ana Karine"), s.texto());
+    }
+
+    @Test
+    void perguntaDaPecaFeitaAntesDoNomeEhRespondidaDepoisDoNome() {
+        Sim s = nova().semNomeNoPerfil();
+        Decisao d = Roteiro.decidir(s.e, extracao(Llm.Intencao.PRECO, "iPhone 16 Pro Max", "tela queimada", "tela similar e original"), "5589999990000", s.cfg, s.f);
+        assertTrue(textos(d).contains("com quem eu falo"), textos(d));
+        s.diz("Ana");
+        assertTrue(s.texto().contains("Prazer, Ana") && s.texto().contains("original") && s.texto().contains("compatível"), s.texto());
+    }
+
+    @Test
+    void defeitoJaDetalhadoPulaAPerguntaDeTriagem() {
+        Sim s = nova();
+        s.diz("oi");
+        Roteiro.decidir(s.e, extracao(Llm.Intencao.ATENDIMENTO, "iPhone 13", "tela queimada, toda preta", null), "5589999990000", s.cfg, s.f);
+        s.diz("1"); // escolhe a loja (o cenário de teste tem duas)
+        assertFalse(s.texto().contains("mancha"), "já disse que está preta: " + s.texto());
+        assertTrue(s.texto().contains("diagnóstico gratuito"), s.texto());
+        assertTrue(Roteiro.defeitoJaDetalhado("não aparece nada"));
+        assertFalse(Roteiro.defeitoJaDetalhado("tela quebrada"), "só quebrada: ainda pergunta se tem imagem e toque");
+        assertFalse(Roteiro.defeitoJaDetalhado("não liga"), "não liga: ainda pergunta se dá algum sinal");
+    }
+
+    @Test
+    void cumprimentoPelaHora() {
+        assertEquals("Bom dia!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 8, 0)));
+        assertEquals("Boa tarde!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 12, 0)));
+        assertEquals("Boa noite!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 19, 30)));
+        assertEquals("Boa noite!", Roteiro.cumprimento(LocalDateTime.of(2026, 12, 23, 2, 0)));
+    }
+
+    @Test
     void saudacaoRespeitaNomeEAvisoDeAssistenteVirtual() {
         Sim lia = new Sim(new Fake(), new Config("Lia", true, false));
         lia.diz("oi, meu celular não liga");
-        assertTrue(lia.textos.get(0).contains("Aqui é a Lia, da Lojas Andrade") && lia.textos.get(0).contains("assistente virtual"));
+        assertTrue(lia.textos.get(0).contains("aqui é a Lia, da Lojas Andrade") && lia.textos.get(0).contains("assistente virtual"));
 
         Sim sem = new Sim(new Fake(), new Config("Lia", false, false));
         sem.diz("oi, meu celular não liga");

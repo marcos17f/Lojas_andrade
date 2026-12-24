@@ -30,6 +30,8 @@ public class WebhookService {
 
     /** Prefixo do endereço de mídia ainda não baixada: wa:media:{id}. O processador de mídia (E8) resolve. */
     public static final String PREFIXO_MIDIA = "wa:media:";
+    /** Foto ou áudio da Evolution: o arquivo é baixado sob demanda pelo id da mensagem. */
+    public static final String PREFIXO_MIDIA_EVOLUTION = "evo:media:";
 
     private final CrmService crm;
     private final ObjectMapper json;
@@ -116,7 +118,7 @@ public class WebhookService {
 
     /**
      * Evento da Evolution: só messages.upsert de cliente em conversa individual vira mensagem. Devolve se era nova.
-     * shortcut: mídia chega só com tipo e legenda (sem arquivo), então a agente não lê foto nem áudio; ligar o base64 do webhook se precisar.
+     * Foto e áudio chegam sem o arquivo: guarda o id e a agente baixa pela Evolution quando for ler ({@link MidiaDoWhatsApp}).
      */
     public boolean processarEvolution(byte[] corpo) {
         JsonNode raiz = ler(corpo);
@@ -142,8 +144,9 @@ public class WebhookService {
             default -> texto = "[tipo de mensagem não suportado]";
         }
         String contexto = d.path("contextInfo").path("stanzaId").asText(null);
+        String midia = (tipo == Tipo.IMAGEM || tipo == Tipo.AUDIO) && !key.path("id").asText("").isBlank() ? PREFIXO_MIDIA_EVOLUTION + key.path("id").asText() : null;
         return salvar(new Entrada(jid.substring(0, jid.indexOf('@')), d.path("pushName").asText(null), key.path("id").asText(null),
-                tipo, texto, null, contexto, null));
+                tipo, texto, midia, contexto, null));
     }
 
     private JsonNode ler(byte[] corpo) {

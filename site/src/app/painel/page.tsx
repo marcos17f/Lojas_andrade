@@ -8,7 +8,6 @@ import { Barra } from "@/components/painel/Barra";
 import { Ajuda } from "@/components/painel/Ajuda";
 import { MarcaMarcosLab } from "@/components/painel/MarcaMarcosLab";
 import { Topo, useTemaPainel } from "@/components/painel/Topo";
-import { Cadastros } from "@/components/painel/Cadastros";
 import { Chat } from "@/components/painel/Chat";
 import { Leads } from "@/components/painel/Leads";
 import { ConexaoWhatsapp } from "@/components/painel/ConexaoWhatsapp";
@@ -18,10 +17,22 @@ import { Configuracoes } from "@/components/painel/Configuracoes";
 import { Equipe, NOME_PAPEL } from "@/components/painel/Equipe";
 import { Financeiro } from "@/components/painel/Financeiro";
 import { Inicio } from "@/components/painel/Inicio";
-import { Lembretes } from "@/components/painel/Lembretes";
+import { Tarefas } from "@/components/painel/Tarefas";
 import { Ordens } from "@/components/painel/Ordens";
 import { Produtos } from "@/components/painel/Produtos";
-import { VendaRapida } from "@/components/painel/VendaRapida";
+import { Pedidos } from "@/components/painel/Pedidos";
+import { Relatorios } from "@/components/painel/Relatorios";
+import { Suporte } from "@/components/painel/Suporte";
+import { Producao } from "@/components/painel/Producao";
+import { Central } from "@/components/painel/Central";
+import { PersonalizarMenu } from "@/components/painel/PersonalizarMenu";
+import { Metas } from "@/components/painel/Metas";
+import { MinhaConta, type SecaoConta } from "@/components/painel/MinhaConta";
+import { Propostas } from "@/components/painel/Propostas";
+import { Contratos } from "@/components/painel/Contratos";
+import { Notas } from "@/components/painel/Notas";
+import { ChatEquipe } from "@/components/painel/ChatEquipe";
+import { Estoque } from "@/components/painel/Estoque";
 import { Aviso, Campo, inputCls, msgErro } from "@/components/painel/ui";
 import { dados as api } from "@/lib/dados";
 import type { ConfigItem, EstadoUi } from "@/lib/menu";
@@ -30,8 +41,8 @@ import type { Papel, Usuario } from "@/lib/tipos";
 // Dono vê tudo; técnico fica na bancada; atendente cuida do balcão e do atendimento e não vê dinheiro nem equipe
 const PERMITIDAS: Record<Papel, string[] | "todas"> = {
   DONO: "todas",
-  TECNICO: ["ordens", "clientes", "lembretes"],
-  ATENDENTE: ["ordens", "chat", "leads", "atendimentos", "venda", "clientes", "produtos", "lembretes", "campanhas"],
+  TECNICO: ["ordens", "producao", "clientes", "lembretes", "chatEquipe", "suporte"],
+  ATENDENTE: ["ordens", "producao", "chat", "leads", "atendimentos", "venda", "clientes", "produtos", "estoque", "lembretes", "campanhas", "propostas", "contratos", "chatEquipe", "suporte"],
 };
 const ABA_INICIAL: Record<Papel, string> = { DONO: "inicio", ATENDENTE: "atendimentos", TECNICO: "ordens" };
 const PERFIS_DEMO: { login: string; rotulo: string }[] = [
@@ -234,6 +245,7 @@ export default function PaginaPainel() {
   const tema = useTemaPainel();
   const [estado, setEstado] = useState<EstadoUi>({});
   const [config, setConfig] = useState<ConfigItem[]>([]);
+  const [personalizando, setPersonalizando] = useState(false);
   // celular: o menu vira gaveta por cima da tela
   const [gaveta, setGaveta] = useState(false);
 
@@ -285,7 +297,8 @@ export default function PaginaPainel() {
 
   const papel = eu.papel;
   const liberadas = PERMITIDAS[papel];
-  const pode = (id: string) => liberadas === "todas" || liberadas.includes(id);
+  // "conta" (Minha conta, notificações, idioma) vale para todos os perfis
+  const pode = (id: string) => id.startsWith("conta") || liberadas === "todas" || liberadas.includes(id);
   // se o perfil trocou e a aba atual deixou de valer, volta para a inicial do perfil
   const aba = escolhida && pode(escolhida) ? escolhida : ABA_INICIAL[papel];
   const sair = () => {
@@ -318,6 +331,7 @@ export default function PaginaPainel() {
         sair={sair}
         gaveta={gaveta}
         fecharGaveta={() => setGaveta(false)}
+        personalizar={papel === "DONO" ? () => { setPersonalizando(true); setGaveta(false); } : undefined}
         demo={
           api.modoDemo
             ? {
@@ -333,23 +347,35 @@ export default function PaginaPainel() {
 
       <div className="flex min-w-0 flex-1 flex-col">
       <Topo eu={eu} nomePapel={NOME_PAPEL[papel]} liberadas={liberadas} irPara={setAba} sair={sair} escuro={tema.escuro} alternarTema={tema.alternar} />
-      <main className="min-w-0 flex-1 p-4 pb-16 sm:p-6">
+      <main className="min-w-0 flex-1 p-4 pb-32 sm:p-6 sm:pb-32">
         {aba === "inicio" && <Inicio irPara={setAba} />}
-        {aba === "venda" && <VendaRapida />}
+        {aba === "venda" && <Pedidos dono={papel === "DONO"} />}
         {aba === "ordens" && <Ordens />}
         {aba === "atendimentos" && <Kanban />}
-        {aba === "chat" && <Chat />}
+        {aba === "chat" && <Chat eu={eu} />}
         {aba === "leads" && <Leads />}
         {aba === "whatsapp" && <ConexaoWhatsapp />}
         {aba === "agente" && <AgenteIA />}
-        {aba === "cadastros" && <Cadastros />}
-        {aba === "clientes" && <Clientes />}
-        {aba === "produtos" && <Produtos />}
-        {aba === "lembretes" && <Lembretes />}
+        {aba === "cadastros" && <Configuracoes inicial="lojas" />}
+        {aba === "clientes" && <Clientes dono={papel === "DONO"} />}
+        {aba === "produtos" && <Produtos dono={papel === "DONO"} />}
+        {aba === "estoque" && <Estoque irPara={setAba} />}
+        {aba === "lembretes" && <Tarefas />}
         {aba === "campanhas" && <Campanhas />}
         {aba === "financeiro" && <Financeiro />}
         {aba === "equipe" && <Equipe />}
         {aba === "config" && <Configuracoes />}
+        {aba === "relatorios" && <Relatorios />}
+        {aba === "suporte" && <Suporte irPara={setAba} />}
+        {aba === "producao" && <Producao />}
+        {aba === "central" && <Central />}
+        {aba === "metas" && <Metas />}
+        {aba.startsWith("conta") && <MinhaConta eu={eu!} onAtualizar={setEu} nomePapel={NOME_PAPEL[papel]} inicial={(aba.split(":")[1] as SecaoConta | undefined) ?? "conta"} />}
+        {personalizando && <PersonalizarMenu config={config} fechar={() => setPersonalizando(false)} salvo={setConfig} />}
+        {aba === "propostas" && <Propostas />}
+        {aba === "contratos" && <Contratos />}
+        {aba === "notas" && <Notas />}
+        {aba === "chatEquipe" && <ChatEquipe eu={eu?.login ?? ""} />}
       </main>
       <Ajuda aba={aba} />
       </div>

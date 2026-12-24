@@ -25,6 +25,10 @@ public class Sessao {
     @Column(name = "criada_em", nullable = false)
     private LocalDateTime criadaEm;
 
+    /** "Chrome no Windows": para a pessoa reconhecer o aparelho em Minha conta. */
+    @Column(length = 80)
+    private String aparelho;
+
     public Sessao() {
     }
 
@@ -39,4 +43,6 @@ public class Sessao {
     public String getLogin() { return login; }
     public LocalDateTime getExpiraEm() { return expiraEm; }
     public LocalDateTime getCriadaEm() { return criadaEm; }
+    public String getAparelho() { return aparelho; }
+    public void setAparelho(String v) { aparelho = v; }
 }

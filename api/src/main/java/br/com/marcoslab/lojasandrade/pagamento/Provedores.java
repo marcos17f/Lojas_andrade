@@ -83,6 +83,7 @@ public final class Provedores {
         }
 
         public Long getId() { return id; }
+        public Long getOrdemId() { return ordemId; }
         public String getProvedor() { return provedor; }
         public String getUrl() { return url; }
         public BigDecimal getValor() { return valor; }
@@ -117,6 +118,7 @@ public final class Provedores {
         }
 
         public Long getId() { return id; }
+        public Long getOrdemId() { return ordemId; }
         public String getProvedor() { return provedor; }
         public String getNumero() { return numero; }
         public String getSituacao() { return situacao; }
@@ -129,5 +131,7 @@ public final class Provedores {
 
     public interface NotaRepository extends JpaRepository<NotaServico, Long> {
         List<NotaServico> findByOrdemIdOrderByIdDesc(Long ordemId);
+
+        List<NotaServico> findByOrdemIdIn(java.util.Collection<Long> ordemIds);
     }
 }

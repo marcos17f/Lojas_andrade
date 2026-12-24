@@ -6,16 +6,37 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/saude
     plan: free
+    # mesma região do banco (Neon AWS US East 2, Ohio)
+    region: ohio
     envVars:
+      # banco
       - key: DB_URL
         sync: false
       - key: DB_USER
         sync: false
       - key: DB_PASSWORD
         sync: false
+      # acesso do dono ao painel; PAINEL_SENHA no formato {bcrypt}<hash>
       - key: PAINEL_USUARIO
         sync: false
       - key: PAINEL_SENHA
         sync: false
+      # endereço do painel na Vercel (links de recibo, proposta e OS; CORS)
+      - key: SITE_URL
+        sync: false
       - key: CORS_ORIGENS
+        sync: false
+      # WhatsApp pela Evolution
+      - key: EVOLUTION_URL
+        sync: false
+      - key: EVOLUTION_API_KEY
+        sync: false
+      - key: EVOLUTION_INSTANCIA
+        sync: false
+      - key: EVOLUTION_WEBHOOK_TOKEN
+        sync: false
+      # agente de IA
+      - key: AGENTE_PROVEDOR
+        value: gemini
+      - key: GEMINI_API_KEY
         sync: false

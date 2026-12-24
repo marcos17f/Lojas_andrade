@@ -9,7 +9,7 @@ import java.util.List;
  */
 public interface Llm {
 
-    enum Intencao { ATENDIMENTO, HORARIO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR }
+    enum Intencao { ATENDIMENTO, HORARIO, PRECO, PRODUTO, GARANTIA, STATUS_APARELHO, DESCONTO, PAGAMENTO, JURIDICO, IRRITADO, FORA_ESCOPO, REMARCAR, CANCELAR, CONFIRMAR, AGRADECIMENTO, ENDERECO }
 
     /** Um item da conversa recente (cliente = true, agente ou equipe = false). */
     record Turno(boolean cliente, String texto) {
@@ -49,4 +49,9 @@ public interface Llm {
 
     /** Descrição curta de uma foto de aparelho (E8). */
     String descreverImagem(byte[] dados, String tipoMime);
+
+    /** Transcrição de um áudio do cliente; vazio se o modelo não ouve áudio. */
+    default java.util.Optional<String> transcreverAudio(byte[] dados, String tipoMime) {
+        return java.util.Optional.empty();
+    }
 }

@@ -67,9 +67,12 @@ class AgenteIntegracaoTest {
         /** Prende a extração das mensagens com "demorada" até soltar; {@code entrou} avisa que uma ficou presa. */
         volatile CountDownLatch segurar;
         volatile CountDownLatch entrou;
+        /** O último pedido de extração: para conferir o histórico que a IA recebe. */
+        volatile PedidoExtracao ultimoPedido;
 
         @Override
         public ResultadoExtracao extrair(PedidoExtracao p) {
+            ultimoPedido = p;
             if (falhar) throw new IllegalStateException("IA fora do ar (teste)");
             if (segurar != null && p.mensagem().contains("demorada")) {
                 entrou.countDown();
@@ -142,6 +145,8 @@ class AgenteIntegracaoTest {
     RegraVagaRepository regras;
     @Autowired
     MidiaRepository midias;
+    @Autowired
+    br.com.marcoslab.lojasandrade.crm.CrmRepos.ConversaRepository conversas;
 
     Long unidadeId;
 
@@ -206,7 +211,7 @@ class AgenteIntegracaoTest {
     }
 
     private long cliente(String fone, Tipo tipo, String texto, String midia) {
-        return crm.registrarEntrada(new Entrada(fone, "Cliente " + fone, "wamid." + UUID.randomUUID(), tipo, texto, midia, null, null)).conversa().getId();
+        return crm.registrarEntrada(new Entrada(fone, "Maria Teste", "wamid." + UUID.randomUUID(), tipo, texto, midia, null, null)).conversa().getId();
     }
 
     private long cliente(String fone, String texto) {
@@ -235,6 +240,51 @@ class AgenteIntegracaoTest {
     // ---------- testes ----------
 
     @Test
+    void simuladorRespondeComAAgenteDeVerdadeSemMandarNadaPeloWhatsapp() throws Exception {
+        dono(post("/api/agente/simulador/7/reiniciar"), "").andExpect(status().isOk());
+        JsonNode r = json.readTree(dono(post("/api/agente/simulador"), "{\"sessao\":7,\"texto\":\"Oi, quebrei a tela do meu iPhone 11\"}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(r.get("baloes").size() > 0, r.toString());
+        assertTrue(r.get("baloes").toString().contains("iPhone 11") || r.get("baloes").toString().toLowerCase().contains("iphone 11"), r.toString());
+        assertTrue(enviados("5500000000007").isEmpty(), "número do simulador nunca passa pelo enviador do WhatsApp");
+        dono(post("/api/agente/simulador"), "{\"sessao\":0,\"texto\":\"oi\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void atendimentoNovoNaoRecebeAsMensagensDoAtendimentoAnterior() throws Exception {
+        String f = "5589990010098";
+        long c = cliente(f, "Oi, quebrei a tela do meu iPhone 11");
+        esperar();
+        // zera o atendimento (o mesmo que acontece depois de 12 h sem conversa)
+        conversas.findById(c).ifPresent(cv -> {
+            cv.setEstadoIa(null);
+            conversas.save(cv);
+        });
+        cliente(f, "boa tarde");
+        esperar();
+        assertTrue(llm.ultimoPedido.historico().isEmpty(), "começo de atendimento: nada do anterior " + llm.ultimoPedido.historico());
+        cliente(f, "tem capinha?");
+        esperar();
+        assertFalse(llm.ultimoPedido.historico().stream().anyMatch(t -> t.texto().contains("iPhone 11")),
+                "o iPhone 11 do atendimento anterior não volta: " + llm.ultimoPedido.historico());
+        assertTrue(llm.ultimoPedido.historico().stream().anyMatch(t -> t.texto().equals("boa tarde")), "mas o deste atendimento sim");
+    }
+
+    @Test
+    void historicoQueAIaRecebeIncluiAUltimaPerguntaDaAgente() throws Exception {
+        String f = "5589990010099";
+        cliente(f, "Oi, quebrei a tela do meu iPhone 11");
+        esperar();
+        String perguntou = enviados(f).get(enviados(f).size() - 1);
+        cliente(f, "sim");
+        esperar();
+        List<Llm.Turno> hist = llm.ultimoPedido.historico();
+        assertTrue(hist.stream().anyMatch(t -> !t.cliente() && t.texto().equals(perguntou)),
+                "a IA precisa ver o que a agente perguntou antes do \"sim\": " + hist);
+        assertFalse(hist.stream().anyMatch(t -> t.cliente() && t.texto().equals("sim")), "a mensagem nova não se repete no histórico");
+    }
+
+    @Test
     void conversaCompletaTerminaAgendadaComCardOsEEventoSemDadoInventado() throws Exception {
         String f = "5589990010001";
         long c = cliente(f, "Oi, quebrei a tela do meu iPhone 11");
@@ -245,10 +295,9 @@ class AgenteIntegracaoTest {
         esperar();
         cliente(f, "sim, faz sentido");
         esperar();
-        cliente(f, "Maria");
-        esperar();
         String oferta = todosOsTextos(f);
-        assertTrue(oferta.contains("Prazer, Maria") && oferta.contains("1)") && oferta.contains("2)"), oferta);
+        assertTrue(oferta.contains("Oie, Maria!"), "cumprimenta pelo nome do perfil: " + oferta);
+        assertTrue(oferta.contains("Maria, na ") && oferta.contains("1)") && oferta.contains("2)"), oferta);
         cliente(f, "o primeiro");
         esperar();
 
@@ -272,7 +321,7 @@ class AgenteIntegracaoTest {
         boolean achou = false;
         for (JsonNode a : agendamentos) if (a.get("unidadeId").asLong() == unidadeId && a.get("numeroOs").asText().startsWith("OS-")) achou = true;
         assertTrue(achou, "agendamento e rascunho de OS");
-        assertEquals(6, lido("/api/agente/runs?conversaId=" + c).size(), "uma execução por mensagem do cliente");
+        assertEquals(5, lido("/api/agente/runs?conversaId=" + c).size(), "uma execução por mensagem do cliente");
     }
 
     @Test
@@ -365,22 +414,28 @@ class AgenteIntegracaoTest {
     }
 
     @Test
-    void duasFalhasSeguidasAvisamAEquipeSemPausar() throws Exception {
+    void falhaDaIaRespondeTextoFixoEAvisaAEquipeSemPausar() throws Exception {
         llm.falhar = true;
         String f = "5589990010007";
         long c = cliente(f, "meu celular não liga");
         esperar();
-        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "uma falha só não pausa");
+        assertEquals(List.of(AgenteService.MENSAGEM_DE_FALHA), enviados(f), "o cliente não fica sem resposta e não recebe nada inventado");
+        assertTrue(lido("/api/conversas/" + c).get("aguardandoHumano").asBoolean(), "a equipe é avisada na hora");
+        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "a IA nunca pausa");
         JsonNode runs = lido("/api/agente/runs?conversaId=" + c);
         assertTrue(runs.get(0).get("erro").asText().contains("IA fora do ar"));
+        boolean avisou = false;
+        for (JsonNode i : lido("/api/conversas/" + c + "/timeline")) if (i.path("texto").asText().contains("falha técnica")) avisou = true;
+        assertTrue(avisou);
 
         cliente(f, "alô?");
         esperar();
-        assertFalse(lido("/api/conversas/" + c).get("iaPausada").asBoolean(), "a IA nunca pausa");
-        assertTrue(lido("/api/conversas/" + c).get("aguardandoHumano").asBoolean(), "a segunda falha seguida avisa a equipe");
-        boolean avisou = false;
-        for (JsonNode i : lido("/api/conversas/" + c + "/timeline")) if (i.path("texto").asText().contains("duas falhas seguidas")) avisou = true;
-        assertTrue(avisou);
+        assertEquals(1, enviados(f).size(), "o texto fixo sai uma vez só enquanto a IA continua fora");
+
+        llm.falhar = false;
+        cliente(f, "e aí?");
+        esperar();
+        assertTrue(enviados(f).size() > 1, "com a IA de volta, a agente volta a responder");
     }
 
     @Test

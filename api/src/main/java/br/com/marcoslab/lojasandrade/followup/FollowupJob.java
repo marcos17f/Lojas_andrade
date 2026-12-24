@@ -16,7 +16,7 @@ public class FollowupJob {
 
     public enum Tipo { REENGAJAMENTO_1, REENGAJAMENTO_2, REENGAJAMENTO_3, REENGAJAMENTO_4, REENGAJAMENTO_5,
         LEMBRETE_VESPERA, LEMBRETE_MANHA, LEMBRETE_1H, LEMBRETE_10MIN, NO_SHOW_15MIN, NO_SHOW_1DIA, POS_VENDA,
-        ORCAMENTO_ENVIADO, OS_PRONTA, ESQUECIDO_3D, ESQUECIDO_7D, ESQUECIDO_30D;
+        ORCAMENTO_ENVIADO, OS_PRONTA, ESQUECIDO_3D, ESQUECIDO_7D, ESQUECIDO_30D, DISPARO;
 
         public boolean daOrdem() {
             return this == ORCAMENTO_ENVIADO || this == OS_PRONTA || name().startsWith("ESQUECIDO");
@@ -49,6 +49,10 @@ public class FollowupJob {
     @Column(name = "ordem_id")
     private Long ordemId;
     private String detalhe;
+    @Column(name = "campanha_id")
+    private Long campanhaId;
+    @Column(name = "cliente_id")
+    private Long clienteId;
     @Column(name = "criado_em", nullable = false)
     private LocalDateTime criadoEm = LocalDateTime.now();
     @Column(name = "executado_em")
@@ -67,6 +71,10 @@ public class FollowupJob {
     public void setAgendamentoId(Long v) { agendamentoId = v; }
     public Long getOrdemId() { return ordemId; }
     public void setOrdemId(Long v) { ordemId = v; }
+    public Long getCampanhaId() { return campanhaId; }
+    public void setCampanhaId(Long v) { campanhaId = v; }
+    public Long getClienteId() { return clienteId; }
+    public void setClienteId(Long v) { clienteId = v; }
     public String getDetalhe() { return detalhe; }
     public void setDetalhe(String v) { detalhe = v == null || v.length() <= 300 ? v : v.substring(0, 300); }
     public LocalDateTime getCriadoEm() { return criadoEm; }
