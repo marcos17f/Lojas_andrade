@@ -61,6 +61,12 @@ class ComercialExtrasApiTest {
         assertEquals("image/png", m.get("anexoTipo").asText());
         mvc.perform(get("/api/chat-equipe/anexo/" + m.get("id").asLong()).with(httpBasic("betogrupo", "senha-beto-123"))).andExpect(status().isOk());
         mvc.perform(get("/api/chat-equipe/anexo/" + m.get("id").asLong()).with(httpBasic("cidafora", "senha-cida-123"))).andExpect(status().isNotFound());
+        byte[] grande = new byte[2 * 1024 * 1024];
+        System.arraycopy(png, 0, grande, 0, png.length);
+        var fotoGrande = new org.springframework.mock.web.MockMultipartFile("arquivo", "grande.png", "image/png", grande);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/chat-equipe/anexo").file(fotoGrande)
+                .with(r -> { r.addHeader("Content-Length", String.valueOf(grande.length + 500)); return r; }).with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isCreated());
         var falso = new org.springframework.mock.web.MockMultipartFile("arquivo", "x.png", "image/png", "<html>".getBytes());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/chat-equipe/anexo").file(falso).with(httpBasic("loja", "senha-teste")))
                 .andExpect(status().isBadRequest());
