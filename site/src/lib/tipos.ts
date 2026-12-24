@@ -330,7 +330,11 @@ export type ConversaKanban = {
 
 // ---- Agente de IA e cadastros do atendimento ----
 export type ModoAgente = "SOMBRA" | "PILOTO" | "AUTOMATICO";
-export type ConfigAgente = { ativa: boolean; modo: ModoAgente; nomeAgente: string; avisaAssistenteVirtual: boolean; orcamentoDireto: boolean; pilotoForaDoHorario: boolean };
+export type ConfigAgente = {
+  ativa: boolean; modo: ModoAgente; nomeAgente: string; avisaAssistenteVirtual: boolean; orcamentoDireto: boolean; pilotoForaDoHorario: boolean;
+  /** Horário e limites das mensagens automáticas comerciais ("HH:mm" ou "HH:mm:ss"). */
+  envioInicio?: string; envioFim?: string; envioDomingo?: boolean; maxAutoClienteDia?: number; disparosPorDia?: number;
+};
 export type RunAgente = {
   id: number;
   criadoEm: string;

@@ -37,10 +37,14 @@ import java.util.Set;
 @RestController
 public class AgenteController {
 
+    /** Os campos de horário e limites são opcionais no PUT: ausentes, ficam como estão. */
     public record ConfigDto(boolean ativa, @NotNull Modo modo, @NotBlank @Size(max = 60) String nomeAgente, boolean avisaAssistenteVirtual,
-                            boolean orcamentoDireto, boolean pilotoForaDoHorario) {
+                            boolean orcamentoDireto, boolean pilotoForaDoHorario, java.time.LocalTime envioInicio, java.time.LocalTime envioFim,
+                            Boolean envioDomingo, @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(10) Integer maxAutoClienteDia,
+                            @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(1000) Integer disparosPorDia) {
         static ConfigDto de(ConfigAgente c) {
-            return new ConfigDto(c.isAtiva(), c.getModo(), c.getNomeAgente(), c.isAvisaAssistenteVirtual(), c.isOrcamentoDireto(), c.isPilotoForaDoHorario());
+            return new ConfigDto(c.isAtiva(), c.getModo(), c.getNomeAgente(), c.isAvisaAssistenteVirtual(), c.isOrcamentoDireto(), c.isPilotoForaDoHorario(),
+                    c.getEnvioInicio(), c.getEnvioFim(), c.isEnvioDomingo(), c.getMaxAutoClienteDia(), c.getDisparosPorDia());
         }
     }
 
@@ -87,6 +91,14 @@ public class AgenteController {
         c.setAvisaAssistenteVirtual(d.avisaAssistenteVirtual());
         c.setOrcamentoDireto(d.orcamentoDireto());
         c.setPilotoForaDoHorario(d.pilotoForaDoHorario());
+        java.time.LocalTime ini = d.envioInicio() != null ? d.envioInicio() : c.getEnvioInicio();
+        java.time.LocalTime fim = d.envioFim() != null ? d.envioFim() : c.getEnvioFim();
+        if (!ini.isBefore(fim)) throw new br.com.marcoslab.lojasandrade.erro.Erros.Validacao(java.util.Map.of("envioFim", "O fim precisa ser depois do início."));
+        c.setEnvioInicio(ini);
+        c.setEnvioFim(fim);
+        if (d.envioDomingo() != null) c.setEnvioDomingo(d.envioDomingo());
+        if (d.maxAutoClienteDia() != null) c.setMaxAutoClienteDia(d.maxAutoClienteDia());
+        if (d.disparosPorDia() != null) c.setDisparosPorDia(d.disparosPorDia());
         return ConfigDto.de(config.save(c));
     }
 

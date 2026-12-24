@@ -10,6 +10,7 @@ import br.com.marcoslab.lojasandrade.agente.AgenteRepos.ConfigRepository;
 import br.com.marcoslab.lojasandrade.agente.ConfigAgente;
 import br.com.marcoslab.lojasandrade.agente.ConfigAgente.Modo;
 import br.com.marcoslab.lojasandrade.agente.FerramentasLoja;
+import br.com.marcoslab.lojasandrade.agente.JanelaEnvio;
 import br.com.marcoslab.lojasandrade.agente.Roteiro;
 import br.com.marcoslab.lojasandrade.agente.Roteiro.Passo;
 import br.com.marcoslab.lojasandrade.crm.Card;
@@ -134,6 +135,33 @@ public class FollowupRunner {
         return null;
     }
 
+    /** Mensagens comerciais seguem Horário e limites; lembrete de horário, falta e avisos da OS saem na hora. */
+    public static boolean comercialPublico(FollowupJob.Tipo t) {
+        return comercial(t);
+    }
+
+    static boolean comercial(FollowupJob.Tipo t) {
+        return t.name().startsWith("REENGAJAMENTO") || t == FollowupJob.Tipo.POS_VENDA || t.name().startsWith("ESQUECIDO");
+    }
+
+    /** Fora da janela ou com o limite do cliente no dia: a mensagem não se perde, vai para o próximo horário permitido. */
+    private boolean adiar(FollowupJob j, ConfigAgente cfg) {
+        LocalDateTime agora = LocalDateTime.now(clock);
+        JanelaEnvio janela = cfg.janela();
+        LocalDateTime quando = janela.proximo(agora);
+        if (quando.equals(agora)) {
+            long hoje = jobs.findByConversaIdOrderByIdDesc(j.getConversaId()).stream()
+                    .filter(x -> x.getStatus() == Status.ENVIADO && comercial(x.getTipo()) && x.getExecutadoEm() != null
+                            && x.getExecutadoEm().toLocalDate().equals(agora.toLocalDate()))
+                    .count();
+            if (hoje < cfg.getMaxAutoClienteDia()) return false;
+            quando = janela.proximo(agora.toLocalDate().plusDays(1).atTime(janela.abre()));
+        }
+        j.setExecutarEm(quando);
+        jobs.save(j);
+        return true;
+    }
+
     void executar(FollowupJob j) {
         // disparo é mensagem da loja, não da agente: vale mesmo com a agente desligada ou em sombra
         if (j.getTipo() == FollowupJob.Tipo.DISPARO) {
@@ -151,6 +179,7 @@ public class FollowupRunner {
             encerrar(j, Status.CANCELADO, "conversa não existe");
             return;
         }
+        if (comercial(j.getTipo()) && adiar(j, cfg)) return;
         switch (j.getTipo()) {
             case REENGAJAMENTO_1, REENGAJAMENTO_2, REENGAJAMENTO_3, REENGAJAMENTO_4, REENGAJAMENTO_5 -> reengajar(j, c);
             case LEMBRETE_VESPERA, LEMBRETE_MANHA, LEMBRETE_1H, LEMBRETE_10MIN -> lembrar(j, c);

@@ -43,15 +43,12 @@ import java.util.Random;
 
 /**
  * Disparos em massa pelo WhatsApp. Só para quem tem WhatsApp e aceitou receber (LGPD); cada destinatário vira um envio
- * na fila (FollowupJob DISPARO), com ritmo seguro: 90 a 180 s entre mensagens, até 200 por dia, de segunda a sábado das 8h às 18h.
+ * na fila (FollowupJob DISPARO), com ritmo seguro: 90 a 180 s entre mensagens; janela e limite por dia em Automações › Horário e limites.
  * Quem responder SAIR ou PARAR perde o consentimento e sai dos envios pendentes.
  */
 @RestController
 public class CampanhaController {
 
-    static final int POR_DIA = 200;
-    static final LocalTime ABRE = LocalTime.of(8, 0);
-    static final LocalTime FECHA = LocalTime.of(18, 0);
     public static final String RODAPE = "\n\nResponda SAIR para não receber mais mensagens como esta.";
 
     public interface CampanhaRepository extends JpaRepository<Campanha, Long> {
@@ -76,9 +73,12 @@ public class CampanhaController {
     private final MensagemRepository mensagens;
     private final Clock clock;
     private final Random sorteio = new Random();
+    private final br.com.marcoslab.lojasandrade.agente.AgenteRepos.ConfigRepository config;
 
     public CampanhaController(CampanhaRepository repo, ClienteRepository clientes, JobRepository jobs, CrmService crm,
-                              ConversaRepository conversas, MensagemRepository mensagens, Clock clock) {
+                              ConversaRepository conversas, MensagemRepository mensagens, Clock clock,
+                              br.com.marcoslab.lojasandrade.agente.AgenteRepos.ConfigRepository config) {
+        this.config = config;
         this.repo = repo;
         this.clientes = clientes;
         this.jobs = jobs;
@@ -124,12 +124,15 @@ public class CampanhaController {
         c = repo.save(c);
         LocalDateTime t = d.agendarPara() == null ? agora : d.agendarPara();
         Map<java.time.LocalDate, Integer> porDia = new HashMap<>();
+        // horário e limite vêm de Automações › Horário e limites
+        var cfg = config.findById(1L).orElseGet(br.com.marcoslab.lojasandrade.agente.ConfigAgente::new);
+        var janela = cfg.janela();
         boolean primeiro = true;
         for (Cliente cl : escolhidos) {
             if (!primeiro) t = t.plusSeconds(90 + sorteio.nextInt(91));
             primeiro = false;
-            t = proximoHorario(t);
-            while (porDia.getOrDefault(t.toLocalDate(), 0) >= POR_DIA) t = proximoHorario(t.toLocalDate().plusDays(1).atTime(ABRE));
+            t = janela.proximo(t);
+            while (porDia.getOrDefault(t.toLocalDate(), 0) >= cfg.getDisparosPorDia()) t = janela.proximo(t.toLocalDate().plusDays(1).atTime(janela.abre()));
             porDia.merge(t.toLocalDate(), 1, Integer::sum);
             FollowupJob j = new FollowupJob();
             j.setConversaId(crm.obterConversa(cl.getWhatsapp(), cl.getNome(), null).getId());
@@ -156,17 +159,9 @@ public class CampanhaController {
         return dto(c);
     }
 
-    /** O horário de envio permitido mais próximo, a partir de t: segunda a sábado, das 8h às 18h. */
+    /** O horário permitido mais próximo na janela padrão (segunda a sábado, 8h às 18h). */
     public static LocalDateTime proximoHorario(LocalDateTime t) {
-        while (true) {
-            if (t.getDayOfWeek() == DayOfWeek.SUNDAY || !t.toLocalTime().isBefore(FECHA)) {
-                t = t.toLocalDate().plusDays(1).atTime(ABRE);
-            } else if (t.toLocalTime().isBefore(ABRE)) {
-                t = t.toLocalDate().atTime(ABRE);
-            } else {
-                return t;
-            }
-        }
+        return br.com.marcoslab.lojasandrade.agente.JanelaEnvio.PADRAO.proximo(t);
     }
 
     /** {nome} vira o primeiro nome do cliente; o rodapé de saída vai sempre no fim. */
