@@ -83,6 +83,18 @@ class EquipeApiTest {
     }
 
     @Test
+    void donoDefineEquipeEFuncaoSemMudarOAcesso() throws Exception {
+        var dono = httpBasic("loja", "senha-teste");
+        String r = mvc.perform(post("/api/usuarios").with(dono).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Davi Bancada\",\"login\":\"davibanc\",\"papel\":\"TECNICO\",\"ativo\":true,\"senha\":\"senha-davi-123\",\"equipe\":\"Bancada\",\"cargo\":\"Técnico líder\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertTrue(r.contains("\"equipe\":\"Bancada\"") && r.contains("Técnico líder"), r);
+        String lista = mvc.perform(get("/api/usuarios").with(dono)).andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertTrue(lista.contains("Técnico líder"), "função aparece na lista");
+        mvc.perform(get("/api/usuarios").with(httpBasic("davibanc", "senha-davi-123"))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void donoDoApplicationYmlContinuaComTudo() throws Exception {
         var dono = httpBasic("loja", "senha-teste");
         mvc.perform(get("/api/usuarios").with(dono)).andExpect(status().isOk());

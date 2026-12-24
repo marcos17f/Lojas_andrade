@@ -26,6 +26,11 @@ public class Usuario {
     private Papel papel;
     @Column(nullable = false)
     private boolean ativo = true;
+    /** grupo de trabalho (Balcão, Bancada...); não muda o que a pessoa pode ver */
+    private String equipe;
+
+    public String getEquipe() { return equipe; }
+    public void setEquipe(String v) { equipe = v; }
 
     public Long getId() { return id; }
     public String getNome() { return nome; }

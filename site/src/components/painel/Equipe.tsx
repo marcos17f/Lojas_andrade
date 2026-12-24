@@ -16,10 +16,10 @@ const ACESSO: Record<Papel, string> = {
 };
 const COR_PAPEL: Record<Papel, string> = { DONO: "bg-violet-50 text-violet-700", ATENDENTE: "bg-sky text-brand", TECNICO: "bg-amber/30 text-[#5b3d00]" };
 
-type Form = { id?: number; nome: string; login: string; papel: Papel; ativo: boolean; senha: string };
+type Form = { id?: number; nome: string; login: string; papel: Papel; ativo: boolean; senha: string; equipe: string; cargo: string };
 
 /** Janela "Novo usuário / Editar usuário". O login não muda depois de criado; senha em branco mantém a atual. */
-function Editor({ inicial, fechar, salvo }: { inicial: Form; fechar: () => void; salvo: () => void }) {
+function Editor({ inicial, equipes, fechar, salvo }: { inicial: Form; equipes: string[]; fechar: () => void; salvo: () => void }) {
   const [f, setF] = useState(inicial);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -31,7 +31,8 @@ function Editor({ inicial, fechar, salvo }: { inicial: Form; fechar: () => void;
     setErro("");
     setSalvando(true);
     try {
-      await api.salvarUsuario({ id: f.id, nome: f.nome.trim(), login: f.login.trim().toLowerCase(), papel: f.papel, ativo: f.ativo, senha: f.senha || undefined });
+      await api.salvarUsuario({ id: f.id, nome: f.nome.trim(), login: f.login.trim().toLowerCase(), papel: f.papel, ativo: f.ativo, senha: f.senha || undefined,
+        equipe: f.equipe.trim(), cargo: f.cargo.trim() });
       salvo();
     } catch (x) {
       setErro(msgErro(x));
@@ -59,6 +60,16 @@ function Editor({ inicial, fechar, salvo }: { inicial: Form; fechar: () => void;
             <input className={inputCls} type="password" minLength={8} value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} autoComplete="new-password" required={novo} placeholder={novo ? "Mínimo 8 caracteres" : "Em branco mantém a atual"} />
           </label>
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={rot}>Equipe
+            <input className={inputCls} list="equipes-loja" value={f.equipe} maxLength={60} onChange={(e) => setF({ ...f, equipe: e.target.value })} placeholder="Ex.: Balcão, Bancada" />
+            <datalist id="equipes-loja">{equipes.map((e) => <option key={e} value={e} />)}</datalist>
+          </label>
+          <label className={rot}>Função
+            <input className={inputCls} value={f.cargo} maxLength={60} onChange={(e) => setF({ ...f, cargo: e.target.value })} placeholder="Ex.: Técnico líder, Vendedora" />
+          </label>
+        </div>
+        <p className="-mt-2 text-xs text-gray-500">Equipe e função organizam a lista e os relatórios. O que a pessoa pode ver no painel depende só do perfil abaixo.</p>
         <div className={rot}>
           <span>Perfil</span>
           <div className="grid gap-2" role="radiogroup" aria-label="Perfil">
@@ -90,11 +101,13 @@ export function Equipe() {
   const [editor, setEditor] = useState<Form | null>(null);
   const [busca, setBusca] = useState("");
   const [papel, setPapel] = useState<"" | Papel>("");
+  const [equipe, setEquipe] = useState("");
   const [atalho, setAtalho] = useState<"" | "ativos" | "inativos" | "tecnicos">("");
   const [falha, setFalha] = useState("");
   if (!dados) return <Carregando erro={erro} />;
 
-  const novo = () => setEditor({ nome: "", login: "", papel: "ATENDENTE", ativo: true, senha: "" });
+  const novo = () => setEditor({ nome: "", login: "", papel: "ATENDENTE", ativo: true, senha: "", equipe: "", cargo: "" });
+  const equipes = [...new Set(dados.map((u) => u.equipe).filter((e): e is string => !!e))].sort();
   async function alternar(u: Usuario) {
     setFalha("");
     try {
@@ -109,6 +122,7 @@ export function Equipe() {
   const lista = dados
     .filter((u) => !termo || u.nome.toLowerCase().includes(termo) || u.login.includes(termo))
     .filter((u) => !papel || u.papel === papel)
+    .filter((u) => !equipe || (equipe === "-" ? !u.equipe : u.equipe === equipe))
     .filter((u) => (atalho === "ativos" ? u.ativo : atalho === "inativos" ? !u.ativo : atalho === "tecnicos" ? u.papel === "TECNICO" : true));
   const cartoes = [
     { id: "" as const, nome: "Usuários", n: dados.length, Icone: Users, cor: "bg-sky text-brand" },
@@ -150,6 +164,9 @@ export function Equipe() {
         <select aria-label="Perfil" className="h-10 text-sm" value={papel} onChange={(e) => setPapel(e.target.value as typeof papel)}>
           <option value="">Todos os perfis</option>{PAPEIS.map((p) => <option key={p} value={p}>{NOME_PAPEL[p]}</option>)}
         </select>
+        <select aria-label="Equipe" className="h-10 text-sm" value={equipe} onChange={(e) => setEquipe(e.target.value)}>
+          <option value="">Todas as equipes</option><option value="-">Sem equipe</option>{equipes.map((e) => <option key={e}>{e}</option>)}
+        </select>
       </div>
       <Aviso texto={falha} />
 
@@ -167,16 +184,17 @@ export function Equipe() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[600px] text-sm">
-              <thead className="text-left text-xs text-gray-500"><tr><th className="p-2 font-normal">Nome</th><th className="p-2 font-normal">Perfil</th><th className="p-2 font-normal">Acesso</th><th className="p-2" /></tr></thead>
+              <thead className="text-left text-xs text-gray-500"><tr><th className="p-2 font-normal">Nome</th><th className="p-2 font-normal">Equipe e função</th><th className="p-2 font-normal">Perfil</th><th className="p-2 font-normal">Acesso</th><th className="p-2" /></tr></thead>
               <tbody>
                 {lista.map((u) => (
-                  <tr key={u.id} className={`cursor-pointer border-t border-line hover:bg-gray-50 ${u.ativo ? "" : "opacity-60"}`} onClick={() => setEditor({ id: u.id, nome: u.nome, login: u.login, papel: u.papel, ativo: u.ativo, senha: "" })}>
+                  <tr key={u.id} className={`cursor-pointer border-t border-line hover:bg-gray-50 ${u.ativo ? "" : "opacity-60"}`} onClick={() => setEditor({ id: u.id, nome: u.nome, login: u.login, papel: u.papel, ativo: u.ativo, senha: "", equipe: u.equipe ?? "", cargo: u.cargo ?? "" })}>
                     <td className="p-2">
                       <span className="flex items-center gap-2">
                         <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-gray-900 text-xs font-bold text-white">{u.nome.trim()[0]?.toUpperCase()}</span>
                         <span><b className="[overflow-wrap:anywhere]">{u.nome}</b><span className="block text-xs text-gray-500">@{u.login}</span></span>
                       </span>
                     </td>
+                    <td className="p-2">{u.equipe ?? <span className="text-gray-400">—</span>}{u.cargo && <span className="block text-xs text-gray-500">{u.cargo}</span>}</td>
                     <td className="p-2"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COR_PAPEL[u.papel]}`}>{NOME_PAPEL[u.papel]}</span></td>
                     <td className="p-2">{u.ativo ? <span className="text-emerald-700">Ativo</span> : <span className="text-gray-500">Desativado</span>}</td>
                     <td className="p-2 text-right" onClick={(e) => e.stopPropagation()}>
@@ -197,7 +215,7 @@ export function Equipe() {
         </ul>
         <p className="text-xs text-gray-500">O login do dono da loja (o principal) não aparece aqui e não pode ser desativado.</p>
       </section>
-      {editor && <Editor key={editor.id ?? "novo"} inicial={editor} fechar={() => setEditor(null)} salvo={() => { setEditor(null); recarregar(); }} />}
+      {editor && <Editor key={editor.id ?? "novo"} inicial={editor} equipes={equipes} fechar={() => setEditor(null)} salvo={() => { setEditor(null); recarregar(); }} />}
     </div>
   );
 }
