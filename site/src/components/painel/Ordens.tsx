@@ -306,7 +306,7 @@ export function Ordens() {
         </div>
       </div>
 
-      <nav role="tablist" aria-label="Visão das ordens" className="flex gap-4 border-b border-line">
+      <nav role="tablist" aria-label="Visão das ordens" className="flex gap-4 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap border-b border-line">
         {([["ordens", "Ordens"], ["painel", "Painel"]] as const).map(([id, nome]) => (
           <button key={id} role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
             className={`-mb-px border-b-2 px-1 pb-2 text-sm font-bold ${aba === id ? "border-brand text-brand" : "border-transparent text-ink/60"}`}>{nome}</button>

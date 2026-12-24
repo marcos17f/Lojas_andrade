@@ -201,7 +201,7 @@ export function Tarefas() {
           <button className="btn btn-blue" onClick={nova}><Plus size={16} aria-hidden /> Nova tarefa</button>
         </div>
       </div>
-      <nav className="flex gap-4" aria-label="Tarefas">
+      <nav className="flex gap-4 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" aria-label="Tarefas">
         {([["tarefas", "Tarefas", ListChecks], ["garantias", "Lembretes de garantia", ShieldCheck]] as const).map(([id, nome, Icone]) => (
           <button key={id} aria-current={aba === id} onClick={() => setAba(id)}
             className={`flex items-center gap-1.5 border-b-2 pb-3 text-sm font-semibold ${aba === id ? "border-brand text-brand" : "border-transparent text-gray-500 hover:text-gray-800"}`}>
