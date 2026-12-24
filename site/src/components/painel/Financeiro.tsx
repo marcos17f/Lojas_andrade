@@ -1,7 +1,7 @@
 "use client";
 
 import { AlarmClock, ArrowDownCircle, ArrowUpCircle, Check, Landmark, Plus, Scale, Trash2, Undo2, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, hojeISO, mesAtual } from "@/lib/datas";
 import type { Lancamento } from "@/lib/tipos";
@@ -95,7 +95,7 @@ export function Financeiro() {
     return { resumo, lancamentos };
   }, [mes]);
   const { dados, erro, recarregar } = useCarregar(carregar);
-  const [aba, setAba] = useState<"todos" | "receber" | "pagar" | "fluxo">("todos");
+  const [aba, setAba] = useState<"todos" | "receber" | "pagar" | "fluxo" | "recibos">("todos");
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const [situacao, setSituacao] = useState("");
@@ -137,7 +137,7 @@ export function Financeiro() {
         </div>
       </div>
       <nav className="flex gap-4" aria-label="Financeiro">
-        {([["todos", "Lançamentos"], ["receber", "Contas a receber"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"]] as const).map(([id, nome]) => (
+        {([["todos", "Lançamentos"], ["receber", "Contas a receber"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"], ["recibos", "Recibos"]] as const).map(([id, nome]) => (
           <button key={id} aria-current={aba === id} onClick={() => { setAba(id); setCategoria(""); }}
             className={`border-b-2 pb-3 text-sm font-semibold ${aba === id ? "border-brand text-brand" : "border-transparent text-gray-500 hover:text-gray-800"}`}>{nome}</button>
         ))}
@@ -188,6 +188,7 @@ export function Financeiro() {
         </dl>
       </section>
       {aba === "fluxo" && <Fluxo lancamentos={dados.lancamentos} mes={mes} />}
+      {aba === "recibos" && <Recibos mes={mes} />}
       {aba !== "fluxo" && <>
       <div className="card flex flex-wrap items-center gap-2 p-3">
         <input type="search" aria-label="Buscar lançamentos" placeholder="Buscar descrição" className="h-10 w-64 px-3 text-sm" value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -308,4 +309,68 @@ function exportar(lancamentos: Lancamento[], mes: string) {
   a.download = `financeiro-${mes}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+/** Recibos do mês: vendas do balcão e OS entregues, para abrir, imprimir ou mandar pelo WhatsApp. */
+function Recibos({ mes }: { mes: string }) {
+  const [lista, setLista] = useState<{ chave: string; quando: string; tipo: string; quem: string; valor: number; codigo: string; cancelada: boolean }[] | null>(null);
+  const [erro, setErro] = useState("");
+  const [busca, setBusca] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    const de = `${mes}-01`;
+    const ate = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).toLocaleDateString("sv-SE");
+    setLista(null);
+    Promise.all([api.vendas(de, ate), api.ordens()]).then(([vendas, ordens]) => {
+      if (!vivo) return;
+      const r = [
+        ...vendas.filter((v) => v.codigoRecibo).map((v) => ({ chave: "v" + v.id, quando: v.criadaEm, tipo: `Venda #${v.id}`, quem: v.clienteNome ?? "Consumidor", valor: v.total, codigo: v.codigoRecibo!, cancelada: v.situacao === "CANCELADA" })),
+        ...ordens.filter((o) => o.codigoRecibo && o.entregueEm && o.entregueEm.startsWith(mes)).map((o) => ({ chave: "o" + o.id, quando: o.entregueEm!, tipo: o.numero ?? `OS #${o.id}`, quem: o.cliente ?? "—", valor: o.total, codigo: o.codigoRecibo!, cancelada: false })),
+      ].sort((a, b) => b.quando.localeCompare(a.quando));
+      setLista(r);
+    }).catch((x) => vivo && setErro(msgErro(x)));
+    return () => {
+      vivo = false;
+    };
+  }, [mes]);
+  const termo = busca.trim().toLowerCase();
+  const mostrados = (lista ?? []).filter((r) => !termo || r.tipo.toLowerCase().includes(termo) || r.quem.toLowerCase().includes(termo));
+  return (
+    <section className="card grid gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-semibold">Recibos do mês</h2>
+          <p className="text-xs text-gray-500">Vendas do balcão e OS entregues. Abra para imprimir ou mande o link para o cliente.</p>
+        </div>
+        <input type="search" aria-label="Buscar recibo" placeholder="Buscar nº ou cliente" className="h-10 w-56 px-3 text-sm" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </div>
+      <Aviso texto={erro} />
+      {!lista ? <p className="py-6 text-center text-sm text-gray-500">Carregando…</p> : mostrados.length === 0 ? (
+        <p className="py-8 text-center text-sm text-gray-500">Nenhum recibo neste mês.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="text-left text-xs text-gray-500"><tr><th className="p-2 font-normal">Data</th><th className="p-2 font-normal">Origem</th><th className="p-2 font-normal">Cliente</th><th className="p-2 text-right font-normal">Valor</th><th className="p-2 font-normal" /></tr></thead>
+            <tbody>
+              {mostrados.map((r) => (
+                <tr key={r.chave} className={`border-t border-line ${r.cancelada ? "text-gray-400" : ""}`}>
+                  <td className="p-2">{new Date(r.quando.length > 10 ? r.quando : r.quando + "T12:00:00").toLocaleDateString("pt-BR")}</td>
+                  <td className="p-2 font-semibold">{r.tipo}{r.cancelada && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">cancelada</span>}</td>
+                  <td className="p-2">{r.quem}</td>
+                  <td className={`p-2 text-right tabular-nums ${r.cancelada ? "line-through" : ""}`}>{brl(r.valor)}</td>
+                  <td className="p-2 text-right">
+                    <span className="inline-flex gap-2">
+                      <a className="btn btn-line !min-h-8 !px-3 !text-xs" href={`/recibo/${r.codigo}`} target="_blank" rel="noreferrer">Abrir</a>
+                      <a className="btn btn-line !min-h-8 !px-3 !text-xs" target="_blank" rel="noreferrer"
+                        href={`https://wa.me/?text=${encodeURIComponent(`Seu recibo: ${window.location.origin}/recibo/${r.codigo}`)}`}>WhatsApp</a>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
 }

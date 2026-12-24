@@ -57,7 +57,8 @@ public class OrdemController {
 
     public record OrdemDto(Long id, String numero, boolean rascunho, Long clienteId, Long aparelhoId, String defeito, Status status,
                            BigDecimal total, LocalDate entregueEm, LocalDateTime situacaoDesde, String cliente, String aparelho, Long unidadeId,
-                           String tecnico, LocalDate dataPrevista, LocalDateTime decididaEm, LocalDateTime dataTermino, LocalDateTime abertaEm) {
+                           String tecnico, LocalDate dataPrevista, LocalDateTime decididaEm, LocalDateTime dataTermino, LocalDateTime abertaEm,
+                           String codigoRecibo) {
     }
 
     private final OrdemRepository ordens;
@@ -84,7 +85,7 @@ public class OrdemController {
     private OrdemDto dto(OrdemServico o, BigDecimal total, Cliente c, Aparelho a) {
         return new OrdemDto(o.getId(), o.getNumero(), o.isRascunho(), o.getClienteId(), o.getAparelhoId(), o.getDefeito(), o.getStatus(),
                 total, o.getEntregueEm(), o.getSituacaoDesde(), c == null ? null : c.getNome(), descricao(a), o.getUnidadeId(),
-                o.getTecnico(), o.getDataPrevista(), o.getDecididaEm(), o.getDataTermino(), o.getAbertaEm());
+                o.getTecnico(), o.getDataPrevista(), o.getDecididaEm(), o.getDataTermino(), o.getAbertaEm(), o.getCodigoRecibo());
     }
 
     OrdemDto dto(OrdemServico o) {

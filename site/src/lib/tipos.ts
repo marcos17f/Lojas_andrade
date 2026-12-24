@@ -76,6 +76,8 @@ export type Ordem = {
   dataPrevista?: string | null;
   decididaEm?: string | null;
   dataTermino?: string | null;
+  /** recibo da entrega (/recibo/{código}) */
+  codigoRecibo?: string | null;
   abertaEm?: string | null;
 };
 export type Servico = { id?: number; nome: string; preco: number; prazoDias: number; garantiaDias: number; ativo: boolean };
