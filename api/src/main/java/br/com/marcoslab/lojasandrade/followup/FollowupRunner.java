@@ -128,10 +128,10 @@ public class FollowupRunner {
     }
 
     /** Por que não enviar agora, ou null se pode. */
-    private String bloqueio(ConfigAgente cfg) {
+    private String bloqueio(ConfigAgente cfg, FollowupJob.Tipo tipo) {
         if (!cfg.isAtiva()) return "agente desligada";
         if (cfg.getModo() == Modo.SOMBRA) return "modo sombra: follow-up só no piloto ou automático";
-        if (cfg.getModo() == Modo.PILOTO && cfg.isPilotoForaDoHorario() && ferramentas.abertoAgora()) return "piloto em horário comercial";
+        if (comercial(tipo) && cfg.getModo() == Modo.PILOTO && cfg.isPilotoForaDoHorario() && ferramentas.abertoAgora()) return "piloto em horário comercial";
         return null;
     }
 
@@ -169,7 +169,7 @@ public class FollowupRunner {
             return;
         }
         ConfigAgente cfg = config.findById(1L).orElseGet(ConfigAgente::new);
-        String bloqueio = bloqueio(cfg);
+        String bloqueio = bloqueio(cfg, j.getTipo());
         if (bloqueio != null) {
             encerrar(j, Status.CANCELADO, bloqueio);
             return;

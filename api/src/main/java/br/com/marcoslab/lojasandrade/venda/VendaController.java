@@ -11,12 +11,16 @@ import br.com.marcoslab.lojasandrade.garantia.GarantiaService;
 import br.com.marcoslab.lojasandrade.produto.EstoqueService;
 import br.com.marcoslab.lojasandrade.produto.Produto;
 import br.com.marcoslab.lojasandrade.produto.ProdutoController.ProdutoRepository;
+import jakarta.persistence.LockModeType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +35,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** Venda rápida: película e acessório entram sem cliente; o que tem garantia exige cliente. */
@@ -40,6 +45,10 @@ public class VendaController {
     public interface VendaRepository extends JpaRepository<Venda, Long> {
         java.util.Optional<Venda> findByCodigoRecibo(String codigo);
         List<Venda> findTop500ByCriadaEmBetweenOrderByIdDesc(java.time.LocalDateTime de, java.time.LocalDateTime ate);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select v from Venda v where v.id = :id")
+        java.util.Optional<Venda> findByIdParaAtualizar(@Param("id") Long id);
     }
 
     public interface ItemVendaRepository extends JpaRepository<ItemVenda, Long> {
@@ -162,7 +171,8 @@ public class VendaController {
         BigDecimal total = BigDecimal.ZERO;
         List<GarantiaGerada> geradas = new ArrayList<>();
         LocalDate hoje = LocalDate.now(clock);
-        for (ItemDto i : d.itens()) {
+        List<ItemDto> ordenados = d.itens().stream().sorted(Comparator.comparing(ItemDto::produtoId)).toList();
+        for (ItemDto i : ordenados) {
             Produto p = produtos.findById(i.produtoId()).orElseThrow(() -> new Erros.NaoEncontrado("Produto não encontrado."));
             Categoria c = categorias.findById(p.getCategoriaId()).orElseThrow();
             estoque.baixar(p.getId(), d.unidadeId(), i.qtd(), "Venda #" + v.getId());
@@ -190,10 +200,11 @@ public class VendaController {
     @Transactional
     public VendaResumo cancelar(@org.springframework.web.bind.annotation.PathVariable Long id, @Valid @RequestBody Cancelamento d,
                                 org.springframework.security.core.Authentication quem) {
-        Venda v = vendas.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Venda não encontrada."));
+        Venda v = vendas.findByIdParaAtualizar(id).orElseThrow(() -> new Erros.NaoEncontrado("Venda não encontrada."));
         if ("CANCELADA".equals(v.getSituacao())) throw new Erros.Conflito("Esta venda já foi cancelada.");
         String ref = "Cancelamento da venda #" + v.getId();
-        for (ItemVenda i : itens.findByVendaIdIn(List.of(v.getId()))) estoque.devolver(i.getProdutoId(), v.getUnidadeId(), i.getQtd(), ref, quem.getName());
+        List<ItemVenda> itensOrdenados = itens.findByVendaIdIn(List.of(v.getId())).stream().sorted(Comparator.comparing(ItemVenda::getProdutoId)).toList();
+        for (ItemVenda i : itensOrdenados) estoque.devolver(i.getProdutoId(), v.getUnidadeId(), i.getQtd(), ref, quem.getName());
         financeiro.registrarSaida("Estorno da venda #" + v.getId(), v.getTotal(), "VENDA", v.getId());
         garantias.encerrar(Garantia.Origem.VENDA, v.getId(), LocalDate.now(clock));
         v.setSituacao("CANCELADA");

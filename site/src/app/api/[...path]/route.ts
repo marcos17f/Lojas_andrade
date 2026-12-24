@@ -15,7 +15,7 @@ async function encaminhar(req: NextRequest, ctx: { params: Promise<{ path: strin
 
   const url = `${DESTINO}/api/${path.map(encodeURIComponent).join("/")}${req.nextUrl.search}`;
   const cabecalhos = new Headers();
-  for (const nome of ["content-type", "accept", "cookie", "authorization"]) {
+  for (const nome of ["content-type", "accept", "cookie", "authorization", "user-agent"]) {
     const v = req.headers.get(nome);
     if (v) cabecalhos.set(nome, v);
   }
@@ -33,6 +33,7 @@ async function encaminhar(req: NextRequest, ctx: { params: Promise<{ path: strin
       body: temCorpo ? await req.arrayBuffer() : undefined,
       redirect: "manual",
       cache: "no-store",
+      signal: req.signal,
     });
   } catch {
     return Response.json({ status: 502, detail: "Servidor indisponível no momento. Tente de novo em instantes." }, { status: 502 });

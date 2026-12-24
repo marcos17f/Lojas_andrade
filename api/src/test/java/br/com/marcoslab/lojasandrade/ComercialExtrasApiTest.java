@@ -185,4 +185,31 @@ class ComercialExtrasApiTest {
     void notasDoMesSoParaODono() throws Exception {
         mvc.perform(get("/api/notas?mes=2026-12").with(httpBasic("loja", "senha-teste"))).andExpect(status().isOk());
     }
+
+    @Test
+    void converterPropostaDuasVezesDa409ENaoDuplicaEstoqueNemCaixa() throws Exception {
+        long u = criado("/api/unidades", "{\"nome\":\"Loja Prop Dupla\",\"endereco\":\"Rua P, 2\",\"ativa\":true}").get("id").asLong();
+        long cli = criado("/api/clientes", "{\"nome\":\"Cliente Prop Dupla\",\"whatsapp\":\"89981119988\",\"consentimento\":false}").get("id").asLong();
+        long prod = criado("/api/produtos", "{\"nome\":\"Película Prop Dupla\",\"categoriaId\":" + categoria("Película")
+                + ",\"preco\":40.00,\"ativo\":true,\"publicado\":true}").get("id").asLong();
+        enviar(put("/api/estoque"), "{\"produtoId\":" + prod + ",\"unidadeId\":" + u + ",\"quantidade\":5}").andExpect(status().isOk());
+
+        long id = criado("/api/propostas", "{\"clienteId\":" + cli + ",\"titulo\":\"Kit duplo\",\"itens\":[{\"produtoId\":" + prod + ",\"qtd\":2}]}")
+                .get("id").asLong();
+        JsonNode aceita = json.readTree(enviar(post("/api/propostas/" + id + "/converter"), "{\"formaPagamento\":\"PIX\",\"unidadeId\":" + u + "}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long vendaId = aceita.get("vendaId").asLong();
+        enviar(post("/api/propostas/" + id + "/converter"), "{\"formaPagamento\":\"PIX\",\"unidadeId\":" + u + "}").andExpect(status().isConflict());
+
+        JsonNode est = json.readTree(mvc.perform(get("/api/estoque?unidadeId=" + u).with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(3, est.get(0).get("quantidade").asInt(), "estoque baixado apenas uma vez");
+
+        String mes = java.time.YearMonth.now(java.time.ZoneId.of("America/Sao_Paulo")).toString();
+        JsonNode lancs = json.readTree(mvc.perform(get("/api/financeiro/lancamentos?mes=" + mes).with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        int entradas = 0;
+        for (JsonNode l : lancs) if ("VENDA".equals(l.get("origem").asText()) && l.get("origemId").asLong() == vendaId) entradas++;
+        assertEquals(1, entradas, "apenas uma entrada no caixa");
+    }
 }

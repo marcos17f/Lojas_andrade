@@ -96,6 +96,8 @@ class FinanceiroApiTest {
         for (JsonNode l : lancamentosDoMes()) if (l.get("origem").asText().equals("VENDA") && l.get("origemId").asLong() == venda) lanc = l.get("id").asLong();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/financeiro/lancamentos/" + lanc)
                 .with(httpBasic("loja", "senha-teste"))).andExpect(status().isConflict());
+        enviar(post("/api/financeiro/lancamentos/" + lanc + "/pagar").param("pago", "false"), "{}")
+                .andExpect(status().isConflict());
     }
 
     @Test

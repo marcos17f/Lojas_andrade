@@ -261,10 +261,11 @@ export function OrdemPagina({ ordemId, voltar, mudou }: { ordemId: number; volta
 
   async function salvar(enviar: boolean) {
     if (editavel && ops.some((op) => !op.nome.trim())) return setErro("Dê um nome para cada opção.");
-    if (editavel && enviar && !ops.every(opcaoCompleta)) return setErro("Cada opção precisa de ao menos um item, com a peça ou o serviço escolhido.");
+    const incompleta = editavel ? ops.find((op) => !opcaoCompleta(op)) : undefined;
+    if (incompleta) return setErro(`A opção "${incompleta.nome.trim()}" está incompleta: adicione ao menos um item e escolha a peça ou o serviço.`);
     await acao(async () => {
       let r = await api.salvarDadosOrdem(o.id, { tecnico: form.tecnico || null, numeroSerie: form.numeroSerie || null, defeito: form.defeito, observacoes: form.observacoes || null });
-      if (editavel && ops.every(opcaoCompleta)) r = await api.salvarOpcoes(o.id, ops);
+      if (editavel) r = await api.salvarOpcoes(o.id, ops);
       if (enviar) r = await api.enviarAprovacao(o.id);
       return r;
     }, enviar ? "Salvo e enviado. O cliente recebe o link pelo WhatsApp." : "Ordem salva.");

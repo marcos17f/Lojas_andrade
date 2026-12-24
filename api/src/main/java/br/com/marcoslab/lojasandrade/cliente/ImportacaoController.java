@@ -79,11 +79,12 @@ public class ImportacaoController {
         return null;
     }
 
-    /** "1.234,56", "1234.56", "R$ 19,90" → BigDecimal; vazio → null; inválido → erro. */
+    /** "1.234,56", "1234.56", "1.500", "R$ 19,90" → BigDecimal; vazio → null; inválido → erro. */
     static BigDecimal valor(String s) {
         if (s == null || s.isBlank()) return null;
         String t = s.replaceAll("[^0-9,.-]", "");
         if (t.contains(",")) t = t.replace(".", "").replace(",", ".");
+        else if (t.matches("\\d{1,3}(\\.\\d{3})+")) t = t.replace(".", "");
         BigDecimal v = new BigDecimal(t);
         if (v.signum() < 0) throw new NumberFormatException();
         return v.setScale(2, java.math.RoundingMode.HALF_UP);

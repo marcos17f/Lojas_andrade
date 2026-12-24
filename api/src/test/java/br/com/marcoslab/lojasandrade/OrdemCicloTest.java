@@ -130,6 +130,11 @@ class OrdemCicloTest {
                 .param("tipo", "ENTRADA").with(httpBasic("loja", "senha-teste"))).andExpect(status().isBadRequest());
         mvc.perform(get("/api/publico/os/" + codigo(c.ordem()) + "/fotos/" + fotoId)).andExpect(status().isOk());
         mvc.perform(get("/api/publico/os/" + codigo(outra.ordem()) + "/fotos/" + fotoId)).andExpect(status().isNotFound());
+
+        String fotoSaida = mvc.perform(multipart("/api/ordens/" + c.ordem() + "/fotos").file(new MockMultipartFile("arquivo", "s.png", "image/png", PNG))
+                .param("tipo", "SAIDA").with(httpBasic("loja", "senha-teste"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long fotoSaidaId = json.readTree(fotoSaida).get("id").asLong();
+        mvc.perform(get("/api/publico/os/" + codigo(c.ordem()) + "/fotos/" + fotoSaidaId)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -330,5 +335,61 @@ class OrdemCicloTest {
         assertFalse(OrdemServico.podeIr(Status.RECEBIDO, Status.PRONTO));
         assertFalse(OrdemServico.podeIr(Status.ENTREGUE, Status.PRONTO));
         assertEquals("Pix", OrdemCicloService.rotuloPagamento("PIX"));
+    }
+
+    @Test
+    void entregarDuasVezesDa409ENaoDuplicaEstoqueCaixaNemGarantia() throws Exception {
+        Cenario c = cenario();
+        JsonNode d = duasOpcoes(c);
+        ok(post("/api/ordens/" + c.ordem() + "/decisao"), "{\"opcaoId\":" + d.get("opcoes").get(1).get("id").asLong() + ",\"aprovar\":true}");
+        ok(put("/api/ordens/" + c.ordem() + "/status"), "{\"status\":\"PRONTO\"}");
+
+        ok(post("/api/ordens/" + c.ordem() + "/entregar"), "{\"formaPagamento\":\"PIX\"}");
+        dono(post("/api/ordens/" + c.ordem() + "/entregar"), "{\"formaPagamento\":\"PIX\"}").andExpect(status().isConflict());
+
+        assertEquals(4, ler("/api/estoque?unidadeId=" + c.unidade()).get(0).get("quantidade").asInt(), "peça baixada só uma vez");
+        int entradas = 0;
+        for (JsonNode l : ler("/api/financeiro/lancamentos?mes=" + java.time.YearMonth.now(java.time.ZoneId.of("America/Sao_Paulo")))) {
+            if ("ORDEM".equals(l.get("origem").asText()) && l.get("origemId").asLong() == c.ordem()) entradas++;
+        }
+        assertEquals(1, entradas, "entrada no financeiro registrada só uma vez");
+        assertEquals(2, ler("/api/garantias?clienteId=" + c.cliente()).size(), "2 itens na opção aprovada = 2 garantias (sem duplicar)");
+    }
+
+    @Test
+    void entregaComMuitosItensSemEstoqueTruncaEventoEm300Caracteres() throws Exception {
+        Cenario c = cenario();
+        long categoria = ler("/api/categorias").get(0).get("id").asLong();
+        StringBuilder itensJson = new StringBuilder();
+        for (int i = 0; i < 6; i++) {
+            String nomeLongo = "Peça com descrição bem comprida número " + i + " para estourar o limite de 300 caracteres";
+            long pid = ok(post("/api/produtos"), "{\"nome\":\"" + nomeLongo + "\",\"categoriaId\":" + categoria + ",\"preco\":50.00,\"ativo\":true,\"publicado\":false}").get("id").asLong();
+            ok(put("/api/estoque"), "{\"produtoId\":" + pid + ",\"unidadeId\":" + c.unidade() + ",\"quantidade\":0}");
+            if (i > 0) itensJson.append(',');
+            itensJson.append("{\"tipo\":\"PECA\",\"produtoId\":").append(pid).append(",\"quantidade\":1}");
+        }
+        JsonNode d = ok(put("/api/ordens/" + c.ordem() + "/opcoes"), "[{\"nome\":\"Completa\",\"prazoDias\":1,\"garantiaDias\":90,\"itens\":[" + itensJson + "]}]");
+        ok(post("/api/ordens/" + c.ordem() + "/decisao"), "{\"opcaoId\":" + d.get("opcoes").get(0).get("id").asLong() + ",\"aprovar\":true}");
+        ok(put("/api/ordens/" + c.ordem() + "/status"), "{\"status\":\"PRONTO\"}");
+
+        JsonNode entregue = ok(post("/api/ordens/" + c.ordem() + "/entregar"), "{\"formaPagamento\":\"DINHEIRO\"}");
+        String textoEvento = null;
+        for (JsonNode ev : entregue.get("eventos")) {
+            if ("ESTOQUE_INSUFICIENTE".equals(ev.get("tipo").asText())) textoEvento = ev.get("texto").asText();
+        }
+        assertTrue(textoEvento != null && textoEvento.length() == 300 && textoEvento.endsWith("…"), "evento truncado em 300 chars com …: " + textoEvento);
+    }
+
+    @Test
+    void dashboardIgnoraVendasCanceladasNoFaturamentoETicket() throws Exception {
+        JsonNode antes = ler("/api/painel/assistencia");
+        long cat = ler("/api/categorias").get(0).get("id").asLong();
+        long prod = ok(post("/api/produtos"), "{\"nome\":\"Item Dash Cancela\",\"categoriaId\":" + cat + ",\"preco\":250.00,\"ativo\":true,\"publicado\":false}").get("id").asLong();
+        long vendaId = ok(post("/api/vendas"), "{\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + prod + ",\"qtd\":1,\"diasGarantia\":0}]}").get("id").asLong();
+        ok(post("/api/vendas/" + vendaId + "/cancelar"), "{\"motivo\":\"Cancelamento teste dashboard\"}");
+
+        JsonNode depois = ler("/api/painel/assistencia");
+        assertEquals(0, antes.get("faturamentoVendas").decimalValue().compareTo(depois.get("faturamentoVendas").decimalValue()), "venda cancelada não soma no faturamento");
+        assertEquals(0, antes.get("ticketMedio").decimalValue().compareTo(depois.get("ticketMedio").decimalValue()), "venda cancelada não entra no ticket médio");
     }
 }

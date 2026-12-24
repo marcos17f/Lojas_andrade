@@ -28,7 +28,7 @@ public class FiltroSessao extends OncePerRequestFilter {
         this.usuarios = usuarios;
     }
 
-    static String lerCookie(HttpServletRequest req) {
+    public static String lerCookie(HttpServletRequest req) {
         Cookie[] cookies = req.getCookies();
         if (cookies == null) return null;
         for (Cookie c : cookies) {

@@ -88,7 +88,8 @@ public class IndicadoresController {
             if (e.getTipo() == EventoOrdem.Tipo.SITUACAO && e.getTexto().equals(OrdemCicloService.nomeDaSituacao(Status.AGUARDANDO_APROVACAO))) enviados++;
             if (e.getTipo() == EventoOrdem.Tipo.APROVACAO) aprovados++;
         }
-        List<Venda> doMes = vendas.findAll().stream().filter(v -> !v.getCriadaEm().isBefore(ini) && v.getCriadaEm().isBefore(fim)).toList();
+        List<Venda> doMes = vendas.findAll().stream()
+                .filter(v -> !"CANCELADA".equals(v.getSituacao()) && !v.getCriadaEm().isBefore(ini) && v.getCriadaEm().isBefore(fim)).toList();
         BigDecimal faturamentoVendas = doMes.stream().map(Venda::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         long atendimentos = entreguesNoMes + doMes.size();
         BigDecimal ticket = atendimentos == 0 ? BigDecimal.ZERO

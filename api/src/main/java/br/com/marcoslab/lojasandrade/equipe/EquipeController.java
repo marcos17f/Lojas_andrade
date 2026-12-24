@@ -1,7 +1,9 @@
 package br.com.marcoslab.lojasandrade.equipe;
 
+import br.com.marcoslab.lojasandrade.config.FiltroSessao;
 import br.com.marcoslab.lojasandrade.config.SessaoService;
 import br.com.marcoslab.lojasandrade.erro.Erros;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -101,13 +103,15 @@ public class EquipeController {
     /** Cada usuário troca a própria senha (confere a atual). A do dono principal vem da instalação. */
     @org.springframework.web.bind.annotation.PostMapping("/api/me/senha")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void trocarSenha(@Valid @RequestBody TrocaSenha d, Authentication a) {
+    public void trocarSenha(@Valid @RequestBody TrocaSenha d, Authentication a, HttpServletRequest req) {
         Usuario u = repo.findByLogin(a.getName())
                 .orElseThrow(() -> new Erros.Conflito("A senha do dono principal é definida na instalação do sistema. Fale com o suporte para trocar."));
         if (!encoder.matches(d.atual(), u.getSenhaHash())) throw new Erros.Validacao(Map.of("atual", "A senha atual não confere."));
         if (d.nova().length() < 8) throw new Erros.Validacao(Map.of("nova", SENHA_CURTA));
         u.setSenhaHash(encoder.encode(d.nova()));
         repo.save(u);
+        // derruba os outros aparelhos logados com a senha antiga, mantendo a sessão atual
+        sessoes.revogarOutras(u.getLogin(), FiltroSessao.lerCookie(req));
     }
 
     @GetMapping("/api/usuarios")

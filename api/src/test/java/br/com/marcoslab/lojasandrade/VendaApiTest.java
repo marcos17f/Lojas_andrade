@@ -131,4 +131,42 @@ class VendaApiTest {
         postar("/api/vendas", "{\"unidadeId\":" + u + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p + ",\"qtd\":4}]}")
                 .andExpect(status().isConflict());
     }
+
+    @Test
+    void cancelarDuasVezesDa409ENaoDuplicaEstoqueNemCaixa() throws Exception {
+        long u = criado("/api/unidades", "{\"nome\":\"Loja Cancela Duplo\",\"endereco\":\"Rua C, 9\",\"ativa\":true}").get("id").asLong();
+        long p1 = produto("Película Ordem 1", "Película");
+        long p2 = produto("Película Ordem 2", "Película");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/estoque")
+                        .with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"produtoId\":" + p1 + ",\"unidadeId\":" + u + ",\"quantidade\":10}"))
+                .andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/estoque")
+                        .with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"produtoId\":" + p2 + ",\"unidadeId\":" + u + ",\"quantidade\":8}"))
+                .andExpect(status().isOk());
+
+        // envia itens em ordem inversa de produtoId para exercitar a ordenação anti-deadlock
+        long vendaId = criado("/api/vendas", "{\"unidadeId\":" + u + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + p2
+                + ",\"qtd\":3},{\"produtoId\":" + p1 + ",\"qtd\":2}]}").get("id").asLong();
+
+        postar("/api/vendas/" + vendaId + "/cancelar", "{\"motivo\":\"Desistência\"}").andExpect(status().isOk());
+        postar("/api/vendas/" + vendaId + "/cancelar", "{\"motivo\":\"Desistência\"}").andExpect(status().isConflict());
+
+        JsonNode est = json.readTree(mvc.perform(get("/api/estoque?unidadeId=" + u).with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (JsonNode item : est) {
+            if (item.get("produtoId").asLong() == p1) assertEquals(10, item.get("quantidade").asInt(), "estoque do p1 não pode dobrar");
+            if (item.get("produtoId").asLong() == p2) assertEquals(8, item.get("quantidade").asInt(), "estoque do p2 não pode dobrar");
+        }
+
+        String mes = java.time.YearMonth.now(java.time.ZoneId.of("America/Sao_Paulo")).toString();
+        JsonNode lancs = json.readTree(mvc.perform(get("/api/financeiro/lancamentos?mes=" + mes).with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        int estornos = 0;
+        for (JsonNode l : lancs) {
+            if ("VENDA".equals(l.get("origem").asText()) && l.get("origemId").asLong() == vendaId && "SAIDA".equals(l.get("tipo").asText())) estornos++;
+        }
+        assertEquals(1, estornos, "estorno no caixa deve ser lançado uma única vez");
+    }
 }
