@@ -44,6 +44,19 @@ class ComercialExtrasApiTest {
     }
 
     @Test
+    void modeloDePropostaGuardaItensEPodeSerExcluido() throws Exception {
+        long prod = criado("/api/produtos", "{\"nome\":\"Película Modelo\",\"categoriaId\":" + categoria("Película") + ",\"preco\":25.00,\"ativo\":true,\"publicado\":false}").get("id").asLong();
+        JsonNode m = criado("/api/propostas/modelos", "{\"nome\":\"Kit proteção\",\"titulo\":\"Kit película + capinha\",\"validadeDias\":10,\"itens\":[{\"produtoId\":" + prod + ",\"qtd\":2}]}");
+        assertEquals("Kit proteção", m.get("nome").asText());
+        assertEquals(2, m.get("itens").get(0).get("qtd").asInt());
+        enviar(post("/api/propostas/modelos"), "{\"nome\":\"Vazio\",\"titulo\":\"x\",\"validadeDias\":7,\"itens\":[]}").andExpect(status().isBadRequest());
+        String lista = mvc.perform(get("/api/propostas/modelos").with(httpBasic("loja", "senha-teste"))).andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertTrue(lista.contains("Kit proteção"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/propostas/modelos/" + m.get("id").asLong()).with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void chatDaEquipeGuardaAutorEBuscaSoAsNovas() throws Exception {
         long id = criado("/api/chat-equipe", "{\"texto\":\"Chegou a tela do A54\"}").get("id").asLong();
         criado("/api/chat-equipe", "{\"texto\":\"Já separei\"}");

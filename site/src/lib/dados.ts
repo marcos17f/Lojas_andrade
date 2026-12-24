@@ -2,6 +2,7 @@ import type { ConfigItem } from "./menu";
 import { demo } from "./demo";
 import { real } from "./real";
 import type {
+  ModeloProposta,
   SessaoAparelho,
   MovimentoEstoque,
   ResultadoImportacao,
@@ -132,6 +133,9 @@ export interface Dados {
   atualizarPerfil(p: PerfilEntrada): Promise<Usuario>;
   /** Aparelhos conectados (sessões de login) de quem está logado. */
   sessoes(): Promise<SessaoAparelho[]>;
+  modelosProposta(): Promise<ModeloProposta[]>;
+  salvarModeloProposta(m: Omit<ModeloProposta, "id">): Promise<ModeloProposta>;
+  excluirModeloProposta(id: number): Promise<void>;
   encerrarSessao(id: string): Promise<void>;
   sairDasOutras(): Promise<{ encerradas: number }>;
   propostaPublica(codigo: string): Promise<PropostaPublica>;

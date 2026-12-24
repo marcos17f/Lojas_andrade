@@ -145,6 +145,7 @@ const chatDemo: MensagemEquipe[] = [];
 let atual = equipeDemo[0];
 const menuDemo: import("./menu").ConfigItem[] = [];
 const movimentosDemo: import("./tipos").MovimentoEstoque[] = [];
+const modelosPropostaDemo: import("./tipos").ModeloProposta[] = [];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
 
@@ -757,6 +758,16 @@ export const demo: Dados = {
   chatEquipe: async (depois, com) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0) && (m.destinatarioLogin ?? null) === (com ?? null))),
   pessoasChat: async () => [],
   trocarSenha: async () => { throw new ErroApi(409, "Na demonstração a senha não muda."); },
+  modelosProposta: () => espera(modelosPropostaDemo),
+  async salvarModeloProposta(m) {
+    const novo = { ...m, id: novoId() };
+    modelosPropostaDemo.push(novo);
+    return novo;
+  },
+  async excluirModeloProposta(id) {
+    const i = modelosPropostaDemo.findIndex((m) => m.id === id);
+    if (i >= 0) modelosPropostaDemo.splice(i, 1);
+  },
   sessoes: () => espera([{ id: "demo000000000000", aparelho: "Este navegador", criadaEm: new Date().toISOString(), expiraEm: new Date(Date.now() + 7 * 864e5).toISOString(), atual: true }]),
   encerrarSessao: async () => undefined,
   sairDasOutras: async () => ({ encerradas: 0 }),

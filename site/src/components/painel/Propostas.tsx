@@ -1,10 +1,10 @@
 "use client";
 
-import { CheckCircle2, CircleDollarSign, FileText, MessageCircle, Plus, Trash2, X } from "lucide-react";
+import { BookmarkPlus, CheckCircle2, CircleDollarSign, Copy, FileText, MessageCircle, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, hojeISO } from "@/lib/datas";
-import { FORMAS_PAGAMENTO, type Cliente, type Produto, type Proposta } from "@/lib/tipos";
+import { FORMAS_PAGAMENTO, type Cliente, type ModeloProposta, type Produto, type Proposta } from "@/lib/tipos";
 import { ComoUsar } from "./Ajuda";
 import { Aviso, Carregando, inputCls, msgErro, useCarregar } from "./ui";
 import { FORMAS } from "./VendaRapida";
@@ -38,8 +38,12 @@ function textoWhatsApp(p: Proposta, loja: string) {
 
 type Form = { id?: number; cliente: { id: number; nome: string } | null; titulo: string; validade: string; observacoes: string; itens: { produtoId: number; qtd: number }[] };
 
-function Editor({ inicial, produtos, fechar, salvo }: { inicial: Form; produtos: Produto[]; fechar: () => void; salvo: () => void }) {
+function Editor({ inicial, produtos, modelos, fechar, salvo, modeloSalvo }: {
+  inicial: Form; produtos: Produto[]; modelos: ModeloProposta[]; fechar: () => void; salvo: () => void; modeloSalvo: () => void;
+}) {
   const [f, setF] = useState(inicial);
+  const [nomeModelo, setNomeModelo] = useState<string | null>(null);
+  const [avisoModelo, setAvisoModelo] = useState("");
   const [busca, setBusca] = useState("");
   const [achados, setAchados] = useState<Cliente[]>([]);
   const [buscaProd, setBuscaProd] = useState("");
@@ -71,6 +75,26 @@ function Editor({ inicial, produtos, fechar, salvo }: { inicial: Form; produtos:
     }
   }
 
+  function usarModelo(id: string) {
+    const m = modelos.find((x) => String(x.id) === id);
+    if (!m) return;
+    setF({ ...f, titulo: m.titulo, observacoes: m.observacoes ?? "", validade: somarDias(m.validadeDias), itens: m.itens.filter((i) => prod(i.produtoId)).map((i) => ({ ...i })) });
+  }
+
+  async function guardarModelo() {
+    if (!nomeModelo?.trim()) return;
+    if (!f.titulo.trim() || !f.itens.length) return setErro("Para salvar como modelo, preencha o título e pelo menos um item.");
+    const dias = f.validade ? Math.max(0, Math.round((new Date(f.validade + "T12:00:00").getTime() - Date.now()) / 86400000)) : 7;
+    try {
+      await api.salvarModeloProposta({ nome: nomeModelo.trim(), titulo: f.titulo.trim(), observacoes: f.observacoes.trim() || null, validadeDias: Math.min(365, dias), itens: f.itens });
+      setNomeModelo(null);
+      setAvisoModelo("Modelo salvo.");
+      modeloSalvo();
+    } catch (x) {
+      setErro(msgErro(x));
+    }
+  }
+
   const rot = "grid gap-1.5 text-xs font-semibold text-gray-600";
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4" role="dialog" aria-modal aria-label={f.id ? "Editar proposta" : "Nova proposta"}>
@@ -79,6 +103,14 @@ function Editor({ inicial, produtos, fechar, salvo }: { inicial: Form; produtos:
           <h2 className="text-lg font-semibold">{f.id ? "Editar proposta" : "Nova proposta"}</h2>
           <button type="button" aria-label="Fechar" className="text-gray-400 hover:text-gray-700" onClick={fechar}><X size={18} /></button>
         </div>
+        {!f.id && modelos.length > 0 && (
+          <label className={rot}>Começar de um modelo
+            <select className={inputCls} defaultValue="" onChange={(e) => usarModelo(e.target.value)}>
+              <option value="">— em branco —</option>
+              {modelos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+            </select>
+          </label>
+        )}
         <div className={rot}>
           <span>Cliente <span className="text-red-600">*</span></span>
           {f.cliente ? (
@@ -130,9 +162,20 @@ function Editor({ inicial, produtos, fechar, salvo }: { inicial: Form; produtos:
         </div>
         <label className={rot}>Observações (vão na mensagem ao cliente)<textarea className={`${inputCls} min-h-20 py-3`} value={f.observacoes} onChange={(e) => setF({ ...f, observacoes: e.target.value })} maxLength={1000} /></label>
         <Aviso texto={erro} />
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-line" onClick={fechar}>Cancelar</button>
-          <button className="btn btn-blue" disabled={salvando}>{salvando ? "Salvando…" : f.id ? "Salvar" : "Criar proposta"}</button>
+        <Aviso tipo="ok" texto={avisoModelo} />
+        {nomeModelo !== null && (
+          <div className="flex flex-wrap items-end gap-2 rounded-xl bg-gray-50 p-3">
+            <label className={`${rot} flex-1`}>Nome do modelo<input className={inputCls} value={nomeModelo} maxLength={80} autoFocus onChange={(e) => setNomeModelo(e.target.value)} placeholder="Ex.: Kit proteção iPhone" /></label>
+            <button type="button" className="btn btn-blue" disabled={!nomeModelo.trim()} onClick={guardarModelo}>Salvar modelo</button>
+            <button type="button" className="btn btn-line" onClick={() => setNomeModelo(null)}>Cancelar</button>
+          </div>
+        )}
+        <div className="flex flex-wrap justify-between gap-2">
+          <button type="button" className="btn btn-line" onClick={() => { setNomeModelo(f.titulo); setAvisoModelo(""); }}><BookmarkPlus size={15} aria-hidden /> Salvar como modelo</button>
+          <span className="flex gap-2">
+            <button type="button" className="btn btn-line" onClick={fechar}>Cancelar</button>
+            <button className="btn btn-blue" disabled={salvando}>{salvando ? "Salvando…" : f.id ? "Salvar" : "Criar proposta"}</button>
+          </span>
         </div>
       </form>
     </div>
@@ -182,14 +225,16 @@ function Converter({ p, lojas, fechar, pronto }: { p: Proposta; lojas: { id: num
 /** Propostas: orçamento de venda para o cliente (itens do catálogo, validade, envio pelo WhatsApp); aceita, vira pedido de venda. */
 export function Propostas() {
   const carregar = useCallback(async () => {
-    const [lista, produtos, unidades, loja] = await Promise.all([api.propostas(), api.produtos(), api.unidades().catch(() => []), api.loja().catch(() => null)]);
-    return { lista, produtos, lojas: unidades.flatMap((u) => (u.id != null && u.ativa ? [{ id: u.id, nome: u.nome }] : [])), nomeLoja: loja?.nome ?? "loja" };
+    const [lista, produtos, unidades, loja, modelos] = await Promise.all([api.propostas(), api.produtos(), api.unidades().catch(() => []), api.loja().catch(() => null),
+      api.modelosProposta().catch(() => [] as ModeloProposta[])]);
+    return { lista, produtos, modelos, lojas: unidades.flatMap((u) => (u.id != null && u.ativa ? [{ id: u.id, nome: u.nome }] : [])), nomeLoja: loja?.nome ?? "loja" };
   }, []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const [editor, setEditor] = useState<Form | null>(null);
   const [converter, setConverter] = useState<Proposta | null>(null);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<"" | Situacao>("");
+  const [verModelos, setVerModelos] = useState(false);
   const [falha, setFalha] = useState("");
   const [ok, setOk] = useState("");
 
@@ -232,9 +277,31 @@ export function Propostas() {
         </div>
         <div className="flex flex-wrap gap-2">
           <ComoUsar aba="propostas" acao={nova} />
+          <button className="btn btn-line" aria-pressed={verModelos} onClick={() => setVerModelos(!verModelos)}><Copy size={15} aria-hidden /> Modelos ({dados.modelos.length})</button>
           <button className="btn btn-blue" onClick={nova}><Plus size={16} aria-hidden /> Nova proposta</button>
         </div>
       </div>
+      {verModelos && (
+        <section className="card grid gap-2 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold">Modelos de proposta</h2>
+            <p className="text-xs text-gray-500">Crie no editor da proposta, em &ldquo;Salvar como modelo&rdquo;.</p>
+          </div>
+          {dados.modelos.length === 0 ? <p className="py-4 text-center text-sm text-gray-500">Nenhum modelo ainda.</p> : (
+            <ul className="grid gap-2">
+              {dados.modelos.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm">
+                  <span><b>{m.nome}</b><span className="block text-xs text-gray-500">{m.titulo} · {m.itens.length} item(ns) · válida por {m.validadeDias} dia(s)</span></span>
+                  <span className="flex gap-2">
+                    <button className="btn btn-line !min-h-8 !px-3 !text-xs" onClick={() => setEditor({ cliente: null, titulo: m.titulo, validade: somarDias(m.validadeDias), observacoes: m.observacoes ?? "", itens: m.itens.map((i) => ({ ...i })) })}>Usar</button>
+                    <button className="btn btn-line !min-h-8 !px-3 !text-xs !text-red-700" onClick={() => acao(() => api.excluirModeloProposta(m.id), "Modelo excluído.")}>Excluir</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cartoes.map((c) => (
           <li key={c.nome}>
@@ -309,7 +376,7 @@ export function Propostas() {
           </div>
         )}
       </section>
-      {editor && <Editor key={editor.id ?? "nova"} inicial={editor} produtos={dados.produtos} fechar={() => setEditor(null)} salvo={() => { setEditor(null); recarregar(); }} />}
+      {editor && <Editor key={editor.id ?? "nova"} inicial={editor} produtos={dados.produtos} modelos={dados.modelos} modeloSalvo={recarregar} fechar={() => setEditor(null)} salvo={() => { setEditor(null); recarregar(); }} />}
       {converter && <Converter p={converter} lojas={dados.lojas} fechar={() => setConverter(null)} pronto={() => { setOk(`${converter.numero} aceita: o pedido foi gerado em Pedidos de venda.`); setConverter(null); recarregar(); }} />}
     </div>
   );

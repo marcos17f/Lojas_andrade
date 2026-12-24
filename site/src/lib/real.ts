@@ -119,6 +119,11 @@ export const real: Dados = {
   trocarSenha: (atual, nova) => post("/api/me/senha", { atual, nova }),
   atualizarPerfil: (p) => put("/api/me", p),
   sessoes: () => get("/api/me/sessoes"),
+  modelosProposta: () => get("/api/propostas/modelos"),
+  salvarModeloProposta: (m) => post("/api/propostas/modelos", m),
+  async excluirModeloProposta(id) {
+    await del(`/api/propostas/modelos/${id}`);
+  },
   async encerrarSessao(id) {
     await del(`/api/me/sessoes/${id}`);
   },
