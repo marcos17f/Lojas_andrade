@@ -1,4 +1,5 @@
 services:
+  # Produção: o que a loja usa. Só recebe o que foi aprovado no branch feat/v1.
   - type: web
     name: lojasandrade-api
     runtime: docker
@@ -8,6 +9,7 @@ services:
     plan: free
     # mesma região do banco (Neon AWS US East 2, Ohio)
     region: ohio
+    branch: feat/v1
     envVars:
       # banco
       - key: DB_URL
@@ -21,7 +23,7 @@ services:
         sync: false
       - key: PAINEL_SENHA
         sync: false
-      # endereço do painel na Vercel (links de recibo, proposta e OS; CORS)
+      # endereço do painel (links de recibo, proposta e OS; CORS)
       - key: SITE_URL
         sync: false
       - key: CORS_ORIGENS
@@ -36,6 +38,37 @@ services:
       - key: EVOLUTION_WEBHOOK_TOKEN
         sync: false
       # agente de IA
+      - key: AGENTE_PROVEDOR
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+
+  # Teste: tudo o que está em desenvolvimento (branch teste/ciclo-os), com banco próprio (branch "teste" do Neon).
+  # Sem Evolution: as mensagens de WhatsApp ficam só registradas (envio simulado), nunca chegam a cliente real.
+  - type: web
+    name: lojasandrade-api-teste
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/saude
+    plan: free
+    region: ohio
+    branch: teste/ciclo-os
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: PAINEL_USUARIO
+        sync: false
+      - key: PAINEL_SENHA
+        sync: false
+      - key: SITE_URL
+        sync: false
+      - key: CORS_ORIGENS
+        sync: false
       - key: AGENTE_PROVEDOR
         value: gemini
       - key: GEMINI_API_KEY
