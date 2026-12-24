@@ -521,7 +521,7 @@ export function Kanban() {
         </div>
       </div>
 
-      <nav aria-label="Funis" className="flex gap-4 border-b border-line">
+      <nav aria-label="Funis" className="flex gap-4 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap border-b border-line">
         <span className="-mb-px border-b-2 border-brand px-1 pb-2 text-sm font-bold text-brand">Funil ativo</span>
       </nav>
 

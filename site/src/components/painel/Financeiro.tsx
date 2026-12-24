@@ -136,7 +136,7 @@ export function Financeiro() {
           <button className="btn btn-blue" onClick={() => novo(aba === "receber" ? "ENTRADA" : "SAIDA", aba !== "todos")}><Plus size={16} aria-hidden /> Novo lançamento</button>
         </div>
       </div>
-      <nav className="flex gap-4" aria-label="Financeiro">
+      <nav className="flex gap-4 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" aria-label="Financeiro">
         {([["todos", "Lançamentos"], ["receber", "Contas a receber"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"], ["recibos", "Recibos"], ["analises", "Análises"]] as const).map(([id, nome]) => (
           <button key={id} aria-current={aba === id} onClick={() => { setAba(id); setCategoria(""); }}
             className={`border-b-2 pb-3 text-sm font-semibold ${aba === id ? "border-brand text-brand" : "border-transparent text-gray-500 hover:text-gray-800"}`}>{nome}</button>

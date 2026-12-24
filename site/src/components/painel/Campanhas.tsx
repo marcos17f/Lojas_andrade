@@ -269,7 +269,7 @@ export function Campanhas() {
             <button className="btn btn-blue" onClick={() => setNovo(true)}><Plus size={16} aria-hidden /> Novo disparo</button>
           </div>
         </div>
-        <nav className="flex gap-4" aria-label="Disparos">
+        <nav className="flex gap-4 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" aria-label="Disparos">
           {abas.map((a) => (
             <button key={a.id} aria-current={aba === a.id} onClick={() => setAba(a.id)}
               className={`flex items-center gap-1.5 border-b-2 pb-3 text-sm font-semibold ${aba === a.id ? "border-brand text-brand" : "border-transparent text-gray-500 hover:text-gray-800"}`}>
