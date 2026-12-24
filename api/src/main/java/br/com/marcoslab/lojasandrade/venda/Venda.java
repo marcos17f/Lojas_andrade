@@ -27,6 +27,15 @@ public class Venda {
     /** Código do link público do recibo. */
     @Column(name = "codigo_recibo")
     private String codigoRecibo;
+    /** CONCLUIDA ou CANCELADA. */
+    @Column(nullable = false)
+    private String situacao = "CONCLUIDA";
+    @Column(name = "cancelada_em")
+    private LocalDateTime canceladaEm;
+    @Column(name = "motivo_cancelamento")
+    private String motivoCancelamento;
+    @Column(name = "unidade_id")
+    private Long unidadeId;
 
     public LocalDateTime getCriadaEm() { return criadaEm; }
     public String getCodigoRecibo() { return codigoRecibo; }
@@ -39,4 +48,12 @@ public class Venda {
     public void setFormaPagamento(String v) { formaPagamento = v; }
     public BigDecimal getTotal() { return total; }
     public void setTotal(BigDecimal v) { total = v; }
+    public String getSituacao() { return situacao; }
+    public void setSituacao(String v) { situacao = v; }
+    public LocalDateTime getCanceladaEm() { return canceladaEm; }
+    public void setCanceladaEm(LocalDateTime v) { canceladaEm = v; }
+    public String getMotivoCancelamento() { return motivoCancelamento; }
+    public void setMotivoCancelamento(String v) { motivoCancelamento = v; }
+    public Long getUnidadeId() { return unidadeId; }
+    public void setUnidadeId(Long v) { unidadeId = v; }
 }

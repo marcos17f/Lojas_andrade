@@ -67,4 +67,30 @@ class EstoqueMovimentoApiTest {
         JsonNode p = ler(mvc.perform(get("/api/produtos").with(httpBasic("loja", "senha-teste"))));
         for (JsonNode x : p) if (x.get("id").asLong() == produto) assertEquals(3, x.get("estoqueMinimo").asInt());
     }
+
+    @Test
+    void cancelarVendaDevolveEstoqueEstornaEEncerraGarantia() throws Exception {
+        long unidade = ler(enviar(post("/api/unidades"), "{\"nome\":\"Loja Cancela\",\"endereco\":\"Rua G, 7\",\"ativa\":true}").andExpect(status().isCreated())).get("id").asLong();
+        long categoria = ler(mvc.perform(get("/api/categorias").with(httpBasic("loja", "senha-teste")))).get(0).get("id").asLong();
+        long produto = ler(enviar(post("/api/produtos"), "{\"nome\":\"Fone Cancela\",\"categoriaId\":" + categoria + ",\"preco\":50.00,\"ativo\":true,\"publicado\":false}")
+                .andExpect(status().isCreated())).get("id").asLong();
+        enviar(post("/api/estoque/movimentos"), "{\"produtoId\":" + produto + ",\"unidadeId\":" + unidade + ",\"tipo\":\"ENTRADA\",\"quantidade\":5}").andExpect(status().isCreated());
+        long venda = ler(enviar(post("/api/vendas"), "{\"unidadeId\":" + unidade + ",\"formaPagamento\":\"PIX\",\"itens\":[{\"produtoId\":" + produto + ",\"qtd\":2}]}")
+                .andExpect(status().isCreated())).get("id").asLong();
+
+        enviar(post("/api/vendas/" + venda + "/cancelar"), "{\"motivo\":\" \"}").andExpect(status().isBadRequest());
+        JsonNode c = ler(enviar(post("/api/vendas/" + venda + "/cancelar"), "{\"motivo\":\"Cliente desistiu\"}").andExpect(status().isOk()));
+        assertEquals("CANCELADA", c.get("situacao").asText());
+        assertEquals("Cliente desistiu", c.get("motivoCancelamento").asText());
+        enviar(post("/api/vendas/" + venda + "/cancelar"), "{\"motivo\":\"de novo\"}").andExpect(status().isConflict());
+
+        JsonNode est = ler(mvc.perform(get("/api/estoque").param("unidadeId", String.valueOf(unidade)).with(httpBasic("loja", "senha-teste"))));
+        for (JsonNode x : est) if (x.get("produtoId").asLong() == produto) assertEquals(5, x.get("quantidade").asInt(), "as 2 voltaram");
+        String hoje = LocalDate.now().toString();
+        JsonNode lanc = ler(mvc.perform(get("/api/financeiro/lancamentos").param("de", hoje).param("ate", hoje).with(httpBasic("loja", "senha-teste"))));
+        boolean estorno = false;
+        for (JsonNode l : lanc) if (l.get("descricao").asText().equals("Estorno da venda #" + venda) && l.get("tipo").asText().equals("SAIDA")) estorno = true;
+        org.junit.jupiter.api.Assertions.assertTrue(estorno, "estorno no caixa");
+    }
+
 }

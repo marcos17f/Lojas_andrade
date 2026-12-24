@@ -51,6 +51,16 @@ public class GarantiaService {
     }
 
     /** Vigente; vencendo quando faltam {@code diasAviso} dias ou menos (inclusive o último dia); vencida no dia seguinte ao fim. */
+    /** A venda foi cancelada: as garantias dela acabam ontem (ficam no histórico, mas vencidas e sem lembrete). */
+    public void encerrar(Garantia.Origem origem, Long origemId, LocalDate hoje) {
+        for (Garantia g : repo.findByOrigemAndOrigemId(origem, origemId)) {
+            if (g.getFim().isBefore(hoje)) continue;
+            g.setFim(hoje.minusDays(1));
+            if (!g.getDescricao().endsWith("(cancelada)")) g.setDescricao(g.getDescricao() + " (cancelada)");
+            repo.save(g);
+        }
+    }
+
     public static StatusGarantia status(Garantia g, LocalDate hoje, int diasAviso) {
         if (hoje.isAfter(g.getFim())) return StatusGarantia.VENCIDA;
         if (!hoje.plusDays(diasAviso).isBefore(g.getFim())) return StatusGarantia.VENCENDO;

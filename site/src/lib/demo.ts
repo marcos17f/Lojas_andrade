@@ -568,6 +568,13 @@ export const demo: Dados = {
     else prods.push({ ...p, id: novoId() });
     return structuredClone(existente ?? prods[prods.length - 1]);
   },
+  async cancelarVenda(id, motivo) {
+    const v = vendasDemo.find((x) => x.id === id);
+    if (!v) throw new ErroApi(404, "Venda não encontrada.");
+    if (v.situacao === "CANCELADA") throw new ErroApi(409, "Esta venda já foi cancelada.");
+    Object.assign(v, { situacao: "CANCELADA", canceladaEm: new Date().toISOString(), motivoCancelamento: motivo.trim() });
+    return structuredClone(v);
+  },
   vendas: async (de, ate) => structuredClone(vendasDemo.filter((x) => (!de || x.criadaEm.slice(0, 10) >= de) && (!ate || x.criadaEm.slice(0, 10) <= ate)).reverse()),
   async vender(v) {
     if (v.itens.some((i) => i.qtd < 1)) throw new ErroApi(400, "A quantidade precisa ser 1 ou mais.");

@@ -216,6 +216,17 @@ public class EstoqueService {
         return deu;
     }
 
+    /** Venda cancelada: devolve ao estoque da loja (só se a loja controla a quantidade desse produto). */
+    @Transactional
+    public void devolver(Long produtoId, Long unidadeId, int quantidade, String referencia, String usuario) {
+        if (unidadeId == null || quantidade <= 0) return;
+        estoque.travar(produtoId, unidadeId).ifPresent(e -> {
+            e.setQuantidade(e.getQuantidade() + quantidade);
+            estoque.save(e);
+            registrar(e, MovimentoEstoque.Tipo.ENTRADA, quantidade, referencia, usuario);
+        });
+    }
+
     /** Se houver controle de estoque para o produto na unidade, trava a linha e abate a quantidade vendida. */
     @Transactional
     public void baixar(Long produtoId, Long unidadeId, int quantidade, String referencia) {

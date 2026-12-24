@@ -11,6 +11,8 @@ public interface GarantiaRepository extends JpaRepository<Garantia, Long> {
 
     Optional<Garantia> findByCodigo(String codigo);
 
+    List<Garantia> findByOrigemAndOrigemId(Garantia.Origem origem, Long origemId);
+
     List<Garantia> findByClienteIdOrderByFimDesc(Long clienteId);
 
     /** Garantias que ainda não venceram e vencem até {@code limite}. */

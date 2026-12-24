@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,7 +59,11 @@ public class VendaController {
     }
 
     public record VendaResumo(Long id, java.time.LocalDateTime criadaEm, Long clienteId, String clienteNome, String formaPagamento,
-                              BigDecimal total, List<ItemResumo> itens, String codigoRecibo) {
+                              BigDecimal total, List<ItemResumo> itens, String codigoRecibo, String situacao, java.time.LocalDateTime canceladaEm,
+                              String motivoCancelamento) {
+    }
+
+    public record Cancelamento(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 200) String motivo) {
     }
 
     public record ItemDto(@NotNull Long produtoId, @Min(1) int qtd, @Min(0) Integer diasGarantia) {
@@ -118,7 +123,7 @@ public class VendaController {
                 v.getFormaPagamento(), v.getTotal(),
                 porVenda.getOrDefault(v.getId(), List.of()).stream()
                         .map(i -> new ItemResumo(nomes.getOrDefault(i.getProdutoId(), "Produto #" + i.getProdutoId()), i.getQtd(), i.getPrecoUnit())).toList(),
-                v.getCodigoRecibo())).toList();
+                v.getCodigoRecibo(), v.getSituacao(), v.getCanceladaEm(), v.getMotivoCancelamento())).toList();
     }
 
     @PostMapping("/api/vendas")
@@ -136,6 +141,7 @@ public class VendaController {
         v.setFormaPagamento(d.formaPagamento());
         v.setTotal(BigDecimal.ZERO);
         v.setCodigoRecibo(br.com.marcoslab.lojasandrade.ordem.CodigoPublico.novo());
+        v.setUnidadeId(d.unidadeId());
         v = vendas.save(v);
 
         BigDecimal total = BigDecimal.ZERO;
@@ -159,5 +165,27 @@ public class VendaController {
         vendas.save(v);
         financeiro.registrarEntrada("Venda #" + v.getId(), total, "VENDA", v.getId());
         return new VendaResposta(v.getId(), total, geradas, v.getCodigoRecibo());
+    }
+
+    /**
+     * Cancelar a venda: as peças voltam ao estoque da loja (no histórico), o valor sai do caixa como estorno e as garantias geradas acabam
+     * (o cliente não recebe lembrete de garantia de venda cancelada). Venda já cancelada dá 409.
+     */
+    @org.springframework.web.bind.annotation.PostMapping("/api/vendas/{id}/cancelar")
+    @Transactional
+    public VendaResumo cancelar(@org.springframework.web.bind.annotation.PathVariable Long id, @Valid @RequestBody Cancelamento d,
+                                org.springframework.security.core.Authentication quem) {
+        Venda v = vendas.findById(id).orElseThrow(() -> new Erros.NaoEncontrado("Venda não encontrada."));
+        if ("CANCELADA".equals(v.getSituacao())) throw new Erros.Conflito("Esta venda já foi cancelada.");
+        String ref = "Cancelamento da venda #" + v.getId();
+        for (ItemVenda i : itens.findByVendaIdIn(List.of(v.getId()))) estoque.devolver(i.getProdutoId(), v.getUnidadeId(), i.getQtd(), ref, quem.getName());
+        financeiro.registrarSaida("Estorno da venda #" + v.getId(), v.getTotal(), "VENDA", v.getId());
+        garantias.encerrar(Garantia.Origem.VENDA, v.getId(), LocalDate.now(clock));
+        v.setSituacao("CANCELADA");
+        v.setCanceladaEm(LocalDateTime.now(clock));
+        v.setMotivoCancelamento(d.motivo().strip());
+        vendas.save(v);
+        LocalDate dia = v.getCriadaEm().toLocalDate();
+        return listar(dia, dia).stream().filter(r -> r.id().equals(v.getId())).findFirst().orElseThrow();
     }
 }

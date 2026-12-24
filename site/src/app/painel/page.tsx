@@ -349,7 +349,7 @@ export default function PaginaPainel() {
       <Topo eu={eu} nomePapel={NOME_PAPEL[papel]} liberadas={liberadas} irPara={setAba} sair={sair} escuro={tema.escuro} alternarTema={tema.alternar} />
       <main className="min-w-0 flex-1 p-4 pb-32 sm:p-6 sm:pb-32">
         {aba === "inicio" && <Inicio irPara={setAba} />}
-        {aba === "venda" && <Pedidos />}
+        {aba === "venda" && <Pedidos dono={papel === "DONO"} />}
         {aba === "ordens" && <Ordens />}
         {aba === "atendimentos" && <Kanban />}
         {aba === "chat" && <Chat eu={eu} />}

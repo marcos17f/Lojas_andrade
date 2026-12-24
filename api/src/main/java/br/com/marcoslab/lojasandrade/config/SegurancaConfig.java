@@ -72,6 +72,8 @@ public class SegurancaConfig {
                         .requestMatchers("/api/painel/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
+                        // cancelar venda mexe no caixa: só o dono
+                        .requestMatchers(HttpMethod.POST, "/api/vendas/*/cancelar").hasRole("DONO")
                         .requestMatchers("/api/vendas/**", "/api/produtos/**", "/api/estoque/**", "/api/campanhas/**", "/api/agendamentos/**", "/api/propostas/**", "/api/contratos/**").hasAnyRole("DONO", "ATENDENTE")
                         // barra lateral: só o dono muda quais itens aparecem; o estado de cada usuário é dele
                         .requestMatchers(HttpMethod.PUT, "/api/ui/menu").hasRole("DONO")

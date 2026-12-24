@@ -133,6 +133,11 @@ public class FinanceiroController {
         public void registrarEntrada(String descricao, BigDecimal valor, String origem, Long origemId) {
             repo.save(new Lancamento(Tipo.ENTRADA, descricao, valor, LocalDate.now(clock), origem, origemId));
         }
+
+        /** Saída automática (estorno de venda cancelada), com a data de hoje. */
+        public void registrarSaida(String descricao, BigDecimal valor, String origem, Long origemId) {
+            repo.save(new Lancamento(Tipo.SAIDA, descricao, valor, LocalDate.now(clock), origem, origemId));
+        }
     }
 
     /** {@code data} é a data do lançamento (o vencimento, quando ainda não foi pago). {@code pago} nulo conta como pago. */

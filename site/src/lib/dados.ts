@@ -88,6 +88,8 @@ export interface Dados {
   catalogo(): Promise<Produto[]>;
   salvarProduto(p: Omit<Produto, "id"> & { id?: number }): Promise<Produto>;
   vendas(de?: string, ate?: string): Promise<VendaResumo[]>;
+  /** Só o dono: devolve ao estoque, estorna no caixa e encerra as garantias da venda. */
+  cancelarVenda(id: number, motivo: string): Promise<VendaResumo>;
   vender(v: { clienteId?: number; unidadeId?: number; formaPagamento: string; itens: ItemVenda[] }): Promise<VendaResposta>;
   ordens(): Promise<Ordem[]>;
   abrirOrdem(o: { clienteId: number; aparelhoId: number; defeito: string; unidadeId?: number | null }): Promise<Ordem>;

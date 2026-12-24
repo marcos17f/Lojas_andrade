@@ -222,6 +222,7 @@ export type ItemVenda = { produtoId: number; qtd: number; diasGarantia?: number 
 export type VendaResumo = {
   id: number; criadaEm: string; clienteId: number | null; clienteNome: string | null; formaPagamento: string; total: number;
   itens: { nome: string; qtd: number; precoUnit: number }[]; codigoRecibo: string | null;
+  situacao?: "CONCLUIDA" | "CANCELADA"; canceladaEm?: string | null; motivoCancelamento?: string | null;
 };
 export type VendaResposta = { id: number; total: number; garantias: { codigo: string; fim: string }[]; codigoRecibo?: string };
 export type ConsultaResposta = { item: string; fim: string; status: StatusGarantia };
