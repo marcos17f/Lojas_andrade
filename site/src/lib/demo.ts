@@ -143,6 +143,7 @@ const tarefasDemo: Tarefa[] = [];
 const metasDemo: Meta[] = [];
 const chatDemo: MensagemEquipe[] = [];
 let atual = equipeDemo[0];
+const menuDemo: import("./menu").ConfigItem[] = [];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
 
@@ -1036,7 +1037,15 @@ export const demo: Dados = {
       localStorage.setItem("la_ui_estado", json);
     } catch {}
   },
-  menuConfig: () => espera([]),
+  menuConfig: () => espera(menuDemo),
+  salvarMenu: (itens) => {
+    for (const i of itens) {
+      const ex = menuDemo.findIndex((m) => m.chave === i.chave);
+      if (ex >= 0) menuDemo[ex] = i;
+      else menuDemo.push(i);
+    }
+    return espera(menuDemo);
+  },
   estoque: () => espera(estoqueDemo),
   async definirEstoque(e) {
     if (e.quantidade < 0) throw new ErroApi(400, "A quantidade não pode ser negativa.");

@@ -187,6 +187,8 @@ export interface Dados {
   estadoUi(): Promise<string>;
   salvarEstadoUi(json: string): Promise<void>;
   menuConfig(): Promise<ConfigItem[]>;
+  /** Só o dono: quais módulos aparecem no menu de toda a equipe. */
+  salvarMenu(itens: ConfigItem[]): Promise<ConfigItem[]>;
   estoque(): Promise<EstoqueLinha[]>;
   definirEstoque(e: EstoqueLinha): Promise<EstoqueLinha>;
   // ciclo da OS (spec 006)

@@ -78,5 +78,27 @@ export const ITENS: ItemMenu[] = [
 
 export type ConfigItem = { chave: string; ativo: boolean; ordem: number | null };
 
+/** Sempre no menu: sem eles a loja fica sem início, sem ajuda e sem como voltar a ligar os módulos. */
+export const SEMPRE_VISIVEIS = ["dashboard", "suporte", "integracoes", "configuracoes"];
+
+/** Pontos de partida do "Personalizar menu": só marcam as caixas, o dono ajusta. */
+export const MODELOS_MENU: { nome: string; chaves: string[] }[] = [
+  {
+    nome: "Assistência técnica",
+    chaves: ["crm", "leads", "clientes", "produtos", "estoque", "pedidos", "ordens", "whatsapp-chat", "tarefas", "producao", "automacoes", "central",
+      "financeiro", "notas", "relatorios", "equipe", "chat-equipe"],
+  },
+  {
+    nome: "Loja / comércio",
+    chaves: ["crm", "clientes", "produtos", "estoque", "pedidos", "whatsapp-chat", "disparos", "tarefas", "automacoes", "central", "financeiro", "relatorios",
+      "metas", "equipe", "chat-equipe"],
+  },
+  {
+    nome: "Prestador de serviços",
+    chaves: ["crm", "leads", "clientes", "produtos", "propostas", "contratos", "ordens", "whatsapp-chat", "tarefas", "automacoes", "central", "financeiro",
+      "notas", "relatorios", "equipe", "chat-equipe"],
+  },
+];
+
 /** Preferências de interface guardadas por usuário. */
 export type EstadoUi = { barraRecolhida?: boolean; secoesFechadas?: Record<string, boolean> };

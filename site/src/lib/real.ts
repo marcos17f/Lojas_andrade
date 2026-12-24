@@ -244,6 +244,7 @@ export const real: Dados = {
     await put("/api/ui/estado", { json });
   },
   menuConfig: () => get("/api/ui/menu"),
+  salvarMenu: (itens) => put("/api/ui/menu", itens),
   estoque: () => get("/api/estoque"),
   definirEstoque: (e) => put("/api/estoque", e),
   servicos: () => get("/api/servicos"),

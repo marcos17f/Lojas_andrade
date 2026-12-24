@@ -25,6 +25,7 @@ import { Relatorios } from "@/components/painel/Relatorios";
 import { Suporte } from "@/components/painel/Suporte";
 import { Producao } from "@/components/painel/Producao";
 import { Central } from "@/components/painel/Central";
+import { PersonalizarMenu } from "@/components/painel/PersonalizarMenu";
 import { Metas } from "@/components/painel/Metas";
 import { MinhaConta, type SecaoConta } from "@/components/painel/MinhaConta";
 import { Propostas } from "@/components/painel/Propostas";
@@ -244,6 +245,7 @@ export default function PaginaPainel() {
   const tema = useTemaPainel();
   const [estado, setEstado] = useState<EstadoUi>({});
   const [config, setConfig] = useState<ConfigItem[]>([]);
+  const [personalizando, setPersonalizando] = useState(false);
   // celular: o menu vira gaveta por cima da tela
   const [gaveta, setGaveta] = useState(false);
 
@@ -329,6 +331,7 @@ export default function PaginaPainel() {
         sair={sair}
         gaveta={gaveta}
         fecharGaveta={() => setGaveta(false)}
+        personalizar={papel === "DONO" ? () => { setPersonalizando(true); setGaveta(false); } : undefined}
         demo={
           api.modoDemo
             ? {
@@ -368,6 +371,7 @@ export default function PaginaPainel() {
         {aba === "central" && <Central />}
         {aba === "metas" && <Metas />}
         {aba.startsWith("conta") && <MinhaConta eu={eu!} onAtualizar={setEu} nomePapel={NOME_PAPEL[papel]} inicial={(aba.split(":")[1] as SecaoConta | undefined) ?? "conta"} />}
+        {personalizando && <PersonalizarMenu config={config} fechar={() => setPersonalizando(false)} salvo={setConfig} />}
         {aba === "propostas" && <Propostas />}
         {aba === "contratos" && <Contratos />}
         {aba === "notas" && <Notas />}
