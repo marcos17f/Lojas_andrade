@@ -150,7 +150,7 @@ export interface Dados {
   cancelarContrato(id: number, cancelado: boolean): Promise<Contrato>;
   notasDoMes(mes: string): Promise<LinhaNota[]>;
   metas(mes: string): Promise<Meta[]>;
-  definirMeta(m: { mes: string; indicador: IndicadorMeta; alvo: number }): Promise<Meta>;
+  definirMeta(m: { mes: string; indicador: IndicadorMeta; alvo: number; responsavel?: string | null }): Promise<Meta>;
   excluirMeta(id: number): Promise<void>;
   filaAutomatica(dias: number): Promise<EnvioAutomatico[]>;
   cancelarEnvio(id: number): Promise<unknown>;

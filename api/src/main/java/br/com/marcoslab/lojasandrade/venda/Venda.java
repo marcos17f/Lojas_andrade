@@ -36,6 +36,8 @@ public class Venda {
     private String motivoCancelamento;
     @Column(name = "unidade_id")
     private Long unidadeId;
+    /** nome de quem registrou a venda no painel */
+    private String vendedor;
 
     public LocalDateTime getCriadaEm() { return criadaEm; }
     public String getCodigoRecibo() { return codigoRecibo; }
@@ -55,5 +57,7 @@ public class Venda {
     public String getMotivoCancelamento() { return motivoCancelamento; }
     public void setMotivoCancelamento(String v) { motivoCancelamento = v; }
     public Long getUnidadeId() { return unidadeId; }
+    public String getVendedor() { return vendedor; }
+    public void setVendedor(String v) { vendedor = v; }
     public void setUnidadeId(Long v) { unidadeId = v; }
 }

@@ -797,7 +797,7 @@ export const demo: Dados = {
   notasDoMes: async () => [],
   metas: async (mes) => structuredClone(metasDemo.filter((m) => m.mes === mes)),
   async definirMeta(m) {
-    const atual = metasDemo.find((x) => x.mes === m.mes && x.indicador === m.indicador);
+    const atual = metasDemo.find((x) => x.mes === m.mes && x.indicador === m.indicador && (x.responsavel ?? null) === (m.responsavel ?? null));
     if (atual) atual.alvo = m.alvo; else metasDemo.push({ id: novoId(), ...m });
     return structuredClone(atual ?? metasDemo[metasDemo.length - 1]);
   },

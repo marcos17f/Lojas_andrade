@@ -228,6 +228,8 @@ export type VendaResumo = {
   id: number; criadaEm: string; clienteId: number | null; clienteNome: string | null; formaPagamento: string; total: number;
   itens: { nome: string; qtd: number; precoUnit: number }[]; codigoRecibo: string | null;
   situacao?: "CONCLUIDA" | "CANCELADA"; canceladaEm?: string | null; motivoCancelamento?: string | null; unidadeId?: number | null;
+  /** quem registrou a venda */
+  vendedor?: string | null;
 };
 export type VendaResposta = { id: number; total: number; garantias: { codigo: string; fim: string }[]; codigoRecibo?: string };
 export type ConsultaResposta = { item: string; fim: string; status: StatusGarantia };
@@ -260,7 +262,8 @@ export type EnvioAutomatico = {
   conversaId: number; contato: string | null; whatsapp: string | null; ordemId: number | null; campanhaId: number | null;
 };
 export type IndicadorMeta = "FATURAMENTO" | "VENDAS_VALOR" | "VENDAS_QTD" | "OS_FATURAMENTO" | "APROVACAO";
-export type Meta = { id: number; mes: string; indicador: IndicadorMeta; alvo: number };
+/** responsavel null = meta da loja toda */
+export type Meta = { id: number; mes: string; indicador: IndicadorMeta; alvo: number; responsavel?: string | null };
 export type MensagemEquipe = { id: number; autorLogin: string; autorNome: string; texto: string; criadaEm: string; destinatarioLogin?: string | null };
 export type PessoaChat = { login: string; nome: string };
 export type SituacaoProposta = "ABERTA" | "ACEITA" | "RECUSADA";

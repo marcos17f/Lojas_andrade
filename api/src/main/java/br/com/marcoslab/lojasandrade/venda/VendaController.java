@@ -60,7 +60,7 @@ public class VendaController {
 
     public record VendaResumo(Long id, java.time.LocalDateTime criadaEm, Long clienteId, String clienteNome, String formaPagamento,
                               BigDecimal total, List<ItemResumo> itens, String codigoRecibo, String situacao, java.time.LocalDateTime canceladaEm,
-                              String motivoCancelamento, Long unidadeId) {
+                              String motivoCancelamento, Long unidadeId, String vendedor) {
     }
 
     public record Cancelamento(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 200) String motivo) {
@@ -88,10 +88,24 @@ public class VendaController {
     private final FinanceiroService financeiro;
     private final EstoqueService estoque;
     private final UnidadeRepository unidades;
+    private final br.com.marcoslab.lojasandrade.equipe.Perfil.PerfilRepository perfis;
+    private final br.com.marcoslab.lojasandrade.equipe.EquipeController.UsuarioRepository usuarios;
+
+    /** Nome de quem está logado, como aparece na equipe (perfil, cadastro ou o dono). */
+    private String quemVende() {
+        var a = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (a == null || a.getName() == null) return null;
+        return perfis.findById(a.getName()).map(br.com.marcoslab.lojasandrade.equipe.Perfil::getNome).filter(n -> n != null && !n.isBlank())
+                .orElseGet(() -> usuarios.findByLogin(a.getName()).map(br.com.marcoslab.lojasandrade.equipe.Usuario::getNome).orElse("Dono da loja"));
+    }
 
     public VendaController(VendaRepository vendas, ItemVendaRepository itens, ProdutoRepository produtos,
                            CategoriaRepository categorias, ClienteRepository clientes, GarantiaService garantias, Clock clock,
-                           FinanceiroService financeiro, EstoqueService estoque, UnidadeRepository unidades) {
+                           FinanceiroService financeiro, EstoqueService estoque, UnidadeRepository unidades,
+                           br.com.marcoslab.lojasandrade.equipe.Perfil.PerfilRepository perfis,
+                           br.com.marcoslab.lojasandrade.equipe.EquipeController.UsuarioRepository usuarios) {
+        this.perfis = perfis;
+        this.usuarios = usuarios;
         this.financeiro = financeiro;
         this.estoque = estoque;
         this.unidades = unidades;
@@ -123,7 +137,7 @@ public class VendaController {
                 v.getFormaPagamento(), v.getTotal(),
                 porVenda.getOrDefault(v.getId(), List.of()).stream()
                         .map(i -> new ItemResumo(nomes.getOrDefault(i.getProdutoId(), "Produto #" + i.getProdutoId()), i.getQtd(), i.getPrecoUnit())).toList(),
-                v.getCodigoRecibo(), v.getSituacao(), v.getCanceladaEm(), v.getMotivoCancelamento(), v.getUnidadeId())).toList();
+                v.getCodigoRecibo(), v.getSituacao(), v.getCanceladaEm(), v.getMotivoCancelamento(), v.getUnidadeId(), v.getVendedor())).toList();
     }
 
     @PostMapping("/api/vendas")
@@ -142,6 +156,7 @@ public class VendaController {
         v.setTotal(BigDecimal.ZERO);
         v.setCodigoRecibo(br.com.marcoslab.lojasandrade.ordem.CodigoPublico.novo());
         v.setUnidadeId(d.unidadeId());
+        v.setVendedor(quemVende());
         v = vendas.save(v);
 
         BigDecimal total = BigDecimal.ZERO;

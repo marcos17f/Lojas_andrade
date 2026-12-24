@@ -43,6 +43,17 @@ class MetaApiTest {
     }
 
     @Test
+    void metaPorPessoaConviveComADaLojaEValeSoParaVendasEOs() throws Exception {
+        long loja = definir("{\"mes\":\"2031-06\",\"indicador\":\"VENDAS_VALOR\",\"alvo\":9000}").get("id").asLong();
+        JsonNode ana = definir("{\"mes\":\"2031-06\",\"indicador\":\"VENDAS_VALOR\",\"alvo\":3000,\"responsavel\":\"Ana\"}");
+        org.junit.jupiter.api.Assertions.assertNotEquals(loja, ana.get("id").asLong());
+        assertEquals("Ana", ana.get("responsavel").asText());
+        assertEquals(ana.get("id").asLong(), definir("{\"mes\":\"2031-06\",\"indicador\":\"VENDAS_VALOR\",\"alvo\":3500,\"responsavel\":\"Ana\"}").get("id").asLong());
+        mvc.perform(put("/api/metas").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mes\":\"2031-06\",\"indicador\":\"FATURAMENTO\",\"alvo\":1,\"responsavel\":\"Ana\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void recusaMesInvalidoAlvoZeroEAprovacaoAcimaDe100() throws Exception {
         var dono = httpBasic("loja", "senha-teste");
         mvc.perform(put("/api/metas").with(dono).contentType(MediaType.APPLICATION_JSON).content("{\"mes\":\"2031-13\",\"indicador\":\"FATURAMENTO\",\"alvo\":1}"))
