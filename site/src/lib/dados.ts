@@ -3,6 +3,7 @@ import { demo } from "./demo";
 import { real } from "./real";
 import type {
   MovimentoEstoque,
+  ResultadoImportacao,
   PainelWhatsapp,
   PerfilEntrada,
   Aparelho,
@@ -88,6 +89,9 @@ export interface Dados {
   catalogo(): Promise<Produto[]>;
   salvarProduto(p: Omit<Produto, "id"> & { id?: number }): Promise<Produto>;
   vendas(de?: string, ate?: string): Promise<VendaResumo[]>;
+  /** Só o dono: linhas da planilha (CSV lido no navegador); {@code inicio} é o nº da linha na planilha, para apontar os erros. */
+  importarClientes(linhas: Record<string, string>[], inicio: number): Promise<ResultadoImportacao>;
+  importarProdutos(linhas: Record<string, string>[], inicio: number): Promise<ResultadoImportacao>;
   /** Só o dono: devolve ao estoque, estorna no caixa e encerra as garantias da venda. */
   cancelarVenda(id: number, motivo: string): Promise<VendaResumo>;
   vender(v: { clienteId?: number; unidadeId?: number; formaPagamento: string; itens: ItemVenda[] }): Promise<VendaResposta>;

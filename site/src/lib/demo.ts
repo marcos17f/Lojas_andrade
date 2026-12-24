@@ -568,6 +568,11 @@ export const demo: Dados = {
     else prods.push({ ...p, id: novoId() });
     return structuredClone(existente ?? prods[prods.length - 1]);
   },
+  // na demonstração a planilha só é conferida: nada é gravado
+  importarClientes: async (linhas, inicio) => ({ criados: linhas.filter((l) => l.nome?.trim()).length, atualizados: 0, ignorados: 0,
+    erros: linhas.flatMap((l, i) => (l.nome?.trim() ? [] : [{ linha: inicio + i, motivo: "sem nome" }])) }),
+  importarProdutos: async (linhas, inicio) => ({ criados: linhas.filter((l) => l.nome?.trim() && l.preco?.trim()).length, atualizados: 0, ignorados: 0,
+    erros: linhas.flatMap((l, i) => (l.nome?.trim() && l.preco?.trim() ? [] : [{ linha: inicio + i, motivo: "sem nome ou preço" }])) }),
   async cancelarVenda(id, motivo) {
     const v = vendasDemo.find((x) => x.id === id);
     if (!v) throw new ErroApi(404, "Venda não encontrada.");

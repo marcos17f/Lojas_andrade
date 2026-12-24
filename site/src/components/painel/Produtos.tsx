@@ -1,11 +1,20 @@
 "use client";
 
-import { Package, Plus, Wrench, X } from "lucide-react";
+import { FileSpreadsheet, Package, Plus, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl } from "@/lib/datas";
 import type { Produto, Servico } from "@/lib/tipos";
 import { ComoUsar } from "./Ajuda";
+import { ImportarPlanilha, type Coluna } from "./ImportarPlanilha";
+
+const COLUNAS_PRODUTO: Coluna[] = [
+  { campo: "nome", rotulo: "Nome", nomes: ["nome", "produto", "descricao", "nome do produto"], obrigatoria: true },
+  { campo: "preco", rotulo: "Preço", nomes: ["preco", "preco de venda", "valor", "venda", "preco venda"] },
+  { campo: "custo", rotulo: "Custo", nomes: ["custo", "preco de custo", "custo unitario"] },
+  { campo: "categoria", rotulo: "Categoria", nomes: ["categoria", "grupo", "tipo"] },
+  { campo: "estoqueMinimo", rotulo: "Estoque mínimo", nomes: ["estoque minimo", "minimo", "qtd minima"] },
+];
 import { Aviso, Carregando, inputCls, msgErro, useCarregar } from "./ui";
 
 const POR_PAGINA = 20;
@@ -130,13 +139,14 @@ function Editor({ inicial, categorias, fechar, salvo }: { inicial: Form; categor
 }
 
 /** Produtos e serviços: catálogo único (abas Todos/Produtos/Serviços), filtros, lista paginada e cadastro em janela. */
-export function Produtos() {
+export function Produtos({ dono = false }: { dono?: boolean }) {
   const carregar = useCallback(async () => {
     const [produtos, categorias, servicos] = await Promise.all([api.produtos(), api.categorias(), api.servicos()]);
     return { produtos, categorias, servicos };
   }, []);
   const { dados, erro, recarregar } = useCarregar(carregar);
   const [aba, setAba] = useState<"" | "produto" | "servico">("");
+  const [importando, setImportando] = useState(false);
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const [status, setStatus] = useState("");
@@ -197,6 +207,7 @@ export function Produtos() {
           <div className="flex flex-wrap gap-2">
             <ComoUsar aba="produtos" acao={novo} />
             <button className="btn btn-line" onClick={exportar}>⇩ Exportar</button>
+            {dono && <button className="btn btn-line" onClick={() => setImportando(true)}><FileSpreadsheet size={16} aria-hidden /> Importar</button>}
             <button className="btn btn-blue" onClick={novo}><Plus size={16} aria-hidden /> Novo item</button>
           </div>
         </div>
@@ -267,6 +278,10 @@ export function Produtos() {
         </div>
       </section>
       {editor && <Editor key={`${editor.tipo}${editor.id ?? "novo"}`} inicial={editor} categorias={dados.categorias} fechar={() => setEditor(null)} salvo={() => { setEditor(null); recarregar(); }} />}
+      {importando && (
+        <ImportarPlanilha titulo="Importar produtos" colunas={COLUNAS_PRODUTO} exemplo={"Nome;Preço;Custo;Categoria;Estoque mínimo\nPelícula 3D iPhone 15;25,00;3,50;Película;5"}
+          enviar={api.importarProdutos} fechar={() => setImportando(false)} concluido={recarregar} />
+      )}
     </div>
   );
 }

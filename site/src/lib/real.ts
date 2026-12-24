@@ -80,6 +80,8 @@ export const real: Dados = {
   produtos: () => get("/api/produtos"),
   catalogo: () => req("GET", "/api/publico/catalogo"),
   salvarProduto: (p) => (p.id ? put(`/api/produtos/${p.id}`, p) : post("/api/produtos", p)),
+  importarClientes: (linhas, inicio) => post(`/api/importar/clientes?inicio=${inicio}`, linhas),
+  importarProdutos: (linhas, inicio) => post(`/api/importar/produtos?inicio=${inicio}`, linhas),
   cancelarVenda: (id, motivo) => post(`/api/vendas/${id}/cancelar`, { motivo }),
   vendas: (de, ate) => get(`/api/vendas?${new URLSearchParams({ ...(de ? { de } : {}), ...(ate ? { ate } : {}) })}`),
   vender: (v) => post("/api/vendas", v),

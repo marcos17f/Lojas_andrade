@@ -357,8 +357,8 @@ export default function PaginaPainel() {
         {aba === "whatsapp" && <ConexaoWhatsapp />}
         {aba === "agente" && <AgenteIA />}
         {aba === "cadastros" && <Configuracoes inicial="lojas" />}
-        {aba === "clientes" && <Clientes />}
-        {aba === "produtos" && <Produtos />}
+        {aba === "clientes" && <Clientes dono={papel === "DONO"} />}
+        {aba === "produtos" && <Produtos dono={papel === "DONO"} />}
         {aba === "estoque" && <Estoque irPara={setAba} />}
         {aba === "lembretes" && <Tarefas />}
         {aba === "campanhas" && <Campanhas />}
