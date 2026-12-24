@@ -1,0 +1,9 @@
+{
+  // Despertador da API de produção: roda a cada 10 min; o código decide se está no horário da loja.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "lojasandrade-acordador",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "triggers": { "crons": ["*/10 * * * *"] }
+}
