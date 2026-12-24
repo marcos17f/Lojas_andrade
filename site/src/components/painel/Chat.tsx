@@ -118,7 +118,7 @@ export function Chat({ eu }: { eu: Usuario | null }) {
         <aside className={`min-h-0 flex-col rounded-2xl bg-white p-2 ring-1 ring-line ${atual ? "hidden lg:flex" : "flex"}`}>
           <div className="mb-2 grid gap-2 p-1">
             <input type="search" aria-label="Buscar conversa" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nome ou WhatsApp…" className={`${inputCls} !min-h-10 text-sm`} />
-            <div role="tablist" aria-label="Filtrar conversas" className="flex gap-1 overflow-x-auto pb-1">
+            <div role="tablist" aria-label="Filtrar conversas" className="flex flex-wrap gap-1">
               {FILTROS.map((f) => (
                 <button key={f.id} type="button" role="tab" aria-selected={filtro === f.id} onClick={() => { setFiltro(f.id); setSoVencidas(false); }}
                   className={`min-h-8 shrink-0 rounded-full px-3 text-xs font-bold ${filtro === f.id ? "bg-brand text-white" : "bg-black/5 text-ink/75"}`}>
