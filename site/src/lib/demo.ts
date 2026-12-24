@@ -144,6 +144,7 @@ const metasDemo: Meta[] = [];
 const chatDemo: MensagemEquipe[] = [];
 let atual = equipeDemo[0];
 const menuDemo: import("./menu").ConfigItem[] = [];
+const movimentosDemo: import("./tipos").MovimentoEstoque[] = [];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
 
@@ -1075,6 +1076,18 @@ export const demo: Dados = {
     return espera(menuDemo);
   },
   estoque: () => espera(estoqueDemo),
+  async movimentarEstoque(m) {
+    const ex = estoqueDemo.find((x) => x.produtoId === m.produtoId && x.unidadeId === m.unidadeId);
+    const antes = ex?.quantidade ?? 0;
+    const depois = m.tipo === "ENTRADA" ? antes + m.quantidade : m.tipo === "SAIDA" ? antes - m.quantidade : m.quantidade;
+    if (depois < 0) throw new ErroApi(409, `Saída maior que o saldo (${antes}).`);
+    if (ex) ex.quantidade = depois;
+    else estoqueDemo.push({ produtoId: m.produtoId, unidadeId: m.unidadeId, quantidade: depois });
+    movimentosDemo.unshift({ id: novoId(), produtoId: m.produtoId, produto: prods.find((p) => p.id === m.produtoId)?.nome ?? null, unidadeId: m.unidadeId,
+      tipo: m.tipo, quantidade: depois - antes, saldo: depois, motivo: m.motivo, usuario: atual.login, criadoEm: new Date().toISOString() });
+    return { produtoId: m.produtoId, unidadeId: m.unidadeId, quantidade: depois };
+  },
+  movimentosEstoque: (de, ate, produtoId) => espera(movimentosDemo.filter((m) => m.criadoEm.slice(0, 10) >= de && m.criadoEm.slice(0, 10) <= ate && (!produtoId || m.produtoId === produtoId))),
   async definirEstoque(e) {
     if (e.quantidade < 0) throw new ErroApi(400, "A quantidade não pode ser negativa.");
     const ex = estoqueDemo.find((x) => x.produtoId === e.produtoId && x.unidadeId === e.unidadeId);

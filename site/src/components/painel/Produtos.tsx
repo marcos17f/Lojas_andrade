@@ -14,15 +14,15 @@ type Item =
   | { tipo: "produto"; chave: string; nome: string; preco: number; ativo: boolean; categoria: string; p: Produto }
   | { tipo: "servico"; chave: string; nome: string; preco: number; ativo: boolean; categoria: string; s: Servico };
 
-type Form = { tipo: "produto" | "servico"; id?: number; nome: string; preco: string; custo: string; ativo: boolean; categoriaId: number; fotoUrl: string; publicado: boolean; prazoDias: string; garantiaDias: string };
+type Form = { tipo: "produto" | "servico"; id?: number; nome: string; preco: string; custo: string; minimo: string; ativo: boolean; categoriaId: number; fotoUrl: string; publicado: boolean; prazoDias: string; garantiaDias: string };
 
 const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
 const dec = (n: number) => String(n).replace(".", ",");
 
 function formDe(i: Item | null, tipo: Form["tipo"], categoriaId: number): Form {
-  const base: Form = { tipo, nome: "", preco: "", custo: "", ativo: true, categoriaId, fotoUrl: "", publicado: true, prazoDias: "1", garantiaDias: "90" };
+  const base: Form = { tipo, nome: "", preco: "", custo: "", minimo: "", ativo: true, categoriaId, fotoUrl: "", publicado: true, prazoDias: "1", garantiaDias: "90" };
   if (!i) return base;
-  if (i.tipo === "produto") return { ...base, tipo: "produto", id: i.p.id, nome: i.p.nome, preco: dec(i.p.preco), custo: i.p.custo == null ? "" : dec(i.p.custo), ativo: i.p.ativo, categoriaId: i.p.categoriaId, fotoUrl: i.p.fotoUrl ?? "", publicado: i.p.publicado };
+  if (i.tipo === "produto") return { ...base, tipo: "produto", id: i.p.id, nome: i.p.nome, preco: dec(i.p.preco), custo: i.p.custo == null ? "" : dec(i.p.custo), minimo: i.p.estoqueMinimo == null ? "" : String(i.p.estoqueMinimo), ativo: i.p.ativo, categoriaId: i.p.categoriaId, fotoUrl: i.p.fotoUrl ?? "", publicado: i.p.publicado };
   return { ...base, tipo: "servico", id: i.s.id, nome: i.s.nome, preco: dec(i.s.preco), ativo: i.s.ativo, prazoDias: String(i.s.prazoDias), garantiaDias: String(i.s.garantiaDias) };
 }
 
@@ -44,7 +44,9 @@ function Editor({ inicial, categorias, fechar, salvo }: { inicial: Form; categor
       if (f.tipo === "produto") {
         const custo = f.custo.trim() ? num(f.custo) : null;
         if (custo != null && !(custo >= 0)) throw new Error("Custo inválido.");
-        await api.salvarProduto({ id: f.id, nome: f.nome.trim(), categoriaId: f.categoriaId, preco, custo, fotoUrl: f.fotoUrl.trim() || null, publicado: f.publicado, ativo: f.ativo });
+        const minimo = f.minimo.trim() ? Number(f.minimo) : null;
+        if (minimo != null && !(Number.isInteger(minimo) && minimo >= 0)) throw new Error("Estoque mínimo inválido.");
+        await api.salvarProduto({ id: f.id, nome: f.nome.trim(), categoriaId: f.categoriaId, preco, custo, estoqueMinimo: minimo, fotoUrl: f.fotoUrl.trim() || null, publicado: f.publicado, ativo: f.ativo });
       } else {
         await api.salvarServico({ id: f.id, nome: f.nome.trim(), preco, prazoDias: Number(f.prazoDias) || 0, garantiaDias: Number(f.garantiaDias) || 0, ativo: f.ativo });
       }
@@ -93,6 +95,9 @@ function Editor({ inicial, categorias, fechar, salvo }: { inicial: Form; categor
               </label>
               <label className={rot}>Custo (R$, só a loja vê)
                 <input className={inputCls} inputMode="decimal" value={f.custo} onChange={(e) => setF({ ...f, custo: e.target.value })} placeholder="Quanto a loja paga" />
+              </label>
+              <label className={rot}>Estoque mínimo (opcional)
+                <input className={inputCls} inputMode="numeric" value={f.minimo} onChange={(e) => setF({ ...f, minimo: e.target.value })} placeholder="Avisa quando chegar nesse saldo" />
               </label>
               <p className="self-end pb-3 text-xs text-gray-500">{f.custo.trim() && num(f.preco) > 0 ? `Margem: ${Math.round(((num(f.preco) - num(f.custo)) / num(f.preco)) * 100)}%` : "Com o custo, o Financeiro mostra o lucro bruto."}</p>
               <label className={`${rot} sm:col-span-2`}>Link da foto (opcional)

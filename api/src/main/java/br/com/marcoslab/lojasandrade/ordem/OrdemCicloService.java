@@ -378,7 +378,7 @@ public class OrdemCicloService {
             Categoria c = categorias.findById(i.getCategoriaId()).orElseThrow();
             garantias.gerar(Garantia.Origem.ORDEM, id, o.getClienteId(), i.getDescricao(), c, hoje, i.getDiasGarantia());
             total = total.add(i.getValor());
-            if (i.getProdutoId() != null && !estoque.baixarSePuder(i.getProdutoId(), unidade, i.getQuantidade())) faltaram.add(i.getDescricao());
+            if (i.getProdutoId() != null && !estoque.baixarSePuder(i.getProdutoId(), unidade, i.getQuantidade(), "Entrega da " + o.getNumero())) faltaram.add(i.getDescricao());
         }
         if (!faltaram.isEmpty()) evento(id, EventoOrdem.Tipo.ESTOQUE_INSUFICIENTE, "Estoque não tinha o suficiente de: " + String.join(", ", faltaram));
         o.setStatus(Status.ENTREGUE);

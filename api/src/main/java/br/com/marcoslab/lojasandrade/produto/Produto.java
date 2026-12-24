@@ -29,6 +29,8 @@ public class Produto {
     private boolean publicado = true;
     /** Preço de custo; só o painel vê (o catálogo público não leva). */
     private BigDecimal custo;
+    @jakarta.persistence.Column(name = "estoque_minimo")
+    private Integer estoqueMinimo;
 
     public Long getId() { return id; }
     public String getNome() { return nome; }
@@ -44,5 +46,7 @@ public class Produto {
     public boolean isPublicado() { return publicado; }
     public BigDecimal getCusto() { return custo; }
     public void setCusto(BigDecimal v) { custo = v; }
+    public Integer getEstoqueMinimo() { return estoqueMinimo; }
+    public void setEstoqueMinimo(Integer v) { estoqueMinimo = v; }
     public void setPublicado(boolean v) { publicado = v; }
 }

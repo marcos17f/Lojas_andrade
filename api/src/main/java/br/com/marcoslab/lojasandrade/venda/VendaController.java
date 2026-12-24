@@ -144,7 +144,7 @@ public class VendaController {
         for (ItemDto i : d.itens()) {
             Produto p = produtos.findById(i.produtoId()).orElseThrow(() -> new Erros.NaoEncontrado("Produto não encontrado."));
             Categoria c = categorias.findById(p.getCategoriaId()).orElseThrow();
-            estoque.baixar(p.getId(), d.unidadeId(), i.qtd());
+            estoque.baixar(p.getId(), d.unidadeId(), i.qtd(), "Venda #" + v.getId());
             itens.save(new ItemVenda(v.getId(), p.getId(), i.qtd(), p.getPreco(), i.diasGarantia(), p.getCusto()));
             total = total.add(p.getPreco().multiply(BigDecimal.valueOf(i.qtd())));
             if (GarantiaService.prazoEfetivo(c, i.diasGarantia()) > 0) {

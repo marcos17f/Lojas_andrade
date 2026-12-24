@@ -256,6 +256,8 @@ export const real: Dados = {
   salvarMenu: (itens) => put("/api/ui/menu", itens),
   estoque: () => get("/api/estoque"),
   definirEstoque: (e) => put("/api/estoque", e),
+  movimentarEstoque: (m) => post("/api/estoque/movimentos", m),
+  movimentosEstoque: (de, ate, produtoId) => get(`/api/estoque/movimentos?de=${de}&ate=${ate}${produtoId ? `&produtoId=${produtoId}` : ""}`),
   servicos: () => get("/api/servicos"),
   salvarServico: (s) => (s.id ? put(`/api/servicos/${s.id}`, s) : post("/api/servicos", s)),
   detalheOrdem: (id) => get(`/api/ordens/${id}`),

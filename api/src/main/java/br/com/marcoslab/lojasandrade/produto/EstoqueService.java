@@ -42,10 +42,16 @@ public class EstoqueService {
 
     private final ProdutoRepository produtos;
     private final EstoqueRepository estoque;
+    private final MovimentoEstoque.MovimentoRepository movimentos;
 
-    public EstoqueService(ProdutoRepository produtos, EstoqueRepository estoque) {
+    public EstoqueService(ProdutoRepository produtos, EstoqueRepository estoque, MovimentoEstoque.MovimentoRepository movimentos) {
         this.produtos = produtos;
         this.estoque = estoque;
+        this.movimentos = movimentos;
+    }
+
+    private void registrar(EstoqueUnidade e, MovimentoEstoque.Tipo tipo, int delta, String motivo, String usuario) {
+        movimentos.save(new MovimentoEstoque(e.getProdutoId(), e.getUnidadeId(), tipo, delta, e.getQuantidade(), motivo, usuario, java.time.LocalDateTime.now()));
     }
 
     static String norm(String s) {
@@ -167,10 +173,29 @@ public class EstoqueService {
     }
 
     @Transactional
-    public EstoqueUnidade definir(Long produtoId, Long unidadeId, int quantidade) {
-        EstoqueUnidade e = estoque.findByProdutoIdAndUnidadeId(produtoId, unidadeId).orElseGet(() -> new EstoqueUnidade(produtoId, unidadeId, 0));
-        e.setQuantidade(quantidade);
-        return estoque.save(e);
+    public EstoqueUnidade definir(Long produtoId, Long unidadeId, int quantidade, String usuario) {
+        return movimentar(produtoId, unidadeId, MovimentoEstoque.Tipo.BALANCO, quantidade, "Balanço", usuario);
+    }
+
+    /**
+     * Entrada soma, saída tira (sem deixar negativo) e balanço define o saldo contado. Trava a linha da loja, então duas pessoas lançando ao
+     * mesmo tempo não se atropelam; o movimento fica no histórico com o saldo que ficou.
+     */
+    @Transactional
+    public EstoqueUnidade movimentar(Long produtoId, Long unidadeId, MovimentoEstoque.Tipo tipo, int quantidade, String motivo, String usuario) {
+        if (quantidade < 0 || (tipo != MovimentoEstoque.Tipo.BALANCO && quantidade == 0)) throw new Erros.Validacao(java.util.Map.of("quantidade", "Informe uma quantidade maior que zero."));
+        EstoqueUnidade e = estoque.travar(produtoId, unidadeId).orElseGet(() -> estoque.save(new EstoqueUnidade(produtoId, unidadeId, 0)));
+        int antes = e.getQuantidade();
+        int depois = switch (tipo) {
+            case ENTRADA -> antes + quantidade;
+            case SAIDA -> antes - quantidade;
+            default -> quantidade;
+        };
+        if (depois < 0) throw new Erros.Conflito("Saída maior que o saldo (" + antes + ").");
+        e.setQuantidade(depois);
+        estoque.save(e);
+        registrar(e, tipo, depois - antes, motivo, usuario);
+        return e;
     }
 
     /**
@@ -178,20 +203,22 @@ public class EstoqueService {
      * Devolve false quando faltou peça; o estoque nunca fica negativo.
      */
     @Transactional
-    public boolean baixarSePuder(Long produtoId, Long unidadeId, int quantidade) {
+    public boolean baixarSePuder(Long produtoId, Long unidadeId, int quantidade, String referencia) {
         if (unidadeId == null || quantidade <= 0) return true;
         var linha = estoque.travar(produtoId, unidadeId);
         if (linha.isEmpty()) return true; // sem controle de estoque para esse produto nessa loja
         EstoqueUnidade e = linha.get();
-        boolean deu = e.getQuantidade() >= quantidade;
-        e.setQuantidade(Math.max(0, e.getQuantidade() - quantidade));
+        int antes = e.getQuantidade();
+        boolean deu = antes >= quantidade;
+        e.setQuantidade(Math.max(0, antes - quantidade));
         estoque.save(e);
+        if (e.getQuantidade() != antes) registrar(e, MovimentoEstoque.Tipo.OS, e.getQuantidade() - antes, referencia, null);
         return deu;
     }
 
     /** Se houver controle de estoque para o produto na unidade, trava a linha e abate a quantidade vendida. */
     @Transactional
-    public void baixar(Long produtoId, Long unidadeId, int quantidade) {
+    public void baixar(Long produtoId, Long unidadeId, int quantidade, String referencia) {
         if (unidadeId == null || quantidade <= 0) return;
         estoque.travar(produtoId, unidadeId).ifPresent(e -> {
             if (e.getQuantidade() < quantidade) {
@@ -199,6 +226,7 @@ public class EstoqueService {
             }
             e.setQuantidade(e.getQuantidade() - quantidade);
             estoque.save(e);
+            registrar(e, MovimentoEstoque.Tipo.VENDA, -quantidade, referencia, null);
         });
     }
 }

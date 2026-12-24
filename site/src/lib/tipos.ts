@@ -32,6 +32,8 @@ export type Produto = {
   publicado: boolean;
   /** preço de custo (só no painel) */
   custo?: number | null;
+  /** abaixo disso o produto aparece em "No mínimo ou abaixo" */
+  estoqueMinimo?: number | null;
 };
 export type StatusOrdem = "RECEBIDO" | "ORCAMENTO" | "AGUARDANDO_APROVACAO" | "APROVADO" | "RECUSADO" | "EM_CONSERTO" | "PRONTO" | "ENTREGUE";
 export const STATUS_ORDEM: StatusOrdem[] = ["RECEBIDO", "ORCAMENTO", "AGUARDANDO_APROVACAO", "APROVADO", "RECUSADO", "EM_CONSERTO", "PRONTO", "ENTREGUE"];
@@ -362,6 +364,11 @@ export type ArtigoLoja = { id?: number; tipoAparelho: string; defeito: string; t
 export type FinalidadeMidia = "PROVA_SOCIAL" | "FACHADA" | "MAPA";
 export type MidiaLoja = { id?: number; unidadeId: number | null; finalidade: FinalidadeMidia; url: string; legenda: string | null };
 export type EstoqueLinha = { produtoId: number; unidadeId: number; quantidade: number };
+export type TipoMovimento = "ENTRADA" | "SAIDA" | "BALANCO" | "VENDA" | "OS";
+export type MovimentoEstoque = {
+  id: number; produtoId: number; produto: string | null; unidadeId: number; tipo: TipoMovimento; quantidade: number; saldo: number;
+  motivo: string | null; usuario: string | null; criadoEm: string;
+};
 export type ModeloMeta = { chave: string; descricao: string; corpo: string; botoes: string | null; nomeMeta: string | null; aprovado: boolean };
 
 /** Conexão do WhatsApp pela Evolution: estado "open" (conectado), "connecting", "close" ou "desconhecido". */

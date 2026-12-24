@@ -2,6 +2,7 @@ import type { ConfigItem } from "./menu";
 import { demo } from "./demo";
 import { real } from "./real";
 import type {
+  MovimentoEstoque,
   PainelWhatsapp,
   PerfilEntrada,
   Aparelho,
@@ -199,6 +200,9 @@ export interface Dados {
   salvarMenu(itens: ConfigItem[]): Promise<ConfigItem[]>;
   estoque(): Promise<EstoqueLinha[]>;
   definirEstoque(e: EstoqueLinha): Promise<EstoqueLinha>;
+  /** Entrada, saída ou balanço: o servidor calcula o saldo e guarda no histórico. */
+  movimentarEstoque(m: { produtoId: number; unidadeId: number; tipo: "ENTRADA" | "SAIDA" | "BALANCO"; quantidade: number; motivo: string | null }): Promise<EstoqueLinha>;
+  movimentosEstoque(de: string, ate: string, produtoId?: number): Promise<MovimentoEstoque[]>;
   // ciclo da OS (spec 006)
   servicos(): Promise<Servico[]>;
   salvarServico(s: Servico): Promise<Servico>;

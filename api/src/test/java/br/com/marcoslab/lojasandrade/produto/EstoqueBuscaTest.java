@@ -24,7 +24,7 @@ class EstoqueBuscaTest {
     }
 
     final ProdutoRepository produtos = mock(ProdutoRepository.class);
-    final EstoqueService servico = new EstoqueService(produtos, mock(EstoqueRepository.class));
+    final EstoqueService servico = new EstoqueService(produtos, mock(EstoqueRepository.class), mock(MovimentoEstoque.MovimentoRepository.class));
 
     List<String> busca(String consulta) {
         return servico.buscar(consulta).stream().map(EstoqueService.ProdutoEmEstoque::nome).toList();
@@ -96,7 +96,7 @@ class EstoqueBuscaTest {
     @Test
     void estoqueZeradoNaoEscondeOQueTem() {
         EstoqueRepository estoque = mock(EstoqueRepository.class);
-        EstoqueService s = new EstoqueService(produtos, estoque);
+        EstoqueService s = new EstoqueService(produtos, estoque, mock(MovimentoEstoque.MovimentoRepository.class));
         when(produtos.findAll()).thenReturn(List.of(produto(1, "Fone A"), produto(2, "Fone B"), produto(3, "Fone C"), produto(4, "Fone com estoque")));
         when(estoque.findAll()).thenReturn(List.of(new EstoqueUnidade(1L, 1L, 0), new EstoqueUnidade(2L, 1L, 0), new EstoqueUnidade(3L, 1L, 0),
                 new EstoqueUnidade(4L, 1L, 2)));
