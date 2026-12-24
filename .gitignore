@@ -3,6 +3,8 @@
 node_modules/
 target/
 .next/
+.open-next/
+.wrangler/
 .env
 .superpowers/
 test-results/
