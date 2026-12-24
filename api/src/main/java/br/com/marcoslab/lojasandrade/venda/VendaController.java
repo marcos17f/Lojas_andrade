@@ -60,7 +60,7 @@ public class VendaController {
 
     public record VendaResumo(Long id, java.time.LocalDateTime criadaEm, Long clienteId, String clienteNome, String formaPagamento,
                               BigDecimal total, List<ItemResumo> itens, String codigoRecibo, String situacao, java.time.LocalDateTime canceladaEm,
-                              String motivoCancelamento) {
+                              String motivoCancelamento, Long unidadeId) {
     }
 
     public record Cancelamento(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 200) String motivo) {
@@ -123,7 +123,7 @@ public class VendaController {
                 v.getFormaPagamento(), v.getTotal(),
                 porVenda.getOrDefault(v.getId(), List.of()).stream()
                         .map(i -> new ItemResumo(nomes.getOrDefault(i.getProdutoId(), "Produto #" + i.getProdutoId()), i.getQtd(), i.getPrecoUnit())).toList(),
-                v.getCodigoRecibo(), v.getSituacao(), v.getCanceladaEm(), v.getMotivoCancelamento())).toList();
+                v.getCodigoRecibo(), v.getSituacao(), v.getCanceladaEm(), v.getMotivoCancelamento(), v.getUnidadeId())).toList();
     }
 
     @PostMapping("/api/vendas")

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, ChartColumn, Filter, Landmark, ShoppingCart, UserPlus, Wrench } from "lucide-react";
+import { ArrowLeftRight, Bot, ChartColumn, CircleX, Filter, Landmark, ListChecks, ShoppingCart, Store, UserPlus, Users, Wrench } from "lucide-react";
 import { useCallback, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, mesAtual } from "@/lib/datas";
@@ -37,6 +37,24 @@ function Barras({ itens, formato = (v: number) => String(v), cor = "bg-blue-600"
   );
 }
 
+const doMes = (iso: string | null | undefined, mes: string) => !!iso && iso.slice(0, 7) === mes;
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+function contar<T>(lista: T[], chave: (x: T) => string, valor: (x: T) => number = () => 1) {
+  const m = new Map<string, number>();
+  lista.forEach((x) => m.set(chave(x), (m.get(chave(x)) ?? 0) + valor(x)));
+  return [...m].sort((a, b) => b[1] - a[1]).map(([rotulo, v]) => ({ rotulo, valor: v }));
+}
+
+/** Baixa um CSV (Excel abre com acento por causa do BOM). */
+export function baixarCsv(nome: string, linhas: (string | number)[][]) {
+  const csv = linhas.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
+  a.download = nome;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 function Cartao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return <section className="card grid content-start gap-3 p-5"><h2 className="font-semibold">{titulo}</h2>{children}</section>;
 }
@@ -67,8 +85,12 @@ function Vendas({ mes }: { mes: string }) {
       porProduto.set(i.nome, { qtd: p.qtd + i.qtd, valor: p.valor + i.qtd * i.precoUnit });
     });
   });
+  const exportar = () => baixarCsv(`vendas-${mes}.csv`, [["Data", "Cliente", "Forma", "Situação", "Total", "Itens"],
+    ...dados.map((v) => [v.criadaEm.slice(0, 16).replace("T", " "), v.clienteNome ?? "", FORMAS[v.formaPagamento] ?? v.formaPagamento, v.situacao === "CANCELADA" ? "Cancelada" : "Concluída",
+      v.total.toFixed(2).replace(".", ","), v.itens.map((i) => `${i.qtd}x ${i.nome}`).join(", ")])]);
   return (
     <div className="grid gap-4">
+      <div className="flex justify-end"><button className="btn btn-line" onClick={exportar} disabled={!dados.length}>⇩ Exportar vendas do mês</button></div>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Numero rotulo="Vendido no mês" valor={brl(total)} />
         <Numero rotulo="Pedidos" valor={String(dados.length)} />
@@ -227,6 +249,181 @@ function Atendimento() {
   );
 }
 
+/** Comparativo: o mês escolhido contra o anterior. */
+function Comparativo({ mes }: { mes: string }) {
+  const [antes] = mesesAte(mes, 2);
+  const carregar = useCallback(async () => {
+    const [vendas, ordens] = await Promise.all([api.vendas(`${antes}-01`, `${mes}-${ultimoDia(mes)}`), api.ordens()]);
+    return { vendas: vendas.filter((v) => v.situacao !== "CANCELADA"), ordens };
+  }, [mes, antes]);
+  const { dados, erro } = useCarregar(carregar);
+  if (!dados) return <Carregando erro={erro} />;
+  const num = (m: string) => {
+    const v = dados.vendas.filter((x) => doMes(x.criadaEm, m));
+    const os = dados.ordens.filter((o) => o.status === "ENTREGUE" && doMes(o.entregueEm, m));
+    const vendido = v.reduce((s, x) => s + x.total, 0);
+    const assist = os.reduce((s, o) => s + o.total, 0);
+    return { vendido, pedidos: v.length, ticket: v.length ? vendido / v.length : 0, os: os.length, assist, total: vendido + assist,
+      abertas: dados.ordens.filter((o) => doMes(o.abertaEm, m)).length };
+  };
+  const a = num(mes);
+  const b = num(antes);
+  const linhas: [string, number, number, boolean][] = [
+    ["Faturamento total (vendas + OS)", a.total, b.total, true], ["Vendas no balcão", a.vendido, b.vendido, true], ["Pedidos de venda", a.pedidos, b.pedidos, false],
+    ["Ticket médio", a.ticket, b.ticket, true], ["OS abertas", a.abertas, b.abertas, false], ["OS entregues", a.os, b.os, false], ["Faturamento da assistência", a.assist, b.assist, true],
+  ];
+  return (
+    <Cartao titulo={`${rotuloMes(mes)} comparado a ${rotuloMes(antes)}`}>
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-gray-500"><tr><th className="p-2 font-normal">Indicador</th><th className="p-2 text-right font-normal">{rotuloMes(mes)}</th><th className="p-2 text-right font-normal">{rotuloMes(antes)}</th><th className="p-2 text-right font-normal">Variação</th></tr></thead>
+        <tbody>
+          {linhas.map(([nome, x, y, dinheiro]) => {
+            const d = y ? Math.round(((x - y) / y) * 100) : null;
+            return (
+              <tr key={nome} className="border-t border-line">
+                <td className="p-2">{nome}</td>
+                <td className="p-2 text-right font-semibold tabular-nums">{dinheiro ? brl(x) : x}</td>
+                <td className="p-2 text-right tabular-nums text-gray-500">{dinheiro ? brl(y) : y}</td>
+                <td className={`p-2 text-right font-semibold tabular-nums ${d == null ? "text-gray-400" : d >= 0 ? "text-emerald-700" : "text-red-700"}`}>{d == null ? "—" : `${d >= 0 ? "+" : ""}${d}%`}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </Cartao>
+  );
+}
+
+/** Receita por canal: balcão × assistência nos últimos 6 meses e por loja no mês. */
+function ReceitaCanal({ mes }: { mes: string }) {
+  const meses = mesesAte(mes, 6);
+  const carregar = useCallback(async () => {
+    const [vendas, ordens, unidades] = await Promise.all([api.vendas(`${meses[0]}-01`, `${mes}-${ultimoDia(mes)}`), api.ordens(), api.unidades().catch(() => [])]);
+    return { vendas: vendas.filter((v) => v.situacao !== "CANCELADA"), ordens: ordens.filter((o) => o.status === "ENTREGUE"), unidades };
+  }, [mes]);
+  const { dados, erro } = useCarregar(carregar);
+  if (!dados) return <Carregando erro={erro} />;
+  const loja = (id?: number | null) => dados.unidades.find((u) => u.id === id)?.nome ?? "Sem loja definida";
+  const vMes = dados.vendas.filter((v) => doMes(v.criadaEm, mes));
+  const oMes = dados.ordens.filter((o) => doMes(o.entregueEm, mes));
+  const balcao = vMes.reduce((s, v) => s + v.total, 0);
+  const assist = oMes.reduce((s, o) => s + o.total, 0);
+  return (
+    <div className="grid gap-4">
+      <ul className="grid gap-3 sm:grid-cols-3">
+        <Numero rotulo="Balcão (vendas)" valor={brl(balcao)} nota={`${pct(balcao, balcao + assist)}% do mês`} />
+        <Numero rotulo="Assistência (OS entregues)" valor={brl(assist)} nota={`${pct(assist, balcao + assist)}% do mês`} />
+        <Numero rotulo="Total do mês" valor={brl(balcao + assist)} />
+      </ul>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Cartao titulo="Por loja no mês">
+          <Barras itens={contar([...vMes.map((v) => ({ l: loja(v.unidadeId), t: v.total })), ...oMes.map((o) => ({ l: loja(o.unidadeId), t: o.total }))], (x) => x.l, (x) => x.t)} formato={brl} />
+        </Cartao>
+        <Cartao titulo="Últimos 6 meses">
+          <ul className="grid gap-2 text-sm">
+            {meses.map((m) => {
+              const b = dados.vendas.filter((v) => doMes(v.criadaEm, m)).reduce((s, v) => s + v.total, 0);
+              const o = dados.ordens.filter((x) => doMes(x.entregueEm, m)).reduce((s, x) => s + x.total, 0);
+              return (
+                <li key={m} className="grid grid-cols-[50px_1fr_auto] items-center gap-3">
+                  <span className="text-gray-600">{rotuloMes(m)}</span>
+                  <span className="flex h-2.5 overflow-hidden rounded-full bg-gray-100" title={`Balcão ${brl(b)} · Assistência ${brl(o)}`}>
+                    <span className="bg-blue-600" style={{ width: `${pct(b, b + o)}%` }} /><span className="bg-emerald-500" style={{ width: `${pct(o, b + o)}%` }} />
+                  </span>
+                  <span className="font-semibold tabular-nums">{brl(b + o)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="flex gap-4 text-xs text-gray-500"><span><span className="inline-block size-2 rounded-full bg-blue-600" /> Balcão</span><span><span className="inline-block size-2 rounded-full bg-emerald-500" /> Assistência</span></p>
+        </Cartao>
+      </div>
+    </div>
+  );
+}
+
+/** Perdas: vendas canceladas e orçamentos recusados no mês, com os motivos. */
+function Perdas({ mes }: { mes: string }) {
+  const carregar = useCallback(async () => {
+    const [vendas, ordens] = await Promise.all([api.vendas(`${mes}-01`, `${mes}-${ultimoDia(mes)}`), api.ordens()]);
+    return { canceladas: vendas.filter((v) => v.situacao === "CANCELADA"), recusadas: ordens.filter((o) => o.status === "RECUSADO" && doMes(o.decididaEm ?? o.situacaoDesde, mes)) };
+  }, [mes]);
+  const { dados, erro } = useCarregar(carregar);
+  if (!dados) return <Carregando erro={erro} />;
+  const perdido = dados.canceladas.reduce((s, v) => s + v.total, 0);
+  return (
+    <div className="grid gap-4">
+      <ul className="grid gap-3 sm:grid-cols-3">
+        <Numero rotulo="Vendas canceladas" valor={String(dados.canceladas.length)} nota={brl(perdido)} />
+        <Numero rotulo="Orçamentos recusados" valor={String(dados.recusadas.length)} nota={brl(dados.recusadas.reduce((s, o) => s + o.total, 0))} />
+        <Numero rotulo="Total perdido" valor={brl(perdido + dados.recusadas.reduce((s, o) => s + o.total, 0))} />
+      </ul>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Cartao titulo="Motivos de cancelamento"><Barras itens={contar(dados.canceladas, (v) => v.motivoCancelamento?.trim() || "Sem motivo")} cor="bg-red-500" /></Cartao>
+        <Cartao titulo="Orçamentos recusados">
+          {dados.recusadas.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">Nenhum no mês.</p> : (
+            <ul className="grid gap-1.5 text-sm">
+              {dados.recusadas.map((o) => <li key={o.id} className="flex justify-between gap-2"><span className="truncate">{o.numero} · {o.cliente} · {o.aparelho}</span><b className="tabular-nums">{brl(o.total)}</b></li>)}
+            </ul>
+          )}
+        </Cartao>
+      </div>
+    </div>
+  );
+}
+
+/** Tarefas e Equipe: o que cada pessoa fez no mês (tarefas e OS entregues). */
+function Equipe({ mes, soTarefas }: { mes: string; soTarefas?: boolean }) {
+  const carregar = useCallback(async () => {
+    const [abertas, feitas, ordens] = await Promise.all([api.tarefas(false), api.tarefas(true), soTarefas ? Promise.resolve([]) : api.ordens()]);
+    return { abertas: abertas.filter((t) => !t.concluida), feitas: feitas.filter((t) => t.concluida && doMes(t.concluidaEm, mes)), ordens: ordens.filter((o) => o.status === "ENTREGUE" && doMes(o.entregueEm, mes)) };
+  }, [mes, soTarefas]);
+  const { dados, erro } = useCarregar(carregar);
+  if (!dados) return <Carregando erro={erro} />;
+  const hoje = new Date().toLocaleDateString("sv-SE");
+  const atrasadas = dados.abertas.filter((t) => t.prazo && t.prazo.slice(0, 10) < hoje);
+  const quem = (r: string | null | undefined) => r || "Sem responsável";
+  if (soTarefas) return (
+    <div className="grid gap-4">
+      <ul className="grid gap-3 sm:grid-cols-3">
+        <Numero rotulo="Concluídas no mês" valor={String(dados.feitas.length)} />
+        <Numero rotulo="Em aberto" valor={String(dados.abertas.length)} />
+        <Numero rotulo="Atrasadas" valor={String(atrasadas.length)} nota={`${pct(atrasadas.length, dados.abertas.length)}% das abertas`} />
+      </ul>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Cartao titulo="Concluídas por tipo"><Barras itens={contar(dados.feitas, (t) => t.tipo)} /></Cartao>
+        <Cartao titulo="Atrasadas por responsável"><Barras itens={contar(atrasadas, (t) => quem(t.responsavel))} cor="bg-red-500" /></Cartao>
+      </div>
+    </div>
+  );
+  const pessoas = [...new Set([...dados.feitas.map((t) => quem(t.responsavel)), ...dados.ordens.map((o) => quem(o.tecnico)), ...dados.abertas.map((t) => quem(t.responsavel))])];
+  const linhas = pessoas.map((p) => ({
+    p, feitas: dados.feitas.filter((t) => quem(t.responsavel) === p).length, abertas: dados.abertas.filter((t) => quem(t.responsavel) === p).length,
+    atrasadas: atrasadas.filter((t) => quem(t.responsavel) === p).length, os: dados.ordens.filter((o) => quem(o.tecnico) === p),
+  })).sort((a, b) => b.os.length + b.feitas - (a.os.length + a.feitas));
+  return (
+    <Cartao titulo="Desempenho da equipe no mês">
+      {linhas.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">Sem dados no período.</p> : (
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-gray-500"><tr><th className="p-2 font-normal">Pessoa</th><th className="p-2 text-right font-normal">OS entregues</th><th className="p-2 text-right font-normal">Faturado em OS</th><th className="p-2 text-right font-normal">Tarefas feitas</th><th className="p-2 text-right font-normal">Em aberto</th><th className="p-2 text-right font-normal">Atrasadas</th></tr></thead>
+          <tbody>
+            {linhas.map((l) => (
+              <tr key={l.p} className="border-t border-line">
+                <td className="p-2 font-semibold">{l.p}</td>
+                <td className="p-2 text-right tabular-nums">{l.os.length}</td>
+                <td className="p-2 text-right tabular-nums">{brl(l.os.reduce((s, o) => s + o.total, 0))}</td>
+                <td className="p-2 text-right tabular-nums">{l.feitas}</td>
+                <td className="p-2 text-right tabular-nums">{l.abertas}</td>
+                <td className={`p-2 text-right tabular-nums ${l.atrasadas ? "font-semibold text-red-700" : ""}`}>{l.atrasadas}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Cartao>
+  );
+}
+
 const ABAS = [
   { id: "vendas", nome: "Vendas", Icone: ShoppingCart },
   { id: "assistencia", nome: "Assistência", Icone: Wrench },
@@ -234,6 +431,11 @@ const ABAS = [
   { id: "funil", nome: "Funil", Icone: Filter },
   { id: "origem", nome: "Origem dos clientes", Icone: UserPlus },
   { id: "atendimento", nome: "Atendimento IA", Icone: Bot },
+  { id: "comparativo", nome: "Comparativo", Icone: ArrowLeftRight },
+  { id: "canal", nome: "Receita por canal", Icone: Store },
+  { id: "perdas", nome: "Perdas", Icone: CircleX },
+  { id: "tarefas", nome: "Tarefas", Icone: ListChecks },
+  { id: "equipe", nome: "Equipe", Icone: Users },
 ] as const;
 
 /** Relatórios: vendas, assistência, financeiro (6 meses) e atendimento da IA, a partir dos dados que o painel já guarda. Só o dono. */
@@ -271,6 +473,11 @@ export function Relatorios() {
       {aba === "funil" && <Funil />}
       {aba === "origem" && <Origem key={mes} mes={mes} />}
       {aba === "atendimento" && <Atendimento />}
+      {aba === "comparativo" && <Comparativo key={mes} mes={mes} />}
+      {aba === "canal" && <ReceitaCanal key={mes} mes={mes} />}
+      {aba === "perdas" && <Perdas key={mes} mes={mes} />}
+      {aba === "tarefas" && <Equipe key={`t${mes}`} mes={mes} soTarefas />}
+      {aba === "equipe" && <Equipe key={mes} mes={mes} />}
     </div>
   );
 }
