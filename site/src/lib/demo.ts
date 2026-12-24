@@ -757,6 +757,9 @@ export const demo: Dados = {
   chatEquipe: async (depois, com) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0) && (m.destinatarioLogin ?? null) === (com ?? null))),
   pessoasChat: async () => [],
   trocarSenha: async () => { throw new ErroApi(409, "Na demonstração a senha não muda."); },
+  sessoes: () => espera([{ id: "demo000000000000", aparelho: "Este navegador", criadaEm: new Date().toISOString(), expiraEm: new Date(Date.now() + 7 * 864e5).toISOString(), atual: true }]),
+  encerrarSessao: async () => undefined,
+  sairDasOutras: async () => ({ encerradas: 0 }),
   atualizarPerfil: async (p) => {
     if (!p.nome.trim()) throw new ErroApi(400, "Informe o seu nome.");
     atual = { ...atual, nome: p.nome.trim(), email: p.email.trim() || null, telefone: p.telefone.replace(/\D/g, "") || null, cargo: p.cargo.trim() || null };

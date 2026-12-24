@@ -1,10 +1,10 @@
 "use client";
 
-import { Bell, Globe, KeyRound, User } from "lucide-react";
+import { Bell, Globe, KeyRound, MonitorSmartphone, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { TIPOS_AVISO, avisosDesligados, gravarAvisosDesligados } from "@/lib/notificacoes";
-import type { PerfilEntrada, Usuario } from "@/lib/tipos";
+import type { PerfilEntrada, SessaoAparelho, Usuario } from "@/lib/tipos";
 import { Aviso, inputCls, msgErro } from "./ui";
 
 const SECOES = [
@@ -64,6 +64,68 @@ function SeusDados({ eu, nomePapel, loja, onSalvo }: { eu: Usuario; nomePapel: s
       <Aviso tipo="ok" texto={ok} />
       <div className="flex justify-end"><button className="btn btn-blue" disabled={salvando || !mudou}>{salvando ? "Salvando…" : "Salvar dados"}</button></div>
     </form>
+  );
+}
+
+/** Aparelhos conectados: onde a conta está aberta; dá para sair de um ou de todos os outros (celular perdido, computador emprestado). */
+function Aparelhos() {
+  const [lista, setLista] = useState<SessaoAparelho[] | null>(null);
+  const [erro, setErro] = useState("");
+  const [ok, setOk] = useState("");
+  const carregar = () => api.sessoes().then(setLista).catch((x) => setErro(msgErro(x)));
+  useEffect(() => {
+    carregar();
+  }, []);
+
+  async function encerrar(id: string) {
+    setErro("");
+    setOk("");
+    try {
+      await api.encerrarSessao(id);
+      carregar();
+    } catch (x) {
+      setErro(msgErro(x));
+    }
+  }
+
+  async function sairDasOutras() {
+    setErro("");
+    setOk("");
+    try {
+      const r = await api.sairDasOutras();
+      setOk(r.encerradas ? `${r.encerradas} aparelho(s) desconectado(s).` : "Nenhum outro aparelho conectado.");
+      carregar();
+    } catch (x) {
+      setErro(msgErro(x));
+    }
+  }
+
+  const outros = (lista ?? []).filter((s) => !s.atual).length;
+  return (
+    <section className="card grid gap-4 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold"><MonitorSmartphone size={16} className="text-brand" aria-hidden /> Aparelhos conectados</h2>
+          <p className="text-xs text-gray-500">Onde a sua conta está aberta. Cada acesso vale por 7 dias.</p>
+        </div>
+        <button className="btn btn-line" onClick={sairDasOutras} disabled={!outros}>Sair de todos os outros</button>
+      </div>
+      {!lista ? <p className="text-sm text-gray-500">Carregando…</p> : (
+        <ul className="grid gap-2">
+          {lista.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm">
+              <span>
+                <b>{s.aparelho}</b>{s.atual && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">este aparelho</span>}
+                <span className="block text-xs text-gray-500">Entrou em {new Date(s.criadaEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span>
+              </span>
+              {!s.atual && <button className="btn btn-line !min-h-8 !px-3 !text-xs" onClick={() => encerrar(s.id)}>Desconectar</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Aviso texto={erro} />
+      <Aviso tipo="ok" texto={ok} />
+    </section>
   );
 }
 
@@ -181,6 +243,7 @@ export function MinhaConta({ eu, nomePapel, inicial = "conta", onAtualizar }: { 
             <>
               <SeusDados eu={eu} nomePapel={nomePapel} loja={loja} onSalvo={onAtualizar} />
               <Senha />
+              <Aparelhos />
             </>
           )}
           {secao === "notificacoes" && <Notificacoes eu={eu} />}

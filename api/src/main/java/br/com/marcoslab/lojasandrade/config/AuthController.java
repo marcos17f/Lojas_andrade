@@ -56,7 +56,7 @@ public class AuthController {
         pedido.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
         try {
             Authentication auth = authManager.authenticate(pedido);
-            String token = sessoes.criar(auth.getName());
+            String token = sessoes.criar(auth.getName(), req.getHeader(HttpHeaders.USER_AGENT));
             return ResponseEntity.ok()
                     .header(HttpHeaders.SET_COOKIE, cookie(token, SessaoService.DURACAO, ehHttps(req)).toString())
                     .body(Map.of("ok", true));
@@ -64,6 +64,24 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Usuário ou senha incorretos."));
         }
+    }
+
+    /** Aparelhos conectados em Minha conta. */
+    @org.springframework.web.bind.annotation.GetMapping("/api/me/sessoes")
+    public java.util.List<SessaoService.SessaoDto> minhasSessoes(Authentication quem, HttpServletRequest req) {
+        return sessoes.doLogin(quem.getName(), FiltroSessao.lerCookie(req));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/api/me/sessoes/{id}")
+    public ResponseEntity<Void> encerrarSessao(@org.springframework.web.bind.annotation.PathVariable String id, Authentication quem) {
+        if (!id.matches("[0-9a-f]{16}")) return ResponseEntity.badRequest().build();
+        sessoes.revogarDoLogin(quem.getName(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/me/sessoes/sair-das-outras")
+    public Map<String, Integer> sairDasOutras(Authentication quem, HttpServletRequest req) {
+        return Map.of("encerradas", sessoes.revogarOutras(quem.getName(), FiltroSessao.lerCookie(req)));
     }
 
     @PostMapping("/api/auth/logout")

@@ -88,6 +88,35 @@ class AuthSessaoApiTest {
     }
 
     @Test
+    void aparelhosConectadosESairDosOutros() throws Exception {
+        mvc.perform(post("/api/usuarios").with(httpBasic("loja", "senha-teste")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Dois Aparelhos\",\"login\":\"dois-aparelhos\",\"papel\":\"ATENDENTE\",\"ativo\":true,\"senha\":\"senha-12345\"}"))
+                .andExpect(status().isCreated());
+        String corpo = "{\"usuario\":\"dois-aparelhos\",\"senha\":\"senha-12345\"}";
+        Cookie celular = extrairCookie(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(corpo)
+                        .header(HttpHeaders.USER_AGENT, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1"))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.SET_COOKIE));
+        Cookie pc = extrairCookie(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(corpo)
+                        .header(HttpHeaders.USER_AGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36"))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.SET_COOKIE));
+
+        var lista = json.readTree(mvc.perform(get("/api/me/sessoes").cookie(pc)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(2, lista.size());
+        String texto = lista.toString();
+        assertTrue(texto.contains("Safari no iPhone") && texto.contains("Chrome no Windows"), texto);
+        int atuais = 0;
+        for (var s : lista) if (s.get("atual").asBoolean()) {
+            atuais++;
+            assertEquals("Chrome no Windows", s.get("aparelho").asText(), "o atual é o PC");
+        }
+        assertEquals(1, atuais);
+
+        mvc.perform(post("/api/me/sessoes/sair-das-outras").cookie(pc)).andExpect(status().isOk());
+        mvc.perform(get("/api/me").cookie(celular)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").cookie(pc)).andExpect(status().isOk());
+    }
+
+    @Test
     void trocarASenhaDerrubaAsSessoesAbertas() throws Exception {
         var dono = httpBasic("loja", "senha-teste");
         String criado = mvc.perform(post("/api/usuarios").with(dono).contentType(MediaType.APPLICATION_JSON)

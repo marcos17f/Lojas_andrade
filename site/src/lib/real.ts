@@ -118,6 +118,11 @@ export const real: Dados = {
   pessoasChat: () => get("/api/chat-equipe/pessoas"),
   trocarSenha: (atual, nova) => post("/api/me/senha", { atual, nova }),
   atualizarPerfil: (p) => put("/api/me", p),
+  sessoes: () => get("/api/me/sessoes"),
+  async encerrarSessao(id) {
+    await del(`/api/me/sessoes/${id}`);
+  },
+  sairDasOutras: () => post("/api/me/sessoes/sair-das-outras", undefined),
   propostaPublica: (codigo) => get(`/api/publico/proposta/${encodeURIComponent(codigo)}`),
   decidirProposta: (codigo, aceitar) => post(`/api/publico/proposta/${encodeURIComponent(codigo)}/decisao`, { aceitar }),
   propostas: () => get("/api/propostas"),

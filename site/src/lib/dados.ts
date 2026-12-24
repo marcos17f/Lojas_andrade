@@ -2,6 +2,7 @@ import type { ConfigItem } from "./menu";
 import { demo } from "./demo";
 import { real } from "./real";
 import type {
+  SessaoAparelho,
   MovimentoEstoque,
   ResultadoImportacao,
   PainelWhatsapp,
@@ -129,6 +130,10 @@ export interface Dados {
   trocarSenha(atual: string, nova: string): Promise<void>;
   /** Os próprios dados (nome, e-mail, telefone, cargo); login e papel só o dono muda, em Equipe. */
   atualizarPerfil(p: PerfilEntrada): Promise<Usuario>;
+  /** Aparelhos conectados (sessões de login) de quem está logado. */
+  sessoes(): Promise<SessaoAparelho[]>;
+  encerrarSessao(id: string): Promise<void>;
+  sairDasOutras(): Promise<{ encerradas: number }>;
   propostaPublica(codigo: string): Promise<PropostaPublica>;
   decidirProposta(codigo: string, aceitar: boolean): Promise<PropostaPublica>;
   propostas(): Promise<Proposta[]>;

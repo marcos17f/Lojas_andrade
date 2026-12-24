@@ -204,6 +204,7 @@ export type Lancamento = {
   observacao?: string | null;
 };
 export type LancamentoEntrada = { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string; pago?: boolean; categoria?: string | null; formaPagamento?: string | null; observacao?: string | null };
+export type SessaoAparelho = { id: string; aparelho: string; criadaEm: string; expiraEm: string; atual: boolean };
 export type ResultadoImportacao = { criados: number; atualizados: number; ignorados: number; erros: { linha: number; motivo: string }[] };
 export type PainelWhatsapp = {
   de: string; ate: string; conversas: number; recebidas: number; enviadas: number; clientesQueEscreveram: number; respondidas: number;
