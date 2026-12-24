@@ -44,6 +44,29 @@ class ComercialExtrasApiTest {
     }
 
     @Test
+    void grupoSoOsMembrosVeemEAnexoValidaOConteudo() throws Exception {
+        enviar(post("/api/usuarios"), "{\"nome\":\"Beto Grupo\",\"login\":\"betogrupo\",\"papel\":\"TECNICO\",\"ativo\":true,\"senha\":\"senha-beto-123\"}").andExpect(status().isCreated());
+        enviar(post("/api/usuarios"), "{\"nome\":\"Cida Fora\",\"login\":\"cidafora\",\"papel\":\"ATENDENTE\",\"ativo\":true,\"senha\":\"senha-cida-123\"}").andExpect(status().isCreated());
+        long g = criado("/api/chat-equipe/grupos", "{\"nome\":\"Bancada\",\"membros\":[\"betogrupo\"]}").get("id").asLong();
+        criado("/api/chat-equipe", "{\"texto\":\"Peça chegou\",\"grupo\":" + g + "}");
+        String doBeto = mvc.perform(get("/api/chat-equipe?grupo=" + g).with(httpBasic("betogrupo", "senha-beto-123"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(doBeto.contains("Peça chegou"));
+        mvc.perform(get("/api/chat-equipe?grupo=" + g).with(httpBasic("cidafora", "senha-cida-123"))).andExpect(status().isNotFound());
+        assertTrue(!mvc.perform(get("/api/chat-equipe").with(httpBasic("loja", "senha-teste"))).andReturn().getResponse().getContentAsString().contains("Peça chegou"), "grupo não vaza no geral");
+
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0};
+        var foto = new org.springframework.mock.web.MockMultipartFile("arquivo", "peca.png", "image/png", png);
+        JsonNode m = json.readTree(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/chat-equipe/anexo").file(foto)
+                .param("grupo", String.valueOf(g)).with(httpBasic("loja", "senha-teste"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        assertEquals("image/png", m.get("anexoTipo").asText());
+        mvc.perform(get("/api/chat-equipe/anexo/" + m.get("id").asLong()).with(httpBasic("betogrupo", "senha-beto-123"))).andExpect(status().isOk());
+        mvc.perform(get("/api/chat-equipe/anexo/" + m.get("id").asLong()).with(httpBasic("cidafora", "senha-cida-123"))).andExpect(status().isNotFound());
+        var falso = new org.springframework.mock.web.MockMultipartFile("arquivo", "x.png", "image/png", "<html>".getBytes());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/chat-equipe/anexo").file(falso).with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void modeloDePropostaGuardaItensEPodeSerExcluido() throws Exception {
         long prod = criado("/api/produtos", "{\"nome\":\"Película Modelo\",\"categoriaId\":" + categoria("Película") + ",\"preco\":25.00,\"ativo\":true,\"publicado\":false}").get("id").asLong();
         JsonNode m = criado("/api/propostas/modelos", "{\"nome\":\"Kit proteção\",\"titulo\":\"Kit película + capinha\",\"validadeDias\":10,\"itens\":[{\"produtoId\":" + prod + ",\"qtd\":2}]}");

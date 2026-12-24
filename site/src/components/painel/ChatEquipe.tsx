@@ -1,19 +1,23 @@
 "use client";
 
-import { ArrowUp, Hash, MessagesSquare } from "lucide-react";
+import { ArrowUp, FileText, Hash, MessagesSquare, Paperclip, Plus, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { dados as api } from "@/lib/dados";
-import type { MensagemEquipe, PessoaChat } from "@/lib/tipos";
+import type { GrupoChat, MensagemEquipe, PessoaChat } from "@/lib/tipos";
 import { ComoUsar } from "./Ajuda";
 import { Aviso, msgErro } from "./ui";
 
 const hora = (s: string) => new Date(s).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const dia = (s: string) => new Date(s).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
 
-/** Chat da equipe: canal geral e conversa direta entre duas pessoas. Busca as mensagens novas a cada 5 segundos. */
+/** Chat da equipe: canal geral, conversa direta e grupos, com foto ou PDF anexado. Busca as mensagens novas a cada 5 segundos. */
 export function ChatEquipe({ eu }: { eu: string }) {
   const [pessoas, setPessoas] = useState<PessoaChat[]>([]);
   const [com, setCom] = useState<string | null>(null);
+  const [grupos, setGrupos] = useState<GrupoChat[]>([]);
+  const [grupo, setGrupo] = useState<number | null>(null);
+  const [novoGrupo, setNovoGrupo] = useState<{ nome: string; membros: string[] } | null>(null);
+  const arquivo = useRef<HTMLInputElement>(null);
   const [msgs, setMsgs] = useState<MensagemEquipe[] | null>(null);
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState("");
@@ -23,7 +27,9 @@ export function ChatEquipe({ eu }: { eu: string }) {
 
   useEffect(() => {
     api.pessoasChat().then(setPessoas).catch(() => undefined);
+    api.gruposChat().then(setGrupos).catch(() => undefined);
   }, []);
+  const abrir = (login: string | null, g: number | null = null) => { setCom(g ? null : login); setGrupo(g); };
 
   useEffect(() => {
     let vivo = true;
@@ -31,7 +37,7 @@ export function ChatEquipe({ eu }: { eu: string }) {
     setMsgs(null);
     async function buscar() {
       try {
-        const novas = await api.chatEquipe(ultimo.current, com);
+        const novas = await api.chatEquipe(ultimo.current, com, grupo);
         if (!vivo) return;
         if (novas.length) ultimo.current = novas[novas.length - 1].id;
         setMsgs((m) => [...(m ?? []), ...novas.filter((n) => !(m ?? []).some((x) => x.id === n.id))]);
@@ -46,7 +52,7 @@ export function ChatEquipe({ eu }: { eu: string }) {
       vivo = false;
       clearInterval(t);
     };
-  }, [com]);
+  }, [com, grupo]);
   useEffect(() => {
     fim.current?.scrollIntoView({ block: "end" });
   }, [msgs?.length]);
@@ -56,7 +62,7 @@ export function ChatEquipe({ eu }: { eu: string }) {
     if (!texto.trim() || enviando) return;
     setEnviando(true);
     try {
-      const m = await api.enviarChatEquipe(texto.trim(), com);
+      const m = await api.enviarChatEquipe(texto.trim(), com, grupo);
       ultimo.current = Math.max(ultimo.current, m.id);
       setMsgs((x) => [...(x ?? []), m]);
       setTexto("");
@@ -67,7 +73,47 @@ export function ChatEquipe({ eu }: { eu: string }) {
     }
   }
 
+  async function anexar(f: File | undefined) {
+    if (!f || enviando) return;
+    setEnviando(true);
+    try {
+      const m = await api.anexarChatEquipe(f, texto.trim(), com, grupo);
+      ultimo.current = Math.max(ultimo.current, m.id);
+      setMsgs((x) => [...(x ?? []), m]);
+      setTexto("");
+    } catch (x) {
+      setErro(msgErro(x));
+    } finally {
+      setEnviando(false);
+      if (arquivo.current) arquivo.current.value = "";
+    }
+  }
+
+  async function criarGrupo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!novoGrupo?.nome.trim() || !novoGrupo.membros.length) return;
+    try {
+      const g = await api.criarGrupoChat(novoGrupo.nome.trim(), novoGrupo.membros);
+      setGrupos((x) => [...x, g].sort((a, b) => a.nome.localeCompare(b.nome)));
+      setNovoGrupo(null);
+      abrir(null, g.id);
+    } catch (x) {
+      setErro(msgErro(x));
+    }
+  }
+
+  async function sairDoGrupo(id: number) {
+    try {
+      await api.sairGrupoChat(id);
+      setGrupos((x) => x.filter((g) => g.id !== id));
+      abrir(null);
+    } catch (x) {
+      setErro(msgErro(x));
+    }
+  }
+
   const atual = com ? pessoas.find((p) => p.login === com) : null;
+  const grupoAtual = grupo ? grupos.find((g) => g.id === grupo) : null;
 
   return (
     <div className="grid gap-4">
@@ -85,11 +131,40 @@ export function ChatEquipe({ eu }: { eu: string }) {
       <div className="grid gap-4 md:grid-cols-[230px_1fr]">
         <nav aria-label="Conversas" className="card grid content-start gap-1 p-2">
           <p className="px-2 pt-1 text-xs font-semibold text-gray-500">Canais</p>
-          <button onClick={() => setCom(null)} aria-current={com === null ? "page" : undefined}
-            className={`flex items-center gap-2 rounded-xl p-2.5 text-left text-sm font-semibold ${com === null ? "bg-sky text-brand" : "hover:bg-gray-50"}`}><Hash size={15} aria-hidden /> geral</button>
+          <button onClick={() => abrir(null)} aria-current={com === null && grupo === null ? "page" : undefined}
+            className={`flex items-center gap-2 rounded-xl p-2.5 text-left text-sm font-semibold ${com === null && grupo === null ? "bg-sky text-brand" : "hover:bg-gray-50"}`}><Hash size={15} aria-hidden /> geral</button>
+          <div className="flex items-center justify-between px-2 pt-3">
+            <p className="text-xs font-semibold text-gray-500">Grupos</p>
+            {pessoas.length > 0 && <button aria-label="Novo grupo" className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" onClick={() => setNovoGrupo({ nome: "", membros: [] })}><Plus size={14} /></button>}
+          </div>
+          {novoGrupo && (
+            <form onSubmit={criarGrupo} className="grid gap-2 rounded-xl bg-gray-50 p-2 text-sm">
+              <input className="h-9 rounded-lg px-2 text-sm" autoFocus maxLength={60} placeholder="Nome do grupo" aria-label="Nome do grupo" value={novoGrupo.nome} onChange={(e) => setNovoGrupo({ ...novoGrupo, nome: e.target.value })} />
+              <fieldset className="grid gap-1">
+                <legend className="text-xs text-gray-500">Quem participa</legend>
+                {pessoas.map((p) => (
+                  <label key={p.login} className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" className="size-4 accent-blue-600" checked={novoGrupo.membros.includes(p.login)}
+                      onChange={(e) => setNovoGrupo({ ...novoGrupo, membros: e.target.checked ? [...novoGrupo.membros, p.login] : novoGrupo.membros.filter((l) => l !== p.login) })} />
+                    {p.nome}
+                  </label>
+                ))}
+              </fieldset>
+              <div className="flex gap-1">
+                <button className="btn btn-blue !min-h-8 flex-1 !px-2 !text-xs" disabled={!novoGrupo.nome.trim() || !novoGrupo.membros.length}>Criar</button>
+                <button type="button" className="btn btn-line !min-h-8 !px-2 !text-xs" onClick={() => setNovoGrupo(null)}>Cancelar</button>
+              </div>
+            </form>
+          )}
+          {grupos.length === 0 && !novoGrupo ? <p className="px-2 text-xs text-gray-500">Nenhum grupo. Use o + para criar.</p> : grupos.map((g) => (
+            <button key={g.id} onClick={() => abrir(null, g.id)} aria-current={grupo === g.id ? "page" : undefined}
+              className={`flex items-center gap-2 rounded-xl p-2 text-left text-sm ${grupo === g.id ? "bg-sky font-semibold text-brand" : "hover:bg-gray-50"}`}>
+              <Users size={15} aria-hidden className="shrink-0" /><span className="truncate">{g.nome}</span>
+            </button>
+          ))}
           <p className="px-2 pt-3 text-xs font-semibold text-gray-500">Conversas diretas</p>
           {pessoas.length === 0 ? <p className="px-2 text-xs text-gray-500">Cadastre a equipe para conversar direto com cada pessoa.</p> : pessoas.map((p) => (
-            <button key={p.login} onClick={() => setCom(p.login)} aria-current={com === p.login ? "page" : undefined}
+            <button key={p.login} onClick={() => abrir(p.login)} aria-current={com === p.login ? "page" : undefined}
               className={`flex items-center gap-2 rounded-xl p-2 text-left text-sm ${com === p.login ? "bg-sky font-semibold text-brand" : "hover:bg-gray-50"}`}>
               <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-gray-900 text-xs font-bold text-white">{p.nome.trim()[0]?.toUpperCase()}</span>
               <span className="truncate">{p.nome}</span>
@@ -98,7 +173,12 @@ export function ChatEquipe({ eu }: { eu: string }) {
         </nav>
         <section className="card flex h-[calc(100svh-330px)] min-h-[380px] flex-col overflow-hidden">
           <header className="border-b border-line px-5 py-3">
-            {atual ? <><p className="font-semibold">{atual.nome}</p><p className="text-xs text-gray-500">Conversa direta: só vocês dois veem</p></>
+            {grupoAtual ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><p className="font-semibold">{grupoAtual.nome}</p><p className="text-xs text-gray-500">Só quem está no grupo vê: {grupoAtual.membros.map((m) => m.nome).join(", ")}</p></div>
+                <button className="text-xs font-semibold text-gray-500 hover:text-red-700" onClick={() => sairDoGrupo(grupoAtual.id)}>Sair do grupo</button>
+              </div>
+            ) : atual ? <><p className="font-semibold">{atual.nome}</p><p className="text-xs text-gray-500">Conversa direta: só vocês dois veem</p></>
               : <><p className="font-semibold"># geral</p><p className="text-xs text-gray-500">Recados, peças, retiradas e o que a equipe precisar combinar</p></>}
           </header>
           <div className="grid flex-1 content-start gap-2 overflow-y-auto bg-[#f7f8fa] p-4">
@@ -113,10 +193,22 @@ export function ChatEquipe({ eu }: { eu: string }) {
                   {novoDia && <p className="my-2 text-center text-xs text-gray-400">{dia(m.criadaEm)}</p>}
                   <div className={`grid max-w-[75%] gap-0.5 ${meu ? "justify-self-end" : "justify-self-start"}`}>
                     {!mesmoAutor && !meu && !com && <span className="px-1 text-xs font-semibold text-gray-600">{m.autorNome}</span>}
-                    <p className={`whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm [overflow-wrap:anywhere] ${meu ? "bg-blue-600 text-white" : "bg-white ring-1 ring-line"}`}>
+                    {m.anexoTipo && (
+                      m.anexoTipo.startsWith("image/") ? (
+                        <a href={api.urlAnexoEquipe(m.id)} target="_blank" rel="noreferrer" className={meu ? "justify-self-end" : ""}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={api.urlAnexoEquipe(m.id)} alt={m.anexoNome ?? "Foto anexada"} className="max-h-60 rounded-2xl ring-1 ring-line" />
+                        </a>
+                      ) : (
+                        <a href={api.urlAnexoEquipe(m.id)} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-sm font-semibold text-brand ring-1 ring-line">
+                          <FileText size={16} aria-hidden /> {m.anexoNome ?? "Documento"}
+                        </a>
+                      )
+                    )}
+                    {(m.texto || !m.anexoTipo) && <p className={`whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm [overflow-wrap:anywhere] ${meu ? "bg-blue-600 text-white" : "bg-white ring-1 ring-line"}`}>
                       {m.texto}
                       <span className={`ml-2 align-bottom text-[10px] ${meu ? "text-white/70" : "text-gray-400"}`}>{hora(m.criadaEm)}</span>
-                    </p>
+                    </p>}
                   </div>
                 </div>
               );
@@ -124,7 +216,10 @@ export function ChatEquipe({ eu }: { eu: string }) {
             <div ref={fim} />
           </div>
           <form onSubmit={enviar} className="flex gap-2 border-t border-line p-3">
-            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={1} maxLength={2000} aria-label="Mensagem" placeholder={atual ? `Mensagem para ${atual.nome}…` : "Escreva para a equipe…"}
+            <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => anexar(e.target.files?.[0])} />
+            <button type="button" aria-label="Anexar foto ou PDF" title="Anexar foto ou PDF (até 5 MB)" disabled={enviando} onClick={() => arquivo.current?.click()}
+              className="grid size-10 place-items-center rounded-xl text-gray-500 ring-1 ring-line hover:bg-gray-50 disabled:opacity-40"><Paperclip size={16} /></button>
+            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={1} maxLength={2000} aria-label="Mensagem" placeholder={grupoAtual ? `Mensagem para ${grupoAtual.nome}…` : atual ? `Mensagem para ${atual.nome}…` : "Escreva para a equipe…"}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(e); } }}
               className="min-h-10 flex-1 resize-none rounded-xl px-3 py-2 text-sm" />
             <button aria-label="Enviar" disabled={!texto.trim() || enviando} className="grid size-10 place-items-center rounded-xl bg-blue-600 text-white disabled:opacity-40"><ArrowUp size={16} /></button>

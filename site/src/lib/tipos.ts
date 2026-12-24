@@ -269,7 +269,11 @@ export type EnvioAutomatico = {
 export type IndicadorMeta = "FATURAMENTO" | "VENDAS_VALOR" | "VENDAS_QTD" | "OS_FATURAMENTO" | "APROVACAO";
 /** responsavel null = meta da loja toda */
 export type Meta = { id: number; mes: string; indicador: IndicadorMeta; alvo: number; responsavel?: string | null };
-export type MensagemEquipe = { id: number; autorLogin: string; autorNome: string; texto: string; criadaEm: string; destinatarioLogin?: string | null };
+export type MensagemEquipe = {
+  id: number; autorLogin: string; autorNome: string; texto: string; criadaEm: string; destinatarioLogin?: string | null;
+  grupoId?: number | null; anexoNome?: string | null; anexoTipo?: string | null;
+};
+export type GrupoChat = { id: number; nome: string; membros: { login: string; nome: string }[] };
 export type PessoaChat = { login: string; nome: string };
 export type SituacaoProposta = "ABERTA" | "ACEITA" | "RECUSADA";
 export type Proposta = {

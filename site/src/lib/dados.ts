@@ -3,6 +3,7 @@ import { demo } from "./demo";
 import { real } from "./real";
 import type {
   Chamado,
+  GrupoChat,
   SituacaoChamado,
   ModeloProposta,
   SessaoAparelho,
@@ -127,8 +128,13 @@ export interface Dados {
   criarCampanha(c: { titulo: string; texto: string; clienteIds: number[]; agendarPara?: string | null }): Promise<Campanha>;
   destinatariosCampanha(id: number): Promise<DestinatarioDisparo[]>;
   tarefas(concluidas?: boolean): Promise<Tarefa[]>;
-  chatEquipe(depois?: number, com?: string | null): Promise<MensagemEquipe[]>;
-  enviarChatEquipe(texto: string, para?: string | null): Promise<MensagemEquipe>;
+  chatEquipe(depois?: number, com?: string | null, grupo?: number | null): Promise<MensagemEquipe[]>;
+  enviarChatEquipe(texto: string, para?: string | null, grupo?: number | null): Promise<MensagemEquipe>;
+  anexarChatEquipe(arquivo: File, texto: string, para?: string | null, grupo?: number | null): Promise<MensagemEquipe>;
+  urlAnexoEquipe(mensagemId: number): string;
+  gruposChat(): Promise<GrupoChat[]>;
+  criarGrupoChat(nome: string, membros: string[]): Promise<GrupoChat>;
+  sairGrupoChat(id: number): Promise<void>;
   pessoasChat(): Promise<PessoaChat[]>;
   trocarSenha(atual: string, nova: string): Promise<void>;
   /** Os próprios dados (nome, e-mail, telefone, cargo); login e papel só o dono muda, em Equipe. */

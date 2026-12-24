@@ -142,6 +142,7 @@ const destDemo = new Map<number, DestinatarioDisparo[]>();
 const tarefasDemo: Tarefa[] = [];
 const metasDemo: Meta[] = [];
 const chatDemo: MensagemEquipe[] = [];
+const gruposDemo: import("./tipos").GrupoChat[] = [];
 let atual = equipeDemo[0];
 const menuDemo: import("./menu").ConfigItem[] = [];
 const movimentosDemo: import("./tipos").MovimentoEstoque[] = [];
@@ -756,7 +757,21 @@ export const demo: Dados = {
   },
   destinatariosCampanha: async (id) => structuredClone(destDemo.get(id) ?? []),
   filaAutomatica: async () => [],
-  chatEquipe: async (depois, com) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0) && (m.destinatarioLogin ?? null) === (com ?? null))),
+  chatEquipe: async (depois, com, grupo) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0) && (m.grupoId ?? null) === (grupo ?? null)
+    && (grupo ? true : (m.destinatarioLogin ?? null) === (com ?? null)))),
+  async anexarChatEquipe() {
+    throw new ErroApi(400, "Anexos funcionam só no painel real.");
+  },
+  urlAnexoEquipe: () => "#",
+  gruposChat: async () => structuredClone(gruposDemo),
+  async criarGrupoChat(nome, membros) {
+    const g = { id: novoId(), nome, membros: [...membros, "loja"].map((l) => ({ login: l, nome: l })) };
+    gruposDemo.push(g);
+    return structuredClone(g);
+  },
+  async sairGrupoChat(id) {
+    gruposDemo.splice(gruposDemo.findIndex((g) => g.id === id), 1);
+  },
   pessoasChat: async () => [],
   trocarSenha: async () => { throw new ErroApi(409, "Na demonstração a senha não muda."); },
   modelosProposta: () => espera(modelosPropostaDemo),
@@ -801,8 +816,9 @@ export const demo: Dados = {
   },
   propostaPublica: async () => { throw new ErroApi(404, "Proposta não encontrada."); },
   decidirProposta: async () => { throw new ErroApi(404, "Proposta não encontrada."); },
-  async enviarChatEquipe(texto, para) {
-    const m: MensagemEquipe = { id: novoId(), autorLogin: "dono", autorNome: "Dono da loja", texto, criadaEm: new Date().toISOString(), destinatarioLogin: para ?? null };
+  async enviarChatEquipe(texto, para, grupo) {
+    const m: MensagemEquipe = { id: novoId(), autorLogin: "dono", autorNome: "Dono da loja", texto, criadaEm: new Date().toISOString(),
+      destinatarioLogin: grupo ? null : para ?? null, grupoId: grupo ?? null };
     chatDemo.push(m);
     return structuredClone(m);
   },

@@ -1,5 +1,5 @@
 import type { Dados } from "./dados";
-import { ErroApi, type FotoResumo, type MidiaLoja } from "./tipos";
+import { ErroApi, type FotoResumo, type MensagemEquipe, type MidiaLoja } from "./tipos";
 
 // No navegador, todas as chamadas vão same-origin (/api/...) via proxy do Next.js para usar cookie HttpOnly (SameSite=Lax)
 // sem jamais guardar usuário/senha em sessionStorage.
@@ -113,8 +113,25 @@ export const real: Dados = {
   criarCampanha: (c) => post("/api/campanhas", c),
   destinatariosCampanha: (id) => get(`/api/campanhas/${id}/destinatarios`),
   tarefas: (concluidas) => get(`/api/tarefas?concluidas=${!!concluidas}`),
-  chatEquipe: (depois, com) => get(`/api/chat-equipe?depois=${depois ?? 0}${com ? `&com=${encodeURIComponent(com)}` : ""}`),
-  enviarChatEquipe: (texto, para) => post("/api/chat-equipe", { texto, para: para ?? null }),
+  chatEquipe: (depois, com, grupo) => get(`/api/chat-equipe?depois=${depois ?? 0}${grupo ? `&grupo=${grupo}` : com ? `&com=${encodeURIComponent(com)}` : ""}`),
+  enviarChatEquipe: (texto, para, grupo) => post("/api/chat-equipe", { texto, para: grupo ? null : para ?? null, grupo: grupo ?? null }),
+  async anexarChatEquipe(arquivo, texto, para, grupo) {
+    const corpo = new FormData();
+    corpo.append("arquivo", arquivo);
+    if (texto) corpo.append("texto", texto);
+    if (grupo) corpo.append("grupo", String(grupo));
+    else if (para) corpo.append("para", para);
+    const r = await fetch("/api/chat-equipe/anexo", { method: "POST", credentials: "include", body: corpo });
+    const json = lerJsonSeguro(await r.text());
+    if (!r.ok) throw new ErroApi(r.status, mensagemErro(r.status, json));
+    return json as unknown as MensagemEquipe;
+  },
+  urlAnexoEquipe: (id) => `/api/chat-equipe/anexo/${id}`,
+  gruposChat: () => get("/api/chat-equipe/grupos"),
+  criarGrupoChat: (nome, membros) => post("/api/chat-equipe/grupos", { nome, membros }),
+  async sairGrupoChat(id) {
+    await del(`/api/chat-equipe/grupos/${id}/membros/eu`);
+  },
   pessoasChat: () => get("/api/chat-equipe/pessoas"),
   trocarSenha: (atual, nova) => post("/api/me/senha", { atual, nova }),
   atualizarPerfil: (p) => put("/api/me", p),
