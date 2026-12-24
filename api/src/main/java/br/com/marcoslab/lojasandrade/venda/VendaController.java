@@ -47,11 +47,11 @@ public class VendaController {
         List<ItemVenda> findByVendaIdIn(java.util.Collection<Long> vendaIds);
 
         /** Custo dos itens vendidos no período (itens sem custo cadastrado contam zero). */
-        @org.springframework.data.jpa.repository.Query("select coalesce(sum(i.qtd * i.custoUnit), 0) from ItemVenda i, Venda v where v.id = i.vendaId and v.criadaEm >= :de and v.criadaEm < :ate and i.custoUnit is not null")
+        @org.springframework.data.jpa.repository.Query("select coalesce(sum(i.qtd * i.custoUnit), 0) from ItemVenda i, Venda v where v.id = i.vendaId and v.criadaEm >= :de and v.criadaEm < :ate and v.situacao <> 'CANCELADA' and i.custoUnit is not null")
         BigDecimal custoNoPeriodo(@org.springframework.data.repository.query.Param("de") java.time.LocalDateTime de, @org.springframework.data.repository.query.Param("ate") java.time.LocalDateTime ate);
 
         /** Valor vendido no período só dos itens que têm custo (base do lucro bruto). */
-        @org.springframework.data.jpa.repository.Query("select coalesce(sum(i.qtd * i.precoUnit), 0) from ItemVenda i, Venda v where v.id = i.vendaId and v.criadaEm >= :de and v.criadaEm < :ate and i.custoUnit is not null")
+        @org.springframework.data.jpa.repository.Query("select coalesce(sum(i.qtd * i.precoUnit), 0) from ItemVenda i, Venda v where v.id = i.vendaId and v.criadaEm >= :de and v.criadaEm < :ate and v.situacao <> 'CANCELADA' and i.custoUnit is not null")
         BigDecimal vendidoComCusto(@org.springframework.data.repository.query.Param("de") java.time.LocalDateTime de, @org.springframework.data.repository.query.Param("ate") java.time.LocalDateTime ate);
     }
 

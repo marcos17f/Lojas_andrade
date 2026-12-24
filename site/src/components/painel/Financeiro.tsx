@@ -4,7 +4,7 @@ import { AlarmClock, ArrowDownCircle, ArrowUpCircle, Check, Landmark, Plus, Scal
 import { useCallback, useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, hojeISO, mesAtual } from "@/lib/datas";
-import type { Lancamento } from "@/lib/tipos";
+import type { Lancamento, Resumo } from "@/lib/tipos";
 import { ComoUsar } from "./Ajuda";
 import { Aviso, Carregando, inputCls, msgErro, useCarregar } from "./ui";
 
@@ -95,7 +95,7 @@ export function Financeiro() {
     return { resumo, lancamentos };
   }, [mes]);
   const { dados, erro, recarregar } = useCarregar(carregar);
-  const [aba, setAba] = useState<"todos" | "receber" | "pagar" | "fluxo" | "recibos">("todos");
+  const [aba, setAba] = useState<"todos" | "receber" | "pagar" | "fluxo" | "recibos" | "analises">("todos");
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const [situacao, setSituacao] = useState("");
@@ -137,7 +137,7 @@ export function Financeiro() {
         </div>
       </div>
       <nav className="flex gap-4" aria-label="Financeiro">
-        {([["todos", "Lançamentos"], ["receber", "Contas a receber"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"], ["recibos", "Recibos"]] as const).map(([id, nome]) => (
+        {([["todos", "Lançamentos"], ["receber", "Contas a receber"], ["pagar", "Contas a pagar"], ["fluxo", "Fluxo de caixa"], ["recibos", "Recibos"], ["analises", "Análises"]] as const).map(([id, nome]) => (
           <button key={id} aria-current={aba === id} onClick={() => { setAba(id); setCategoria(""); }}
             className={`border-b-2 pb-3 text-sm font-semibold ${aba === id ? "border-brand text-brand" : "border-transparent text-gray-500 hover:text-gray-800"}`}>{nome}</button>
         ))}
@@ -189,7 +189,8 @@ export function Financeiro() {
       </section>
       {aba === "fluxo" && <Fluxo lancamentos={dados.lancamentos} mes={mes} />}
       {aba === "recibos" && <Recibos mes={mes} />}
-      {aba !== "fluxo" && <>
+      {aba === "analises" && <Analises lancamentos={dados.lancamentos} resumo={dados.resumo} />}
+      {!["fluxo", "recibos", "analises"].includes(aba) && <>
       <div className="card flex flex-wrap items-center gap-2 p-3">
         <input type="search" aria-label="Buscar lançamentos" placeholder="Buscar descrição" className="h-10 w-64 px-3 text-sm" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select aria-label="Categoria" className="h-10 text-sm" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
@@ -254,6 +255,71 @@ export function Financeiro() {
 }
 
 /** Fluxo de caixa do mês: o que entrou e saiu (pago) em cada dia e o saldo acumulado; o que está em aberto aparece como previsto. */
+/** Análises: resultado do mês (DRE simples) e para onde foi o dinheiro, só com o que já foi pago ou recebido. */
+function Analises({ lancamentos, resumo }: { lancamentos: Lancamento[]; resumo: Resumo }) {
+  const pagos = lancamentos.filter((l) => l.pago ?? true);
+  const soma = (f: (l: Lancamento) => boolean) => pagos.filter(f).reduce((s, l) => s + l.valor, 0);
+  const estornos = soma((l) => l.tipo === "SAIDA" && l.origem === "VENDA");
+  const vendas = soma((l) => l.tipo === "ENTRADA" && l.origem === "VENDA") - estornos;
+  const servicos = soma((l) => l.tipo === "ENTRADA" && l.origem === "ORDEM");
+  const outras = soma((l) => l.tipo === "ENTRADA" && l.origem !== "VENDA" && l.origem !== "ORDEM");
+  const receita = vendas + servicos + outras;
+  const custo = resumo.custoItens ?? 0;
+  const despesas = soma((l) => l.tipo === "SAIDA" && l.origem !== "VENDA");
+  const bruto = receita - custo;
+  const resultado = bruto - despesas;
+  const pct = (v: number) => (receita ? `${Math.round((v / receita) * 100)}%` : "—");
+  const porCategoria = new Map<string, number>();
+  pagos.filter((l) => l.tipo === "SAIDA" && l.origem !== "VENDA").forEach((l) => porCategoria.set(l.categoria || "Sem categoria", (porCategoria.get(l.categoria || "Sem categoria") ?? 0) + l.valor));
+  const categorias = [...porCategoria].sort((a, b) => b[1] - a[1]);
+  const maior = Math.max(1, ...categorias.map(([, v]) => v));
+  const linha = (nome: string, v: number, forte = false, menos = false) => (
+    <tr className={`border-t border-line ${forte ? "font-semibold" : ""}`}>
+      <td className="p-2">{nome}</td>
+      <td className={`p-2 text-right tabular-nums ${menos ? "text-red-700" : ""}`}>{menos ? `− ${brl(v)}` : brl(v)}</td>
+      <td className="p-2 text-right tabular-nums text-gray-500">{pct(v)}</td>
+    </tr>
+  );
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <section className="card grid content-start gap-3 p-5">
+        <h2 className="font-semibold">Resultado do mês</h2>
+        <table className="w-full text-sm">
+          <tbody>
+            {linha("Vendas no balcão (sem cancelamentos)", vendas)}
+            {linha("Serviços da assistência", servicos)}
+            {outras > 0 && linha("Outras receitas", outras)}
+            {linha("Receita", receita, true)}
+            {linha("Custo das peças e produtos vendidos", custo, false, true)}
+            {linha("Lucro bruto", bruto, true)}
+            {linha("Despesas", despesas, false, true)}
+            <tr className="border-t-2 border-ink/20 text-base font-bold">
+              <td className="p-2">Resultado</td>
+              <td className={`p-2 text-right tabular-nums ${resultado >= 0 ? "text-emerald-700" : "text-red-700"}`}>{brl(resultado)}</td>
+              <td className="p-2 text-right tabular-nums text-gray-500">{pct(resultado)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="text-xs text-gray-500">Só entra o que já foi pago ou recebido. O custo vem do preço de custo cadastrado em cada produto; produto sem custo conta como zero.</p>
+      </section>
+      <section className="card grid content-start gap-3 p-5">
+        <h2 className="font-semibold">Despesas por categoria</h2>
+        {categorias.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">Nenhuma despesa paga no mês.</p> : (
+          <ul className="grid gap-2">
+            {categorias.map(([c, v]) => (
+              <li key={c} className="grid grid-cols-[minmax(0,140px)_1fr_auto] items-center gap-3 text-sm">
+                <span className="truncate text-gray-600" title={c}>{c}</span>
+                <span className="h-2.5 rounded-full bg-gray-100"><span className="block h-full rounded-full bg-red-500" style={{ width: `${(v / maior) * 100}%` }} /></span>
+                <span className="text-right font-semibold tabular-nums">{brl(v)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function Fluxo({ lancamentos, mes }: { lancamentos: Lancamento[]; mes: string }) {
   const dias = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate();
   const linhas = Array.from({ length: dias }, (_, i) => {
