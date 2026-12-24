@@ -352,7 +352,7 @@ export default function PaginaPainel() {
         {aba === "venda" && <Pedidos />}
         {aba === "ordens" && <Ordens />}
         {aba === "atendimentos" && <Kanban />}
-        {aba === "chat" && <Chat />}
+        {aba === "chat" && <Chat eu={eu} />}
         {aba === "leads" && <Leads />}
         {aba === "whatsapp" && <ConexaoWhatsapp />}
         {aba === "agente" && <AgenteIA />}

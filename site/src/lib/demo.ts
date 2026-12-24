@@ -185,7 +185,7 @@ const tagsK: TagKanban[] = [
 ];
 const TAG_IA_PAUSADA = 5;
 
-type ConversaDemo = { id: number; nome: string; whatsapp: string; iaPausada: boolean; aguardandoHumano: boolean; naoLida: boolean; itens: ItemTimeline[] };
+type ConversaDemo = { id: number; nome: string; whatsapp: string; iaPausada: boolean; aguardandoHumano: boolean; naoLida: boolean; itens: ItemTimeline[]; favorita?: boolean; arquivada?: boolean };
 type CardDemo = { id: number; conversaId: number; colunaId: number; valor: number | null; resumo: string | null; atualizadoEm: string; posicao: number | null; responsavel: string | null; tags: number[]; campos: Record<string, string> };
 const convsK: ConversaDemo[] = [];
 const cardsK: CardDemo[] = [];
@@ -312,6 +312,8 @@ const cardK = (c: CardDemo): CardKanban => {
     posicao: c.posicao,
     tags: c.tags.map((id) => tagsK.find((t) => t.id === id)!),
     campos: { ...c.campos },
+    favorita: !!v.favorita,
+    arquivada: !!v.arquivada,
   };
 };
 const buscarCardK = (id: number) => {
@@ -878,6 +880,14 @@ export const demo: Dados = {
   },
   async marcarLida(conversaId) {
     buscarConvK(conversaId).naoLida = false;
+  },
+  async marcarFavorita(conversaId, valor) {
+    buscarConvK(conversaId).favorita = valor;
+  },
+  async arquivarConversa(conversaId, valor) {
+    const c = buscarConvK(conversaId);
+    c.arquivada = valor;
+    if (valor) c.naoLida = false;
   },
   async editarColuna(id, c) {
     const col = colunasK.find((x) => x.id === id);

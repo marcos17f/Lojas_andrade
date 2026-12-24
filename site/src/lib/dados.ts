@@ -152,6 +152,9 @@ export interface Dados {
   atribuirCard(id: number, responsavel: string | null): Promise<CardKanban>;
   excluirCard(id: number): Promise<void>;
   marcarLida(conversaId: number): Promise<void>;
+  marcarFavorita(conversaId: number, valor: boolean): Promise<void>;
+  /** Arquivada sai da caixa até o cliente escrever de novo. */
+  arquivarConversa(conversaId: number, valor: boolean): Promise<void>;
   editarColuna(id: number, c: { nome: string; info: string | null; cor: string | null }): Promise<void>;
   excluirColuna(id: number): Promise<void>;
   moverColuna(id: number, indice: number): Promise<void>;

@@ -148,6 +148,12 @@ export const real: Dados = {
   async marcarLida(conversaId) {
     await put(`/api/conversas/${conversaId}/lida`, undefined);
   },
+  async marcarFavorita(conversaId, valor) {
+    await put(`/api/conversas/${conversaId}/favorita`, { valor });
+  },
+  async arquivarConversa(conversaId, valor) {
+    await put(`/api/conversas/${conversaId}/arquivada`, { valor });
+  },
   async editarColuna(id, c) {
     await put(`/api/colunas/${id}`, c);
   },

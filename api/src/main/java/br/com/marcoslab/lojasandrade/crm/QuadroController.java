@@ -50,7 +50,7 @@ public class QuadroController {
 
     public record CardDto(Long id, Long ticket, Long conversaId, String nome, String whatsapp, BigDecimal valor, String resumo,
                           LocalDateTime atualizadoEm, boolean iaPausada, boolean aguardandoHumano, boolean naoLida, String responsavel,
-                          Double posicao, List<TagDto> tags, Map<String, String> campos) {
+                          Double posicao, List<TagDto> tags, Map<String, String> campos, boolean favorita, boolean arquivada) {
     }
 
     public record ColunaDto(Long id, String nome, String info, int posicao, String cor, Long unidadeId, BigDecimal total, int quantidade, List<CardDto> cards) {
@@ -126,7 +126,7 @@ public class QuadroController {
     private CardDto dto(Card c, Conversa v, List<TagDto> tagsDoCard, Map<String, String> camposDoCard) {
         return new CardDto(c.getId(), c.getId(), v.getId(), v.getNome() == null ? v.getWhatsapp() : v.getNome(), v.getWhatsapp(),
                 c.getValor(), c.getResumo(), c.getAtualizadoEm(), v.isIaPausada(), v.isAguardandoHumano(), v.isNaoLida(), c.getResponsavel(),
-                c.getPosicao(), tagsDoCard, camposDoCard);
+                c.getPosicao(), tagsDoCard, camposDoCard, v.isFavorita(), v.isArquivada());
     }
 
     private CardDto dto(Card c) {

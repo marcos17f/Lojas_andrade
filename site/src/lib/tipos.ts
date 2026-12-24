@@ -294,6 +294,8 @@ export type CardKanban = {
   posicao: number | null;
   tags: TagKanban[];
   campos: Record<string, string>;
+  favorita?: boolean;
+  arquivada?: boolean;
 };
 export type ColunaKanban = { id: number; nome: string; info: string | null; posicao: number; cor: string | null; unidadeId: number | null; total: number; quantidade: number; cards: CardKanban[] };
 export type FunilKanban = { id: number; nome: string };

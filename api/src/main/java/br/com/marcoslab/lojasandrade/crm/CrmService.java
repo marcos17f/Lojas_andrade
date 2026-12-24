@@ -174,6 +174,7 @@ public class CrmService {
 
         c.setUltimaMensagemEm(m.getCriadaEm());
         c.setNaoLida(true);
+        c.setArquivada(false); // o cliente voltou a escrever: a conversa volta para a caixa
         c.setJanelaExpiraEm(m.getCriadaEm().plus(JANELA));
         conversas.save(c);
         tocar(c.getId());
