@@ -200,6 +200,10 @@ export type Lancamento = {
   observacao?: string | null;
 };
 export type LancamentoEntrada = { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string; pago?: boolean; categoria?: string | null; formaPagamento?: string | null; observacao?: string | null };
+export type PainelWhatsapp = {
+  de: string; ate: string; conversas: number; recebidas: number; enviadas: number; clientesQueEscreveram: number; respondidas: number;
+  primeiraRespostaMediaSeg: number | null; aguardando: number; porDia: { dia: string; conversas: number; recebidas: number; enviadas: number }[];
+};
 export type Resumo = { mes: string; entradas: number; saidas: number; saldo: number; aReceber?: number; aPagar?: number; atrasadas?: number; vendidoComCusto?: number; custoItens?: number };
 export type Loja = {
   nome: string;

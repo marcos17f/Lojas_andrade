@@ -649,6 +649,24 @@ export const demo: Dados = {
     avisadas.add(garantiaId);
   },
   lancamentos: (mes) => espera(lancs.filter((l) => l.data.startsWith(mes))),
+  lancamentosPeriodo: (de, ate) => espera(lancs.filter((l) => l.data >= de && l.data <= ate)),
+  async resumoPeriodo(de, ate) {
+    const r = await demo.resumo("");
+    const l = lancs.filter((x) => x.data >= de && x.data <= ate);
+    const soma = (tipo: string, pago: boolean) => l.filter((x) => x.tipo === tipo && (x.pago ?? true) === pago).reduce((s, x) => s + x.valor, 0);
+    return { ...r, mes: `${de}/${ate}`, entradas: soma("ENTRADA", true), saidas: soma("SAIDA", true), saldo: soma("ENTRADA", true) - soma("SAIDA", true),
+      aReceber: soma("ENTRADA", false), aPagar: soma("SAIDA", false) };
+  },
+  async painelWhatsapp(de, ate) {
+    const porDia: { dia: string; conversas: number; recebidas: number; enviadas: number }[] = [];
+    for (let d = new Date(de + "T12:00:00"); d.toISOString().slice(0, 10) <= ate; d.setDate(d.getDate() + 1)) {
+      const n = d.getDate() % 5;
+      porDia.push({ dia: d.toISOString().slice(0, 10), conversas: n, recebidas: n * 3, enviadas: n * 4 });
+    }
+    const soma = (k: "conversas" | "recebidas" | "enviadas") => porDia.reduce((s, x) => s + x[k], 0);
+    return espera({ de, ate, conversas: soma("conversas"), recebidas: soma("recebidas"), enviadas: soma("enviadas"), clientesQueEscreveram: soma("conversas"),
+      respondidas: soma("conversas"), primeiraRespostaMediaSeg: 42, aguardando: 1, porDia });
+  },
   async resumo(mes) {
     const l = lancs.filter((x) => x.data.startsWith(mes));
     const soma = (tipo: string, pago: boolean) => l.filter((x) => x.tipo === tipo && (x.pago ?? true) === pago).reduce((s, x) => s + x.valor, 0);

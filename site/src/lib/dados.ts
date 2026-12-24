@@ -2,6 +2,7 @@ import type { ConfigItem } from "./menu";
 import { demo } from "./demo";
 import { real } from "./real";
 import type {
+  PainelWhatsapp,
   PerfilEntrada,
   Aparelho,
   Categoria,
@@ -96,6 +97,10 @@ export interface Dados {
   marcarEnviado(garantiaId: number): Promise<void>;
   lancamentos(mes: string): Promise<Lancamento[]>;
   resumo(mes: string): Promise<Resumo>;
+  /** Filtro de período do dashboard (datas ISO, inclusive). */
+  lancamentosPeriodo(de: string, ate: string): Promise<Lancamento[]>;
+  resumoPeriodo(de: string, ate: string): Promise<Resumo>;
+  painelWhatsapp(de: string, ate: string): Promise<PainelWhatsapp>;
   lancar(l: LancamentoEntrada): Promise<Lancamento>;
   editarLancamento(id: number, l: LancamentoEntrada): Promise<Lancamento>;
   pagarLancamento(id: number, pago: boolean): Promise<Lancamento>;

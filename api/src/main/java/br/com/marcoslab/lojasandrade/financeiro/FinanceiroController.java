@@ -30,6 +30,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 
 /** Entradas e saídas da loja. Venda e entrega de ordem de serviço lançam a entrada sozinhas; o resto é manual. */
 @RestController
@@ -196,21 +197,36 @@ public class FinanceiroController {
         return l;
     }
 
-    @GetMapping("/api/financeiro/lancamentos")
-    public List<LancamentoDto> lancamentos(@RequestParam String mes) {
+    /** O mês ({@code mes=AAAA-MM}) ou um período livre ({@code de} e {@code ate}, para o filtro do dashboard). */
+    private static LocalDate[] periodo(String mes, LocalDate de, LocalDate ate) {
+        if (de != null && ate != null) {
+            if (ate.isBefore(de) || de.plusDays(400).isBefore(ate)) throw new Erros.Validacao(Map.of("ate", "Período inválido (até 400 dias)."));
+            return new LocalDate[]{de, ate};
+        }
+        if (mes == null) throw new Erros.Validacao(Map.of("mes", "Informe o mês ou o período."));
         YearMonth m = YearMonth.parse(mes);
-        return repo.findByDataBetweenOrderByDataDesc(m.atDay(1), m.atEndOfMonth()).stream().map(LancamentoDto::de).toList();
+        return new LocalDate[]{m.atDay(1), m.atEndOfMonth()};
+    }
+
+    @GetMapping("/api/financeiro/lancamentos")
+    public List<LancamentoDto> lancamentos(@RequestParam(required = false) String mes,
+                                           @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate de,
+                                           @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate ate) {
+        LocalDate[] p = periodo(mes, de, ate);
+        return repo.findByDataBetweenOrderByDataDesc(p[0], p[1]).stream().map(LancamentoDto::de).toList();
     }
 
     @GetMapping("/api/financeiro/resumo")
-    public Resumo resumo(@RequestParam String mes) {
-        YearMonth m = YearMonth.parse(mes);
-        List<Lancamento> lista = repo.findByDataBetweenOrderByDataDesc(m.atDay(1), m.atEndOfMonth());
+    public Resumo resumo(@RequestParam(required = false) String mes,
+                         @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate de,
+                         @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate ate) {
+        LocalDate[] p = periodo(mes, de, ate);
+        List<Lancamento> lista = repo.findByDataBetweenOrderByDataDesc(p[0], p[1]);
         BigDecimal entradas = soma(lista, Tipo.ENTRADA, true);
         BigDecimal saidas = soma(lista, Tipo.SAIDA, true);
-        java.time.LocalDateTime de = m.atDay(1).atStartOfDay(), ate = m.plusMonths(1).atDay(1).atStartOfDay();
-        return new Resumo(mes, entradas, saidas, entradas.subtract(saidas), soma(lista, Tipo.ENTRADA, false), soma(lista, Tipo.SAIDA, false),
-                repo.countByPagoFalseAndDataBefore(LocalDate.now(clock)), itensVenda.vendidoComCusto(de, ate), itensVenda.custoNoPeriodo(de, ate));
+        java.time.LocalDateTime ini = p[0].atStartOfDay(), fim = p[1].plusDays(1).atStartOfDay();
+        return new Resumo(mes != null ? mes : p[0] + "/" + p[1], entradas, saidas, entradas.subtract(saidas), soma(lista, Tipo.ENTRADA, false), soma(lista, Tipo.SAIDA, false),
+                repo.countByPagoFalseAndDataBefore(LocalDate.now(clock)), itensVenda.vendidoComCusto(ini, fim), itensVenda.custoNoPeriodo(ini, fim));
     }
 
     private static BigDecimal soma(List<Lancamento> lista, Tipo tipo, boolean pago) {

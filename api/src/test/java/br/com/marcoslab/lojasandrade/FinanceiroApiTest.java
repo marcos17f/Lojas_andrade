@@ -130,6 +130,17 @@ class FinanceiroApiTest {
     }
 
     @Test
+    void resumoPorPeriodoLivreParaOFiltroDoDashboard() throws Exception {
+        criado("/api/financeiro/lancamentos", "{\"tipo\":\"ENTRADA\",\"descricao\":\"Venda\",\"valor\":50.00,\"data\":\"2019-03-10\"}");
+        criado("/api/financeiro/lancamentos", "{\"tipo\":\"ENTRADA\",\"descricao\":\"Fora\",\"valor\":999.00,\"data\":\"2019-03-20\"}");
+        JsonNode r = json.readTree(mvc.perform(get("/api/financeiro/resumo").param("de", "2019-03-01").param("ate", "2019-03-15").with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(0, new BigDecimal("50.00").compareTo(r.get("entradas").decimalValue()), "só o que cai entre as datas");
+        mvc.perform(get("/api/financeiro/lancamentos").param("de", "2019-03-15").param("ate", "2019-03-01").with(httpBasic("loja", "senha-teste")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void valorNegativoRetorna400() throws Exception {
         enviar(post("/api/financeiro/lancamentos"), "{\"tipo\":\"SAIDA\",\"descricao\":\"x\",\"valor\":-1,\"data\":\"2020-01-15\"}")
                 .andExpect(status().isBadRequest());
