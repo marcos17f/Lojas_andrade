@@ -367,7 +367,7 @@ export default function PaginaPainel() {
         {aba === "producao" && <Producao />}
         {aba === "central" && <Central />}
         {aba === "metas" && <Metas />}
-        {aba.startsWith("conta") && <MinhaConta eu={eu!} nomePapel={NOME_PAPEL[papel]} inicial={(aba.split(":")[1] as SecaoConta | undefined) ?? "conta"} />}
+        {aba.startsWith("conta") && <MinhaConta eu={eu!} onAtualizar={setEu} nomePapel={NOME_PAPEL[papel]} inicial={(aba.split(":")[1] as SecaoConta | undefined) ?? "conta"} />}
         {aba === "propostas" && <Propostas />}
         {aba === "contratos" && <Contratos />}
         {aba === "notas" && <Notas />}

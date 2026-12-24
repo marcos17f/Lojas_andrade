@@ -4,7 +4,7 @@ import { Bell, Globe, KeyRound, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { TIPOS_AVISO, avisosDesligados, gravarAvisosDesligados } from "@/lib/notificacoes";
-import type { Usuario } from "@/lib/tipos";
+import type { PerfilEntrada, Usuario } from "@/lib/tipos";
 import { Aviso, inputCls, msgErro } from "./ui";
 
 const SECOES = [
@@ -13,6 +13,59 @@ const SECOES = [
   { id: "idioma", nome: "Idioma e moeda", sub: "Como o painel mostra datas e valores", Icone: Globe },
 ] as const;
 export type SecaoConta = (typeof SECOES)[number]["id"];
+
+/** Nome, e-mail, telefone e cargo: cada um edita os seus; função e acessos continuam com o dono, em Equipe. */
+function SeusDados({ eu, nomePapel, loja, onSalvo }: { eu: Usuario; nomePapel: string; loja: string; onSalvo?: (u: Usuario) => void }) {
+  const [f, setF] = useState<PerfilEntrada>({ nome: eu.nome, email: eu.email ?? "", telefone: eu.telefone ?? "", cargo: eu.cargo ?? "" });
+  const [erro, setErro] = useState("");
+  const [ok, setOk] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const mudou = f.nome !== eu.nome || f.email !== (eu.email ?? "") || f.telefone !== (eu.telefone ?? "") || f.cargo !== (eu.cargo ?? "");
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    if (salvando) return;
+    setErro("");
+    setOk("");
+    setSalvando(true);
+    try {
+      const u = await api.atualizarPerfil(f);
+      onSalvo?.(u);
+      setF({ nome: u.nome, email: u.email ?? "", telefone: u.telefone ?? "", cargo: u.cargo ?? "" });
+      setOk("Dados salvos.");
+    } catch (x) {
+      setErro(msgErro(x));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const rot = "grid gap-1.5 text-xs font-semibold text-gray-600";
+  return (
+    <form onSubmit={salvar} className="card grid gap-4 p-5">
+      <h2 className="font-semibold">Seus dados</h2>
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="grid size-12 place-items-center rounded-full bg-gray-900 text-lg font-bold text-white">{(f.nome.trim() || eu.nome).trim()[0]?.toUpperCase()}</span>
+        <div><p className="font-semibold">{f.nome.trim() || eu.nome}</p><p className="text-sm text-gray-500">@{eu.login}</p></div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={rot}>Nome<input className={inputCls} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} maxLength={120} required autoComplete="name" /></label>
+        <label className={rot}>Cargo<input className={inputCls} value={f.cargo} onChange={(e) => setF({ ...f, cargo: e.target.value })} maxLength={60} placeholder="Ex.: Gerente, Técnico, Atendente" /></label>
+        <label className={rot}>E-mail<input type="email" className={inputCls} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} maxLength={120} autoComplete="email" /></label>
+        <label className={rot}>Telefone / WhatsApp<input type="tel" className={inputCls} value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} maxLength={20} autoComplete="tel" placeholder="(89) 99999-0000" /></label>
+      </div>
+      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <div><dt className="text-xs text-gray-500">Função</dt><dd className="font-semibold">{nomePapel}</dd></div>
+        <div><dt className="text-xs text-gray-500">Empresa</dt><dd className="font-semibold">{loja || "—"}</dd></div>
+        <div><dt className="text-xs text-gray-500">O que você vê</dt><dd className="font-semibold">{eu.papel === "DONO" ? "Todo o painel" : "As telas do seu perfil"}</dd></div>
+      </dl>
+      <p className="text-xs text-gray-500">Login, função e acessos são alterados pelo dono da loja, em Equipe.</p>
+      <Aviso texto={erro} />
+      <Aviso tipo="ok" texto={ok} />
+      <div className="flex justify-end"><button className="btn btn-blue" disabled={salvando || !mudou}>{salvando ? "Salvando…" : "Salvar dados"}</button></div>
+    </form>
+  );
+}
 
 function Senha() {
   const [atual, setAtual] = useState("");
@@ -94,7 +147,7 @@ function Notificacoes({ eu }: { eu: Usuario }) {
 }
 
 /** Minha conta: dados de quem está logado, troca de senha, notificações do sino e idioma. Todos os perfis. */
-export function MinhaConta({ eu, nomePapel, inicial = "conta" }: { eu: Usuario; nomePapel: string; inicial?: SecaoConta }) {
+export function MinhaConta({ eu, nomePapel, inicial = "conta", onAtualizar }: { eu: Usuario; nomePapel: string; inicial?: SecaoConta; onAtualizar?: (u: Usuario) => void }) {
   const [secao, setSecao] = useState<SecaoConta>(inicial);
   const [loja, setLoja] = useState("");
   useEffect(() => {
@@ -126,19 +179,7 @@ export function MinhaConta({ eu, nomePapel, inicial = "conta" }: { eu: Usuario; 
         <div className="grid min-w-0 gap-4">
           {secao === "conta" && (
             <>
-              <section className="card grid gap-4 p-5">
-                <h2 className="font-semibold">Seus dados</h2>
-                <div className="flex items-center gap-3">
-                  <span aria-hidden className="grid size-12 place-items-center rounded-full bg-gray-900 text-lg font-bold text-white">{eu.nome.trim()[0]?.toUpperCase()}</span>
-                  <div><p className="font-semibold">{eu.nome}</p><p className="text-sm text-gray-500">@{eu.login}</p></div>
-                </div>
-                <dl className="grid gap-3 text-sm sm:grid-cols-3">
-                  <div><dt className="text-xs text-gray-500">Função</dt><dd className="font-semibold">{nomePapel}</dd></div>
-                  <div><dt className="text-xs text-gray-500">Empresa</dt><dd className="font-semibold">{loja || "—"}</dd></div>
-                  <div><dt className="text-xs text-gray-500">O que você vê</dt><dd className="font-semibold">{eu.papel === "DONO" ? "Todo o painel" : "As telas do seu perfil"}</dd></div>
-                </dl>
-                <p className="text-xs text-gray-500">Nome, função e acessos são alterados pelo dono da loja, em Equipe.</p>
-              </section>
+              <SeusDados eu={eu} nomePapel={nomePapel} loja={loja} onSalvo={onAtualizar} />
               <Senha />
             </>
           )}

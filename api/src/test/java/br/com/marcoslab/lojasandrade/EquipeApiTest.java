@@ -58,6 +58,31 @@ class EquipeApiTest {
     }
 
     @Test
+    void cadaUmEditaOsPropriosDadosEONomeValeNaEquipeENoChat() throws Exception {
+        var dono = httpBasic("loja", "senha-teste");
+        String r = mvc.perform(put("/api/me").with(dono).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\" Lucas Andrade \",\"email\":\"Lucas@Exemplo.com\",\"telefone\":\"(89) 99999-0000\",\"cargo\":\"Dono\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode eu = json.readTree(r);
+        assertEquals("Lucas Andrade", eu.get("nome").asText());
+        assertEquals("lucas@exemplo.com", eu.get("email").asText());
+        assertEquals("89999990000", eu.get("telefone").asText());
+        assertEquals("DONO", eu.get("papel").asText(), "o papel não muda por aqui");
+        assertEquals("Lucas Andrade", json.readTree(mvc.perform(get("/api/me").with(dono)).andReturn().getResponse().getContentAsString()).get("nome").asText());
+
+        mvc.perform(put("/api/me").with(dono).contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Lucas\",\"email\":\"nao-e-email\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/me").with(dono).contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"  \"}")).andExpect(status().isBadRequest());
+
+        // funcionário: o nome novo aparece na lista da equipe
+        novoUsuario("perfil1", "ATENDENTE");
+        mvc.perform(put("/api/me").with(httpBasic("perfil1", "senha-12345")).contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Cinthia Silva\"}"))
+                .andExpect(status().isOk());
+        String lista = mvc.perform(get("/api/usuarios").with(dono)).andReturn().getResponse().getContentAsString();
+        assertTrue(lista.contains("Cinthia Silva"), lista);
+    }
+
+    @Test
     void donoDoApplicationYmlContinuaComTudo() throws Exception {
         var dono = httpBasic("loja", "senha-teste");
         mvc.perform(get("/api/usuarios").with(dono)).andExpect(status().isOk());

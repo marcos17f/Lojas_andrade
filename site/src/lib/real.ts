@@ -111,6 +111,7 @@ export const real: Dados = {
   enviarChatEquipe: (texto, para) => post("/api/chat-equipe", { texto, para: para ?? null }),
   pessoasChat: () => get("/api/chat-equipe/pessoas"),
   trocarSenha: (atual, nova) => post("/api/me/senha", { atual, nova }),
+  atualizarPerfil: (p) => put("/api/me", p),
   propostaPublica: (codigo) => get(`/api/publico/proposta/${encodeURIComponent(codigo)}`),
   decidirProposta: (codigo, aceitar) => post(`/api/publico/proposta/${encodeURIComponent(codigo)}/decisao`, { aceitar }),
   propostas: () => get("/api/propostas"),

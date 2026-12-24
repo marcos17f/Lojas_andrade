@@ -232,7 +232,8 @@ export class ErroApi extends Error {
 }
 
 export type Papel = "DONO" | "TECNICO" | "ATENDENTE";
-export type Usuario = { id: number; nome: string; login: string; papel: Papel; ativo: boolean };
+export type Usuario = { id: number; nome: string; login: string; papel: Papel; ativo: boolean; email?: string | null; telefone?: string | null; cargo?: string | null };
+export type PerfilEntrada = { nome: string; email: string; telefone: string; cargo: string };
 export type Campanha = {
   id: number; titulo: string; texto: string; criadaEm: string; agendadaPara: string | null; destinatarios: number;
   pendentes: number; enviados: number; falhas: number; cancelados: number;

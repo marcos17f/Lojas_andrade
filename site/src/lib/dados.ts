@@ -2,6 +2,7 @@ import type { ConfigItem } from "./menu";
 import { demo } from "./demo";
 import { real } from "./real";
 import type {
+  PerfilEntrada,
   Aparelho,
   Categoria,
   Cliente,
@@ -114,6 +115,8 @@ export interface Dados {
   enviarChatEquipe(texto: string, para?: string | null): Promise<MensagemEquipe>;
   pessoasChat(): Promise<PessoaChat[]>;
   trocarSenha(atual: string, nova: string): Promise<void>;
+  /** Os próprios dados (nome, e-mail, telefone, cargo); login e papel só o dono muda, em Equipe. */
+  atualizarPerfil(p: PerfilEntrada): Promise<Usuario>;
   propostaPublica(codigo: string): Promise<PropostaPublica>;
   decidirProposta(codigo: string, aceitar: boolean): Promise<PropostaPublica>;
   propostas(): Promise<Proposta[]>;

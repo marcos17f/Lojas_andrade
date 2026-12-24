@@ -723,6 +723,13 @@ export const demo: Dados = {
   chatEquipe: async (depois, com) => structuredClone(chatDemo.filter((m) => m.id > (depois ?? 0) && (m.destinatarioLogin ?? null) === (com ?? null))),
   pessoasChat: async () => [],
   trocarSenha: async () => { throw new ErroApi(409, "Na demonstração a senha não muda."); },
+  atualizarPerfil: async (p) => {
+    if (!p.nome.trim()) throw new ErroApi(400, "Informe o seu nome.");
+    atual = { ...atual, nome: p.nome.trim(), email: p.email.trim() || null, telefone: p.telefone.replace(/\D/g, "") || null, cargo: p.cargo.trim() || null };
+    const i = equipeDemo.findIndex((u) => u.id === atual.id);
+    if (i >= 0) equipeDemo[i] = { ...equipeDemo[i], nome: atual.nome };
+    return espera(atual);
+  },
   propostaPublica: async () => { throw new ErroApi(404, "Proposta não encontrada."); },
   decidirProposta: async () => { throw new ErroApi(404, "Proposta não encontrada."); },
   async enviarChatEquipe(texto, para) {

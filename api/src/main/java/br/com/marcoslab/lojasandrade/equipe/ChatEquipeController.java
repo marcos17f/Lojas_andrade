@@ -79,20 +79,22 @@ public class ChatEquipeController {
     private final UsuarioRepository usuarios;
     private final Clock clock;
     private final String loginDoDono;
+    private final Perfil.PerfilRepository perfis;
 
-    public ChatEquipeController(MensagemEquipeRepository repo, UsuarioRepository usuarios, Clock clock,
+    public ChatEquipeController(MensagemEquipeRepository repo, UsuarioRepository usuarios, Clock clock, Perfil.PerfilRepository perfis,
                                 @org.springframework.beans.factory.annotation.Value("${app.painel.usuario}") String loginDoDono) {
         this.repo = repo;
         this.usuarios = usuarios;
         this.clock = clock;
         this.loginDoDono = loginDoDono;
+        this.perfis = perfis;
     }
 
     /** Com quem dá para conversar direto: os usuários ativos e o dono, menos eu. */
     @GetMapping("/api/chat-equipe/pessoas")
     public List<Pessoa> pessoas(Authentication quem) {
         List<Pessoa> lista = new ArrayList<>();
-        if (!loginDoDono.equals(quem.getName())) lista.add(new Pessoa(loginDoDono, "Dono da loja"));
+        if (!loginDoDono.equals(quem.getName())) lista.add(new Pessoa(loginDoDono, perfis.findById(loginDoDono).map(Perfil::getNome).orElse("Dono da loja")));
         usuarios.findAll(org.springframework.data.domain.Sort.by("nome")).stream()
                 .filter(u -> u.isAtivo() && !u.getLogin().equals(quem.getName()) && !u.getLogin().equals(loginDoDono))
                 .forEach(u -> lista.add(new Pessoa(u.getLogin(), u.getNome())));
@@ -120,7 +122,8 @@ public class ChatEquipeController {
     public MensagemDto enviar(@Valid @RequestBody NovaMensagem d, Authentication quem) {
         MensagemEquipe m = new MensagemEquipe();
         m.autorLogin = quem.getName();
-        m.autorNome = usuarios.findByLogin(quem.getName()).map(Usuario::getNome).orElse("Dono da loja");
+        m.autorNome = perfis.findById(quem.getName()).map(Perfil::getNome)
+                .orElseGet(() -> usuarios.findByLogin(quem.getName()).map(Usuario::getNome).orElse("Dono da loja"));
         m.texto = d.texto().strip();
         if (d.para() != null && !d.para().isBlank()) {
             String para = d.para().strip();

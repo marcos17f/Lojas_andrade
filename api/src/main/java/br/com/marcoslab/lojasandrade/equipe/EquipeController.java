@@ -33,10 +33,19 @@ public class EquipeController {
         Optional<Usuario> findByLogin(String login);
     }
 
-    public record UsuarioDto(Long id, String nome, String login, Papel papel, boolean ativo) {
+    public record UsuarioDto(Long id, String nome, String login, Papel papel, boolean ativo, String email, String telefone, String cargo) {
         static UsuarioDto de(Usuario u) {
-            return new UsuarioDto(u.getId(), u.getNome(), u.getLogin(), u.getPapel(), u.isAtivo());
+            return new UsuarioDto(u.getId(), u.getNome(), u.getLogin(), u.getPapel(), u.isAtivo(), null, null, null);
         }
+
+        UsuarioDto com(Perfil p) {
+            return p == null ? this : new UsuarioDto(id, p.getNome(), login, papel, ativo, p.getEmail(), p.getTelefone(), p.getCargo());
+        }
+    }
+
+    /** O que a pessoa edita em "Minha conta": login, papel e acesso continuam com o dono, em Equipe. */
+    public record PerfilEntrada(@NotBlank @Size(max = 120) String nome, @jakarta.validation.constraints.Email @Size(max = 120) String email,
+                                @Size(max = 20) String telefone, @Size(max = 60) String cargo) {
     }
 
     public record UsuarioEntrada(@NotBlank @Size(max = 120) String nome,
@@ -50,8 +59,11 @@ public class EquipeController {
     private final PasswordEncoder encoder;
     private final String loginDoDono;
     private final SessaoService sessoes;
+    private final Perfil.PerfilRepository perfis;
 
-    public EquipeController(UsuarioRepository repo, PasswordEncoder encoder, @Value("${app.painel.usuario}") String loginDoDono, SessaoService sessoes) {
+    public EquipeController(UsuarioRepository repo, PasswordEncoder encoder, @Value("${app.painel.usuario}") String loginDoDono, SessaoService sessoes,
+                            Perfil.PerfilRepository perfis) {
+        this.perfis = perfis;
         this.repo = repo;
         this.encoder = encoder;
         this.loginDoDono = loginDoDono;
@@ -61,7 +73,25 @@ public class EquipeController {
     @GetMapping("/api/me")
     public UsuarioDto eu(Authentication a) {
         return repo.findByLogin(a.getName()).map(UsuarioDto::de)
-                .orElse(new UsuarioDto(0L, "Dono da loja", a.getName(), Papel.DONO, true));
+                .orElse(new UsuarioDto(0L, "Dono da loja", a.getName(), Papel.DONO, true, null, null, null))
+                .com(perfis.findById(a.getName()).orElse(null));
+    }
+
+    /** Cada um edita os próprios dados; o nome novo também vale na lista da equipe e no chat. */
+    @org.springframework.web.bind.annotation.PutMapping("/api/me")
+    public UsuarioDto editarPerfil(@Valid @RequestBody PerfilEntrada d, Authentication a) {
+        Perfil p = perfis.findById(a.getName()).orElseGet(() -> new Perfil(a.getName()));
+        p.setNome(d.nome().strip());
+        p.setEmail(d.email() == null || d.email().isBlank() ? null : d.email().strip().toLowerCase());
+        String tel = d.telefone() == null ? "" : d.telefone().replaceAll("\\D", "");
+        p.setTelefone(tel.isEmpty() ? null : tel);
+        p.setCargo(d.cargo() == null || d.cargo().isBlank() ? null : d.cargo().strip());
+        perfis.save(p);
+        repo.findByLogin(a.getName()).ifPresent(u -> {
+            u.setNome(p.getNome());
+            repo.save(u);
+        });
+        return eu(a);
     }
 
     public record TrocaSenha(@NotBlank String atual, @NotBlank String nova) {
