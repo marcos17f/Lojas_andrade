@@ -205,6 +205,11 @@ export type Lancamento = {
 };
 export type LancamentoEntrada = { tipo: "ENTRADA" | "SAIDA"; descricao: string; valor: number; data: string; pago?: boolean; categoria?: string | null; formaPagamento?: string | null; observacao?: string | null };
 export type ModeloProposta = { id: number; nome: string; titulo: string; observacoes: string | null; validadeDias: number; itens: { produtoId: number; qtd: number }[] };
+export type SituacaoChamado = "ABERTO" | "EM_ANDAMENTO" | "RESOLVIDO";
+export type Chamado = {
+  id: number; numero: string; assunto: string; tela: string | null; descricao: string; situacao: SituacaoChamado; abertoPor: string | null;
+  criadoEm: string; atualizadoEm: string; mensagens: { id: number; autor: string | null; texto: string; criadaEm: string }[];
+};
 export type SessaoAparelho = { id: string; aparelho: string; criadaEm: string; expiraEm: string; atual: boolean };
 export type ResultadoImportacao = { criados: number; atualizados: number; ignorados: number; erros: { linha: number; motivo: string }[] };
 export type PainelWhatsapp = {

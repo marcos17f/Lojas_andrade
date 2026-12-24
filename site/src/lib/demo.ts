@@ -146,6 +146,7 @@ let atual = equipeDemo[0];
 const menuDemo: import("./menu").ConfigItem[] = [];
 const movimentosDemo: import("./tipos").MovimentoEstoque[] = [];
 const modelosPropostaDemo: import("./tipos").ModeloProposta[] = [];
+const chamadosDemo: import("./tipos").Chamado[] = [];
 // regra da campanha: só cliente com WhatsApp que aceitou receber (LGPD)
 const publico = () => clis.filter((c) => c.whatsapp && c.consentimento);
 
@@ -759,6 +760,26 @@ export const demo: Dados = {
   pessoasChat: async () => [],
   trocarSenha: async () => { throw new ErroApi(409, "Na demonstração a senha não muda."); },
   modelosProposta: () => espera(modelosPropostaDemo),
+  chamados: () => espera(chamadosDemo),
+  async abrirChamado(c) {
+    const agora = new Date().toISOString();
+    const novo = { id: novoId(), numero: "", assunto: c.assunto, tela: c.tela ?? null, descricao: c.descricao, situacao: "ABERTO" as const, abertoPor: "loja",
+      criadoEm: agora, atualizadoEm: agora, mensagens: [] };
+    novo.numero = `CH-${String(novo.id).padStart(5, "0")}`;
+    chamadosDemo.unshift(novo);
+    return structuredClone(novo);
+  },
+  async responderChamado(id, texto) {
+    const c = chamadosDemo.find((x) => x.id === id)!;
+    c.mensagens.push({ id: novoId(), autor: "loja", texto, criadaEm: new Date().toISOString() });
+    if (c.situacao === "RESOLVIDO") c.situacao = "EM_ANDAMENTO";
+    return structuredClone(c);
+  },
+  async situacaoChamado(id, situacao) {
+    const c = chamadosDemo.find((x) => x.id === id)!;
+    c.situacao = situacao;
+    return structuredClone(c);
+  },
   async salvarModeloProposta(m) {
     const novo = { ...m, id: novoId() };
     modelosPropostaDemo.push(novo);

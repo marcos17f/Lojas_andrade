@@ -120,6 +120,10 @@ export const real: Dados = {
   atualizarPerfil: (p) => put("/api/me", p),
   sessoes: () => get("/api/me/sessoes"),
   modelosProposta: () => get("/api/propostas/modelos"),
+  chamados: () => get("/api/chamados"),
+  abrirChamado: (c) => post("/api/chamados", c),
+  responderChamado: (id, texto) => post(`/api/chamados/${id}/mensagens`, { texto }),
+  situacaoChamado: (id, situacao) => put(`/api/chamados/${id}/situacao`, { situacao }),
   salvarModeloProposta: (m) => post("/api/propostas/modelos", m),
   async excluirModeloProposta(id) {
     await del(`/api/propostas/modelos/${id}`);

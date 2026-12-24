@@ -2,6 +2,8 @@ import type { ConfigItem } from "./menu";
 import { demo } from "./demo";
 import { real } from "./real";
 import type {
+  Chamado,
+  SituacaoChamado,
   ModeloProposta,
   SessaoAparelho,
   MovimentoEstoque,
@@ -134,6 +136,10 @@ export interface Dados {
   /** Aparelhos conectados (sessões de login) de quem está logado. */
   sessoes(): Promise<SessaoAparelho[]>;
   modelosProposta(): Promise<ModeloProposta[]>;
+  chamados(): Promise<Chamado[]>;
+  abrirChamado(c: { assunto: string; tela?: string | null; descricao: string }): Promise<Chamado>;
+  responderChamado(id: number, texto: string): Promise<Chamado>;
+  situacaoChamado(id: number, situacao: SituacaoChamado): Promise<Chamado>;
   salvarModeloProposta(m: Omit<ModeloProposta, "id">): Promise<ModeloProposta>;
   excluirModeloProposta(id: number): Promise<void>;
   encerrarSessao(id: string): Promise<void>;
