@@ -86,11 +86,11 @@ export function Ajuda({ aba }: { aba: string }) {
     <>
       {!aberto && (
         recolhido ? (
-          <button aria-label="Mostrar o botão de Ajuda" onClick={() => recolher(false)} className="fixed bottom-20 right-4 z-30 grid size-10 place-items-center rounded-full bg-blue-600 text-white shadow-[0_12px_28px_rgba(37,99,235,0.3)]">
+          <button aria-label="Mostrar o botão de Ajuda" onClick={() => recolher(false)} className="fixed bottom-6 right-4 z-30 grid size-10 place-items-center rounded-full bg-blue-600 text-white shadow-[0_12px_28px_rgba(37,99,235,0.3)]">
             <CircleHelp size={18} />
           </button>
         ) : (
-          <div className="fixed bottom-20 right-4 z-30">
+          <div className="fixed bottom-6 right-4 z-30">
             <button aria-label="Recolher o botão de Ajuda" onClick={() => recolher(true)} className="absolute -left-2 -top-2 grid size-5 place-items-center rounded-full bg-white text-gray-500 shadow ring-1 ring-line"><X size={11} /></button>
             <button aria-label="Abrir o assistente" onClick={() => setAberto(true)} className="flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(37,99,235,0.3)] hover:bg-blue-700">
               <CircleHelp size={17} aria-hidden /> Ajuda
