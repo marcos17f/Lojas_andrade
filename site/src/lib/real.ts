@@ -3,9 +3,27 @@ import { ErroApi, type FotoResumo, type MensagemEquipe, type MidiaLoja } from ".
 
 // No navegador, todas as chamadas vão same-origin (/api/...) via proxy do Next.js para usar cookie HttpOnly (SameSite=Lax)
 // sem jamais guardar usuário/senha em sessionStorage.
-// Toda abertura do painel pede login (decisão do dono); o logout da sessão anterior termina antes do novo login.
-let sessaoVerificada = false;
+// Abrir o painel (aba nova) pede login; F5 na mesma aba continua logado (decisão do dono). A marca da aba fica em
+// sessionStorage (some ao fechar a aba) e não guarda nada sensível. O logout da sessão anterior termina antes do novo login.
+const MARCA_ABA = "painel-aba-logada";
 let saida: Promise<unknown> = Promise.resolve();
+
+function marcarAba(logada: boolean) {
+  try {
+    if (logada) sessionStorage.setItem(MARCA_ABA, "1");
+    else sessionStorage.removeItem(MARCA_ABA);
+  } catch {
+    // sem armazenamento: F5 pede login de novo
+  }
+}
+
+function abaLogada() {
+  try {
+    return sessionStorage.getItem(MARCA_ABA) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function lerJsonSeguro(texto: string): Record<string, unknown> | undefined {
   if (!texto) return undefined;
@@ -62,13 +80,13 @@ export const real: Dados = {
     if (r.status === 429) throw new ErroApi(429, mensagemErro(429, json));
     if (r.status === 401 || r.status === 403) throw new ErroApi(401, "Usuário ou senha incorretos.");
     if (!r.ok) throw new ErroApi(r.status, mensagemErro(r.status, json));
-    sessaoVerificada = true;
+    marcarAba(true);
   },
   sair() {
-    sessaoVerificada = false;
+    marcarAba(false);
     saida = fetch("/api/auth/logout", { method: "POST", credentials: "include", keepalive: true }).catch(() => undefined);
   },
-  logado: () => sessaoVerificada,
+  logado: abaLogada,
   lojaPublica: () => req("GET", "/api/publico/loja"),
   loja: () => get("/api/loja"),
   salvarLoja: (l) => put("/api/loja", l),
@@ -213,7 +231,7 @@ export const real: Dados = {
             signal: ctrl.signal,
           });
           if (r.status === 401 || r.status === 403 || r.status === 429) {
-            if (r.status === 401) sessaoVerificada = false;
+            if (r.status === 401) marcarAba(false);
             return;
           }
           if (!r.ok || !r.body) throw new Error("sem tempo real");
