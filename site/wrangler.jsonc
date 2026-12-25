@@ -14,5 +14,7 @@
       "binding": "WORKER_SELF_REFERENCE",
       "service": "lojasandrade-painel"
     }
-  ]
+  ],
+  // pré-visualização do branch teste/ciclo-os (wrangler preview exige este bloco)
+  "previews": {}
 }
