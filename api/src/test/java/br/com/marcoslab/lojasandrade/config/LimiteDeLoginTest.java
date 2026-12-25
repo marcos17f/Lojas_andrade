@@ -23,8 +23,29 @@ class LimiteDeLoginTest {
         public Instant instant() { return agora.get(); }
     };
 
+    @Test
+    void usuarioTravaPelasFalhasDeQualquerIpEOAcertoZera() {
+        LimiteDeLogin l = new LimiteDeLogin(3, 15, relogio);
+        errou(l, "ip-1", "dono");
+        errou(l, "ip-2", "dono");
+        l.entrou(new org.springframework.security.authentication.event.AuthenticationSuccessEvent(
+                UsernamePasswordAuthenticationToken.authenticated("dono", null, java.util.List.of())));
+        errou(l, "ip-3", "dono");
+        errou(l, "ip-4", "dono");
+        assertThat(l.segundosBloqueado("dono")).isZero(); // o acerto zerou: só 2 erros desde então
+        errou(l, "ip-5", "dono");
+        assertThat(l.segundosBloqueado(" DONO ")).isEqualTo(15 * 60);
+        assertThat(l.segundosBloqueado("outro")).isZero();
+        agora.set(Instant.EPOCH.plusSeconds(15 * 60));
+        assertThat(l.segundosBloqueado("dono")).isZero();
+    }
+
     private static void errou(LimiteDeLogin l, String ip) {
-        var auth = new UsernamePasswordAuthenticationToken("x", "y");
+        errou(l, ip, "x");
+    }
+
+    private static void errou(LimiteDeLogin l, String ip, String usuario) {
+        var auth = new UsernamePasswordAuthenticationToken(usuario, "y");
         auth.setDetails(new WebAuthenticationDetails(ip, null));
         l.falhou(new AuthenticationFailureBadCredentialsEvent(auth, new BadCredentialsException("senha errada")));
     }

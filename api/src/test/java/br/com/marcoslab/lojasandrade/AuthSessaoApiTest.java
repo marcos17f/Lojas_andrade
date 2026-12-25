@@ -66,6 +66,23 @@ class AuthSessaoApiTest {
     }
 
     @Test
+    void senhasErradasDeIpsDiferentesTravamOUsuario() throws Exception {
+        // atrás do Cloudflare cada pedido chega de um IP: a trava tem que pegar pelo usuário
+        for (int i = 0; i < 10; i++) {
+            String ip = "10.9.0." + i;
+            mvc.perform(post("/api/auth/login").with(r -> { r.setRemoteAddr(ip); return r; }).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"usuario\":\"travado-teste\",\"senha\":\"chute" + i + "\"}")).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/auth/login").with(r -> { r.setRemoteAddr("10.9.1.1"); return r; }).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usuario\":\" Travado-Teste \",\"senha\":\"outra\"}")).andExpect(status().isTooManyRequests());
+        mvc.perform(get("/api/me").with(r -> { r.setRemoteAddr("10.9.1.2"); return r; }).with(httpBasic("travado-teste", "x")))
+                .andExpect(status().isTooManyRequests());
+        // os outros usuários seguem entrando
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usuario\":\"loja\",\"senha\":\"senha-teste\"}")).andExpect(status().isOk());
+    }
+
+    @Test
     void desativarUsuarioRevogaSessaoPorCookieNaHora() throws Exception {
         var dono = httpBasic("loja", "senha-teste");
         String criado = mvc.perform(post("/api/usuarios").with(dono).contentType(MediaType.APPLICATION_JSON)
