@@ -1,4 +1,5 @@
 import type { Dados } from "./dados";
+import { reduzirFoto } from "./foto";
 import { ErroApi, type FotoResumo, type MensagemEquipe, type MidiaLoja } from "./tipos";
 
 // No navegador, todas as chamadas vão same-origin (/api/...) via proxy do Next.js para usar cookie HttpOnly (SameSite=Lax)
@@ -138,7 +139,7 @@ export const real: Dados = {
   enviarChatEquipe: (texto, para, grupo) => post("/api/chat-equipe", { texto, para: grupo ? null : para ?? null, grupo: grupo ?? null }),
   async anexarChatEquipe(arquivo, texto, para, grupo) {
     const corpo = new FormData();
-    corpo.append("arquivo", arquivo);
+    corpo.append("arquivo", await reduzirFoto(arquivo));
     if (texto) corpo.append("texto", texto);
     if (grupo) corpo.append("grupo", String(grupo));
     else if (para) corpo.append("para", para);
@@ -323,7 +324,7 @@ export const real: Dados = {
   entregarOrdem: (id, formaPagamento) => post(`/api/ordens/${id}/entregar`, { formaPagamento }),
   async enviarFoto(id, tipo, arquivo) {
     const corpo = new FormData();
-    corpo.append("arquivo", arquivo);
+    corpo.append("arquivo", await reduzirFoto(arquivo));
     const r = await fetch(`/api/ordens/${id}/fotos?tipo=${tipo}`, { method: "POST", credentials: "include", body: corpo });
     const json = lerJsonSeguro(await r.text());
     if (!r.ok) throw new ErroApi(r.status, mensagemErro(r.status, json));
