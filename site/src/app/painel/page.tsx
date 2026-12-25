@@ -119,6 +119,10 @@ function Login({ entrou }: { entrou: () => void }) {
       // vale só nesta visita
     }
   }
+  // a API dorme fora do horário do acordador: acorda enquanto a pessoa digita
+  useEffect(() => {
+    if (!api.modoDemo) fetch("/api/saude").catch(() => undefined);
+  }, []);
   const t = TEXTOS[idioma];
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -228,6 +232,19 @@ function Login({ entrou }: { entrou: () => void }) {
   );
 }
 
+/** Sessão salva esperando o /api/me: com a API acordando, isso leva até 1 minuto. */
+function Conectando() {
+  return (
+    <main className="petshop crm grid min-h-[100svh] place-items-center bg-[#f3f4f6] px-5">
+      <div className="grid justify-items-center gap-4 text-center">
+        <MarcaMarcosLab tamanho={40} />
+        <span aria-hidden className="size-8 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" />
+        <p className="max-w-[320px] text-sm text-gray-500" role="status">Conectando ao servidor… Na primeira vez do dia pode levar até 1 minuto.</p>
+      </div>
+    </main>
+  );
+}
+
 function lerEstado(json: string): EstadoUi {
   try {
     const e = JSON.parse(json);
@@ -293,7 +310,7 @@ export default function PaginaPainel() {
 
   if (!pronto) return null;
   if (!logado) return <Login entrou={() => setLogado(true)} />;
-  if (!eu) return null;
+  if (!eu) return <Conectando />;
 
   const papel = eu.papel;
   const liberadas = PERMITIDAS[papel];
