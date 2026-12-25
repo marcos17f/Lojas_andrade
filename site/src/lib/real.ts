@@ -3,7 +3,9 @@ import { ErroApi, type FotoResumo, type MensagemEquipe, type MidiaLoja } from ".
 
 // No navegador, todas as chamadas vão same-origin (/api/...) via proxy do Next.js para usar cookie HttpOnly (SameSite=Lax)
 // sem jamais guardar usuário/senha em sessionStorage.
-let sessaoVerificada = true;
+// Toda abertura do painel pede login (decisão do dono); o logout da sessão anterior termina antes do novo login.
+let sessaoVerificada = false;
+let saida: Promise<unknown> = Promise.resolve();
 
 function lerJsonSeguro(texto: string): Record<string, unknown> | undefined {
   if (!texto) return undefined;
@@ -48,6 +50,7 @@ const del = <T>(c: string) => req<T>("DELETE", c);
 export const real: Dados = {
   modoDemo: false,
   async entrar(usuario, senha) {
+    await saida;
     const r = await fetch("/api/auth/login", {
       method: "POST",
       credentials: "include",
@@ -63,7 +66,7 @@ export const real: Dados = {
   },
   sair() {
     sessaoVerificada = false;
-    fetch("/api/auth/logout", { method: "POST", credentials: "include", keepalive: true }).catch(() => undefined);
+    saida = fetch("/api/auth/logout", { method: "POST", credentials: "include", keepalive: true }).catch(() => undefined);
   },
   logado: () => sessaoVerificada,
   lojaPublica: () => req("GET", "/api/publico/loja"),

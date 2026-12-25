@@ -69,7 +69,7 @@ const TEXTOS: Record<Idioma, {
     destaques: ["Conversas do WhatsApp atendidas pela IA e organizadas no funil.", "Ordens de serviço com orçamento aprovado pelo cliente no celular.", "Garantia, estoque e financeiro no mesmo lugar."],
     acesso: "ACESSO AO CRM", entrar: "Entrar na conta", entrarSub: "Use o usuário e a senha da sua conta.", usuario: "Usuário", usuarioPh: "seu usuário",
     senha: "Senha", senhaPh: "Digite sua senha", esqueci: "Esqueci minha senha", esqueciMsg: "Peça ao dono da loja para criar uma senha nova em Equipe.",
-    botao: "Entrar", entrando: "Entrando…", mostrar: "Mostrar senha", esconder: "Esconder senha", naoCliente: "Ainda não é cliente?", planos: "Conheça os planos",
+    botao: "Entrar", entrando: "Entrando… pode levar até 1 minuto", mostrar: "Mostrar senha", esconder: "Esconder senha", naoCliente: "Ainda não é cliente?", planos: "Conheça os planos",
     ajuda: "Precisa de ajuda?", suporte: "Falar com o suporte", demo: "Modo demonstração: entre com qualquer usuário e senha. Nada fica salvo.", desenvolvido: "Desenvolvido por",
     termos: "Termos de uso", privacidade: "Privacidade", direitos: "Todos os direitos reservados.",
   },
@@ -79,7 +79,7 @@ const TEXTOS: Record<Idioma, {
     destaques: ["WhatsApp conversations answered by AI and organized in the pipeline.", "Service orders with quotes approved by the customer on their phone.", "Warranty, stock and finances in one place."],
     acesso: "CRM ACCESS", entrar: "Sign in", entrarSub: "Use your account username and password.", usuario: "Username", usuarioPh: "your username",
     senha: "Password", senhaPh: "Enter your password", esqueci: "Forgot my password", esqueciMsg: "Ask the store owner to set a new password in Team.",
-    botao: "Sign in", entrando: "Signing in…", mostrar: "Show password", esconder: "Hide password", naoCliente: "Not a customer yet?", planos: "See the plans",
+    botao: "Sign in", entrando: "Signing in… may take up to 1 minute", mostrar: "Show password", esconder: "Hide password", naoCliente: "Not a customer yet?", planos: "See the plans",
     ajuda: "Need help?", suporte: "Talk to support", demo: "Demo mode: sign in with any username and password. Nothing is saved.", desenvolvido: "Developed by",
     termos: "Terms of use", privacidade: "Privacy", direitos: "All rights reserved.",
   },
@@ -89,7 +89,7 @@ const TEXTOS: Record<Idioma, {
     destaques: ["Conversaciones de WhatsApp atendidas por IA y organizadas en el embudo.", "Órdenes de servicio con presupuesto aprobado por el cliente en el móvil.", "Garantía, stock y finanzas en un solo lugar."],
     acesso: "ACCESO AL CRM", entrar: "Iniciar sesión", entrarSub: "Usa el usuario y la contraseña de tu cuenta.", usuario: "Usuario", usuarioPh: "tu usuario",
     senha: "Contraseña", senhaPh: "Escribe tu contraseña", esqueci: "Olvidé mi contraseña", esqueciMsg: "Pide al dueño de la tienda que cree una contraseña nueva en Equipo.",
-    botao: "Entrar", entrando: "Entrando…", mostrar: "Mostrar contraseña", esconder: "Ocultar contraseña", naoCliente: "¿Aún no eres cliente?", planos: "Conoce los planes",
+    botao: "Entrar", entrando: "Entrando… puede tardar hasta 1 minuto", mostrar: "Mostrar contraseña", esconder: "Ocultar contraseña", naoCliente: "¿Aún no eres cliente?", planos: "Conoce los planes",
     ajuda: "¿Necesitas ayuda?", suporte: "Hablar con soporte", demo: "Modo demostración: entra con cualquier usuario y contraseña. Nada se guarda.", desenvolvido: "Desarrollado por",
     termos: "Términos de uso", privacidade: "Privacidad", direitos: "Todos los derechos reservados.",
   },
@@ -119,9 +119,9 @@ function Login({ entrou }: { entrou: () => void }) {
       // vale só nesta visita
     }
   }
-  // a API dorme fora do horário do acordador: acorda enquanto a pessoa digita
+  // encerra a sessão anterior e, de quebra, acorda a API (dorme fora do horário do acordador) enquanto a pessoa digita
   useEffect(() => {
-    if (!api.modoDemo) fetch("/api/saude").catch(() => undefined);
+    if (!api.modoDemo) api.sair();
   }, []);
   const t = TEXTOS[idioma];
   const [erro, setErro] = useState("");
