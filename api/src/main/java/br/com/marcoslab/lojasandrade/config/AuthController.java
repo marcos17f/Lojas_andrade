@@ -29,10 +29,12 @@ public class AuthController {
 
     private final AuthenticationManager authManager;
     private final SessaoService sessoes;
+    private final LimiteDeLogin limite;
 
-    public AuthController(AuthenticationManager authManager, SessaoService sessoes) {
+    public AuthController(AuthenticationManager authManager, SessaoService sessoes, LimiteDeLogin limite) {
         this.authManager = authManager;
         this.sessoes = sessoes;
+        this.limite = limite;
     }
 
     private static boolean ehHttps(HttpServletRequest req) {
@@ -51,6 +53,12 @@ public class AuthController {
 
     @PostMapping("/api/auth/login")
     public ResponseEntity<?> entrar(@Valid @RequestBody Credenciais d, HttpServletRequest req) {
+        // usuário travado por senhas erradas: nem confere a senha (mesmo a certa espera o bloqueio acabar)
+        long espera = limite.segundosBloqueado(d.usuario());
+        if (espera > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, String.valueOf(espera))
+                    .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "Muitas tentativas de login erradas. Tente de novo em alguns minutos."));
+        }
         var pedido = new UsernamePasswordAuthenticationToken(d.usuario().trim(), d.senha());
         // anexa o IP para o LimiteDeLogin contar falhas/sucessos deste endereço
         pedido.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
