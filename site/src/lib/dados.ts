@@ -252,6 +252,8 @@ export interface Dados {
   urlFotoPublica(codigo: string, fotoId: number): string;
   recibo(codigo: string): Promise<ReciboPublico>;
   whatsappStatus(): Promise<ConexaoWhatsapp>;
+  /** Autoverificação do sistema (só dono): o que está impedindo cliente de ser atendido agora. */
+  saudeSistema(): Promise<{ problemas: string[] }>;
   whatsappQr(): Promise<QrWhatsapp>;
   whatsappDesconectar(): Promise<void>;
 }

@@ -1158,6 +1158,7 @@ export const demo: Dados = {
     else estoqueDemo.push({ ...e });
     return { ...e };
   },
+  saudeSistema: () => espera({ problemas: [] }),
   whatsappStatus: () => espera({ configurado: true, servidor: "demonstração", instancia: "Lojas andrade", estado: estadoWhatsDemo }),
   // sem Evolution não há QR de verdade: a tela mostra o aviso de demonstração
   whatsappQr: () => espera({ base64: null, conectado: estadoWhatsDemo === "open" }),

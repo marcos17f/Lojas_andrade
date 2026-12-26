@@ -37,6 +37,9 @@ services:
         sync: false
       - key: EVOLUTION_WEBHOOK_TOKEN
         sync: false
+      # WhatsApp de quem recebe o aviso quando o sistema detecta problema (autoverificação a cada 15 min)
+      - key: ALERTA_WHATSAPP
+        sync: false
       # agente de IA
       - key: AGENTE_PROVEDOR
         value: gemini

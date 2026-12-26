@@ -30,3 +30,7 @@ app:
   followup:
     cron: "-"
     pos-venda-dias: 3
+  pendentes:
+    cron: "-"
+  vigia:
+    cron: "-"

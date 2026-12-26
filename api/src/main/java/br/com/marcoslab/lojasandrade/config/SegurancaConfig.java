@@ -69,7 +69,7 @@ public class SegurancaConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/ordens/*/fotos/*").hasAnyRole("DONO", "TECNICO")
                         .requestMatchers(HttpMethod.POST, "/api/ordens/*/nota").hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/ordens/*/link-pagamento").hasAnyRole("DONO", "ATENDENTE")
-                        .requestMatchers("/api/painel/**").hasRole("DONO")
+                        .requestMatchers("/api/painel/**", "/api/sistema/**").hasRole("DONO")
                         .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("DONO")
                         .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("DONO")
                         .requestMatchers("/api/importar/**").hasRole("DONO")
