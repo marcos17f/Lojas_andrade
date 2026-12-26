@@ -1,5 +1,6 @@
 "use client";
 
+import { Send } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import { brl, formatarTelefone } from "@/lib/datas";
@@ -53,20 +54,32 @@ export function Etiqueta({ tag }: { tag: TagKanban }) {
   );
 }
 
-function Balao({ item }: { item: ItemTimeline }) {
+/** Cliente à esquerda (etiqueta com o nome e texto solto); loja à direita em balão (IA em azul, equipe em vidro). */
+function Balao({ item, cliente }: { item: ItemTimeline; cliente: string }) {
   if (item.tipo === "EVENTO") {
-    return <li className="text-center text-xs text-ink/55">{item.texto} · {hora(item.criadaEm)}</li>;
+    return <li className="text-center text-xs text-ink/50">{item.texto} · {hora(item.criadaEm)}</li>;
   }
   const meu = item.direcao === "SAIDA";
   const rascunho = item.status === "RASCUNHO";
-  const autor = item.autor === "IA" ? "Agente (IA)" : item.autor === "EQUIPE" ? "Equipe" : "Cliente";
   const conteudo = item.texto ?? (item.midiaUrl ? null : `[${item.tipo.toLowerCase()}]`);
+  const midia = item.midiaUrl && <a className="font-semibold underline underline-offset-2" href={item.midiaUrl} target="_blank" rel="noreferrer">Abrir {item.tipo.toLowerCase()}</a>;
+  if (!meu) {
+    return (
+      <li className="grid max-w-[88%] justify-items-start gap-1.5">
+        <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/15">
+          {cliente} <span className="font-normal text-ink/55">· {hora(item.criadaEm)}</span>
+        </span>
+        {conteudo && <p className="whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]">{conteudo}</p>}
+        {midia}
+      </li>
+    );
+  }
   return (
-    <li className={`flex ${meu ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${item.autor === "IA" ? "bg-emerald-100" : item.autor === "EQUIPE" ? "bg-amber/30" : "bg-black/5"} ${rascunho ? "border-2 border-dashed border-emerald-700/60" : ""}`}>
-        <p className="text-[11px] font-bold text-ink/60">{autor} · {rascunho ? "rascunho, aguardando aprovação" : hora(item.criadaEm)}</p>
+    <li className="grid max-w-[80%] justify-items-end gap-1 justify-self-end">
+      <span className="px-1 text-[11px] text-ink/55">{item.autor === "IA" ? "Agente (IA)" : "Equipe"} · {rascunho ? "rascunho, aguardando aprovação" : hora(item.criadaEm)}</span>
+      <div className={`rounded-2xl rounded-br-md px-4 py-2.5 text-[15px] leading-relaxed [overflow-wrap:anywhere] ${item.autor === "IA" ? "bg-blue-500/85 text-white" : "bg-white/12 ring-1 ring-white/15"} ${rascunho ? "border-2 border-dashed border-white/50" : ""}`}>
         {conteudo && <p className="whitespace-pre-wrap">{conteudo}</p>}
-        {item.midiaUrl && <a className="font-bold underline" href={item.midiaUrl} target="_blank" rel="noreferrer">Abrir {item.tipo.toLowerCase()}</a>}
+        {midia}
       </div>
     </li>
   );
@@ -150,15 +163,18 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos, e
   return (
     <>
       {!embutido && <div className="fixed inset-0 z-40 bg-black/40" onClick={fechar} aria-hidden />}
-      <aside role={embutido ? undefined : "dialog"} aria-label={`Conversa com ${card.nome}`}
-        className={embutido ? "flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line" : "fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col bg-white shadow-2xl"}>
+      <div role={embutido ? undefined : "dialog"} aria-label={`Conversa com ${card.nome}`}
+        className={embutido ? "vidro flex h-full min-h-0 flex-col overflow-hidden" : "chat-vidro fixed inset-y-2 right-2 z-50 flex w-[calc(100%-1rem)] max-w-[760px] flex-col !rounded-3xl"}>
         <header className="flex items-start justify-between gap-3 border-b border-line p-4">
-          <div>
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-500 to-violet-600 text-base font-bold text-white">{card.nome.trim()[0]?.toUpperCase() ?? "?"}</span>
+            <div>
             <h2 className="font-display text-xl leading-tight">{card.nome}</h2>
             <p className="text-sm text-ink/70">{formatarTelefone(card.whatsapp)} · Ticket #{card.ticket}</p>
             <p className="mt-1 flex flex-wrap gap-1">
               {card.tags.filter((t) => t.nome !== "IA Pausada").map((t) => <Etiqueta key={t.id} tag={t} />)}
             </p>
+            </div>
           </div>
           <button onClick={fechar} aria-label="Fechar conversa" className="flex size-11 items-center justify-center rounded-xl bg-black/5 text-xl">✕</button>
         </header>
@@ -194,16 +210,16 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos, e
           </div>
         </details>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          <ul className="grid gap-2">
-            {itens.filter((i) => i.status !== "DESCARTADA").map((i) => <Balao key={i.id} item={i} />)}
+        <div className="rolagem-fina min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <ul className="grid gap-5">
+            {itens.filter((i) => i.status !== "DESCARTADA").map((i) => <Balao key={i.id} item={i} cliente={card.nome} />)}
           </ul>
           <div ref={fim} />
         </div>
 
         <div className="grid gap-2 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {rascunhos.length > 0 && (
-            <div className="grid gap-2 rounded-xl bg-emerald-50 p-3 text-sm ring-1 ring-emerald-200">
+            <div className="grid gap-2 rounded-2xl bg-emerald-500/15 p-3 text-sm ring-1 ring-emerald-400/30">
               <p><b>A agente preparou {rascunhos.length} resposta(s)</b> (modo sombra). Elas só saem para o cliente depois da sua aprovação.</p>
               <div className="flex flex-wrap gap-2">
                 <button disabled={enviando} className="btn btn-blue !min-h-11" onClick={() => acao(() => api.aprovarRascunhos(card.conversaId), "Respostas enviadas ao cliente.")}>Aprovar e enviar</button>
@@ -214,13 +230,17 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos, e
           {conversa && !conversa.janelaAberta && <Aviso texto="A janela de 24 h do WhatsApp está fechada: só modelos de mensagem aprovados podem ser enviados." />}
           <Aviso texto={erro} />
           <Aviso tipo="ok" texto={ok} />
-          <form onSubmit={enviar} className="flex gap-2">
-            <input className={inputCls} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva uma resposta" aria-label="Resposta" disabled={enviando} />
-            <button className="btn btn-blue shrink-0" disabled={enviando}>{enviando ? "Enviando…" : "Enviar"}</button>
+          <form onSubmit={enviar} className="compor vidro-forte grid gap-2 p-3">
+            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} maxLength={4000} placeholder={`Responder ${card.nome}…`} aria-label="Resposta" disabled={enviando}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(e); } }}
+              className="min-h-14 w-full resize-none px-1 text-[15px] leading-relaxed outline-none" />
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] text-ink/50">Enter envia · Shift+Enter quebra a linha</p>
+              <button className="btn btn-blue shrink-0" disabled={enviando || !texto.trim()}><Send size={15} aria-hidden /> {enviando ? "Enviando…" : "Enviar"}</button>
+            </div>
           </form>
-          <p className="text-[11px] text-ink/50">As respostas são enviadas pelo WhatsApp quando configurado (ou registradas na conversa em modo simulado).</p>
         </div>
-      </aside>
+      </div>
     </>
   );
 }

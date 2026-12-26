@@ -114,27 +114,27 @@ export function Chat({ eu }: { eu: Usuario | null }) {
         {indicador(`Prazo vencido (+${PRAZO_MIN} min)`, ativas.filter(vencida).length, soVencidas, () => { setFiltro("todas"); setSoVencidas(!soVencidas); }, "bg-red-100 text-red-700")}
         {indicador("Sem responsável", ativas.filter((c) => !c.responsavel).length, filtro === "semResponsavel", () => { setFiltro("semResponsavel"); setSoVencidas(false); }, "bg-amber/30 text-[#5b3d00]")}
       </div>
-      <div className="grid h-[calc(100dvh-12rem)] min-h-[28rem] gap-4 lg:grid-cols-[22rem_1fr]">
-        <aside className={`min-h-0 flex-col rounded-2xl bg-white p-2 ring-1 ring-line ${atual ? "hidden lg:flex" : "flex"}`}>
+      <div className="chat-vidro grid h-[calc(100dvh-12.5rem)] min-h-[32rem] gap-3 p-3 lg:grid-cols-[24rem_1fr]">
+        <aside className={`vidro min-h-0 flex-col p-2 ${atual ? "hidden lg:flex" : "flex"}`}>
           <div className="mb-2 grid gap-2 p-1">
             <input type="search" aria-label="Buscar conversa" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nome ou WhatsApp…" className={`${inputCls} !min-h-10 text-sm`} />
             <div role="tablist" aria-label="Filtrar conversas" className="flex flex-wrap gap-1">
               {FILTROS.map((f) => (
                 <button key={f.id} type="button" role="tab" aria-selected={filtro === f.id} onClick={() => { setFiltro(f.id); setSoVencidas(false); }}
-                  className={`min-h-8 shrink-0 rounded-full px-3 text-xs font-bold ${filtro === f.id ? "bg-brand text-white" : "bg-black/5 text-ink/75"}`}>
+                  className={`min-h-8 shrink-0 rounded-full px-3 text-xs font-bold ${filtro === f.id ? "bg-blue-500 text-white" : "bg-black/5 text-ink/75"}`}>
                   {f.nome}
                 </button>
               ))}
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="rolagem-fina min-h-0 flex-1 overflow-y-auto">
             {!quadro && !erro && <p className="p-4 text-sm text-ink/60">Carregando…</p>}
             {quadro && filtrados.length === 0 && (
               <p className="p-4 text-sm text-ink/60">{cards.length ? "Nenhuma conversa com esse filtro." : "Nenhuma conversa ainda. Elas aparecem quando um cliente escreve no WhatsApp."}</p>
             )}
             {filtrados.map((c) => (
               <button key={c.id} type="button" onClick={() => abrir(c.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${atualId === c.id ? "bg-sky" : "hover:bg-black/5"}`}>
+                className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left ${atualId === c.id ? "bg-white/12 ring-1 ring-white/15" : "hover:bg-black/5"}`}>
                 <Avatar nome={c.nome} />
                 <div className="min-w-0 flex-1">
                   <p className={`truncate ${c.naoLida ? "font-extrabold" : "font-bold"}`}>{c.nome}</p>
@@ -168,7 +168,7 @@ export function Chat({ eu }: { eu: Usuario | null }) {
               </div>
             </div>
           ) : (
-            <p className="grid h-full place-items-center rounded-2xl bg-white p-8 text-sm text-ink/60 ring-1 ring-line">Selecione uma conversa para responder.</p>
+            <p className="vidro grid h-full place-items-center p-8 text-ink/60">Selecione uma conversa para responder.</p>
           )}
         </section>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, FileText, Hash, MessagesSquare, Paperclip, Plus, Users } from "lucide-react";
+import { FileText, Hash, MessagesSquare, Paperclip, Plus, Send, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { dados as api } from "@/lib/dados";
 import type { GrupoChat, MensagemEquipe, PessoaChat } from "@/lib/tipos";
@@ -128,8 +128,8 @@ export function ChatEquipe({ eu }: { eu: string }) {
         <ComoUsar aba="chatEquipe" />
       </div>
       <Aviso texto={erro} />
-      <div className="grid gap-4 md:grid-cols-[230px_1fr]">
-        <nav aria-label="Conversas" className="card grid content-start gap-1 p-2">
+      <div className="chat-vidro grid gap-3 p-3 md:grid-cols-[260px_1fr]">
+        <nav aria-label="Conversas" className="vidro rolagem-fina grid content-start gap-1 overflow-y-auto p-2">
           <p className="px-2 pt-1 text-xs font-semibold text-gray-500">Canais</p>
           <button onClick={() => abrir(null)} aria-current={com === null && grupo === null ? "page" : undefined}
             className={`flex items-center gap-2 rounded-xl p-2.5 text-left text-sm font-semibold ${com === null && grupo === null ? "bg-sky text-brand" : "hover:bg-gray-50"}`}><Hash size={15} aria-hidden /> geral</button>
@@ -171,7 +171,7 @@ export function ChatEquipe({ eu }: { eu: string }) {
             </button>
           ))}
         </nav>
-        <section className="card flex h-[calc(100svh-330px)] min-h-[380px] flex-col overflow-hidden">
+        <section className="vidro flex h-[calc(100svh-15rem)] min-h-[32rem] flex-col overflow-hidden">
           <header className="border-b border-line px-5 py-3">
             {grupoAtual ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -181,7 +181,7 @@ export function ChatEquipe({ eu }: { eu: string }) {
             ) : atual ? <><p className="font-semibold">{atual.nome}</p><p className="text-xs text-gray-500">Conversa direta: só vocês dois veem</p></>
               : <><p className="font-semibold"># geral</p><p className="text-xs text-gray-500">Recados, peças, retiradas e o que a equipe precisar combinar</p></>}
           </header>
-          <div className="grid flex-1 content-start gap-2 overflow-y-auto bg-[#f7f8fa] p-4">
+          <div className="rolagem-fina grid flex-1 content-start gap-3 overflow-y-auto px-5 py-4">
             {msgs === null ? <p className="text-center text-sm text-gray-500">Carregando…</p> : msgs.length === 0 ? (
               <p className="py-10 text-center text-sm text-gray-500">Nenhuma mensagem ainda. Mande a primeira!</p>
             ) : msgs.map((m, i) => {
@@ -192,7 +192,7 @@ export function ChatEquipe({ eu }: { eu: string }) {
                 <div key={m.id} className="grid gap-1">
                   {novoDia && <p className="my-2 text-center text-xs text-gray-400">{dia(m.criadaEm)}</p>}
                   <div className={`grid max-w-[75%] gap-0.5 ${meu ? "justify-self-end" : "justify-self-start"}`}>
-                    {!mesmoAutor && !meu && !com && <span className="px-1 text-xs font-semibold text-gray-600">{m.autorNome}</span>}
+                    {!mesmoAutor && !meu && !com && <span className="w-fit rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/15">{m.autorNome}</span>}
                     {m.anexoTipo && (
                       m.anexoTipo.startsWith("image/") ? (
                         <a href={api.urlAnexoEquipe(m.id)} target="_blank" rel="noreferrer" className={meu ? "justify-self-end" : ""}>
@@ -205,7 +205,7 @@ export function ChatEquipe({ eu }: { eu: string }) {
                         </a>
                       )
                     )}
-                    {(m.texto || !m.anexoTipo) && <p className={`whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm [overflow-wrap:anywhere] ${meu ? "bg-blue-600 text-white" : "bg-white ring-1 ring-line"}`}>
+                    {(m.texto || !m.anexoTipo) && <p className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed [overflow-wrap:anywhere] ${meu ? "rounded-br-md bg-blue-500/85 text-white" : "rounded-bl-md bg-white/12 ring-1 ring-white/15"}`}>
                       {m.texto}
                       <span className={`ml-2 align-bottom text-[10px] ${meu ? "text-white/70" : "text-gray-400"}`}>{hora(m.criadaEm)}</span>
                     </p>}
@@ -215,14 +215,15 @@ export function ChatEquipe({ eu }: { eu: string }) {
             })}
             <div ref={fim} />
           </div>
-          <form onSubmit={enviar} className="flex gap-2 border-t border-line p-3">
+          <form onSubmit={enviar} className="compor vidro-forte m-3 grid gap-2 p-3">
             <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => anexar(e.target.files?.[0])} />
-            <button type="button" aria-label="Anexar foto ou PDF" title="Anexar foto ou PDF (até 5 MB)" disabled={enviando} onClick={() => arquivo.current?.click()}
-              className="grid size-10 place-items-center rounded-xl text-gray-500 ring-1 ring-line hover:bg-gray-50 disabled:opacity-40"><Paperclip size={16} /></button>
-            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={1} maxLength={2000} aria-label="Mensagem" placeholder={grupoAtual ? `Mensagem para ${grupoAtual.nome}…` : atual ? `Mensagem para ${atual.nome}…` : "Escreva para a equipe…"}
+            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} maxLength={2000} aria-label="Mensagem" placeholder={grupoAtual ? `Mensagem para ${grupoAtual.nome}…` : atual ? `Mensagem para ${atual.nome}…` : "Escreva para a equipe…"}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(e); } }}
-              className="min-h-10 flex-1 resize-none rounded-xl px-3 py-2 text-sm" />
-            <button aria-label="Enviar" disabled={!texto.trim() || enviando} className="grid size-10 place-items-center rounded-xl bg-blue-600 text-white disabled:opacity-40"><ArrowUp size={16} /></button>
+              className="min-h-14 w-full resize-none px-1 text-[15px] leading-relaxed outline-none" />
+            <div className="flex items-center justify-between gap-2">
+              <button type="button" title="Anexar foto ou PDF (até 5 MB)" disabled={enviando} onClick={() => arquivo.current?.click()} className="btn btn-line !min-h-9 disabled:opacity-40"><Paperclip size={15} aria-hidden /> Anexar</button>
+              <button aria-label="Enviar" disabled={!texto.trim() || enviando} className="btn btn-blue !min-h-9 disabled:opacity-40"><Send size={15} aria-hidden /> Enviar</button>
+            </div>
           </form>
         </section>
       </div>
