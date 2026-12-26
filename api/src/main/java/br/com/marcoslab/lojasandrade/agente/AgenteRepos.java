@@ -21,5 +21,8 @@ public final class AgenteRepos {
         List<AgenteRun> findTop50ByConversaIdOrderByIdDesc(Long conversaId);
 
         List<AgenteRun> findByCriadoEmAfter(LocalDateTime desde);
+
+        /** Rodadas da agente numa conversa desde um horário (freio contra loop com outro robô). */
+        long countByConversaIdAndCriadoEmAfter(Long conversaId, LocalDateTime desde);
     }
 }
