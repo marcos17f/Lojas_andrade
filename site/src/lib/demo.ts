@@ -46,12 +46,12 @@ import {
 const hoje = hojeISO();
 
 const lojaDemo: Loja = {
-  nome: "Lojas Andrade",
+  nome: "MarcosLab CRM",
   whatsapp: "5589981379610",
   cidade: null,
   endereco: null,
   horarioTexto: null,
-  instagram: "lojas_andrade",
+  instagram: "marcoslab",
   diasAvisoGarantia: 15,
 };
 
@@ -133,7 +133,7 @@ function gerarGarantia(descricao: string, clienteId: number, categoria: Categori
 }
 
 const equipeDemo: Usuario[] = [
-  { id: 1, nome: "Lucas Andrade", login: "dono", papel: "DONO", ativo: true },
+  { id: 1, nome: "Marcos Felipe", login: "dono", papel: "DONO", ativo: true },
   { id: 2, nome: "Carlos (técnico)", login: "carlos", papel: "TECNICO", ativo: true },
   { id: 3, nome: "Ana (balcão)", login: "ana", papel: "ATENDENTE", ativo: true },
 ];
@@ -341,7 +341,8 @@ const tocarK = (c: CardDemo) => {
 };
 
 // ---- Agente de IA e cadastros do atendimento em demonstração: tudo de exemplo ----
-const configDemo: ConfigAgente = { ativa: false, modo: "SOMBRA", nomeAgente: "Assistente da Lojas Andrade", avisaAssistenteVirtual: true, orcamentoDireto: false, pilotoForaDoHorario: true };
+// demonstração de venda: a agente aparece ligada, respondendo sozinha
+const configDemo: ConfigAgente = { ativa: true, modo: "AUTOMATICO", nomeAgente: "Assistente MarcosLab", avisaAssistenteVirtual: true, orcamentoDireto: false, pilotoForaDoHorario: true };
 const unidadesDemo: UnidadeLoja[] = [
   { id: 301, nome: "Loja 1 (exemplo)", endereco: "Endereço de exemplo, 100", referencia: "ponto de referência de exemplo", estacionamento: null, mapaUrl: null, ativa: true },
   { id: 302, nome: "Loja 2 (exemplo)", endereco: "Outro endereço de exemplo, 50", referencia: null, estacionamento: null, mapaUrl: null, ativa: true },
@@ -1040,7 +1041,7 @@ export const demo: Dados = {
         entrada: "Oi! Quebrei a tela do meu Samsung A54, vocês consertam?",
         extraido: '{"intencao":"ATENDIMENTO","aparelho":"celular","modelo":"Samsung A54","defeito":"tela quebrada"}',
         acoes: '[{"tipo":"TEMPERATURA","a":"Lead Morno"},{"tipo":"MOVER_SE_NOVO","a":"Em atendimento (IA)"}]',
-        baloes: '["Oi! Aqui é a Assistente da Lojas Andrade 😊","Entendi! Seu celular Samsung A54: tela quebrada, certo?","Temos 2 lojas…"]',
+        baloes: '["Oi! Aqui é a Assistente MarcosLab 😊","Entendi! Seu celular Samsung A54: tela quebrada, certo?","Temos 2 lojas…"]',
         handoff: false,
         tokensIn: 412,
         tokensOut: 96,
@@ -1159,7 +1160,7 @@ export const demo: Dados = {
     return { ...e };
   },
   saudeSistema: () => espera({ problemas: [] }),
-  whatsappStatus: () => espera({ configurado: true, servidor: "demonstração", instancia: "Lojas andrade", estado: estadoWhatsDemo }),
+  whatsappStatus: () => espera({ configurado: true, servidor: "demonstração", instancia: "MarcosLab demo", estado: estadoWhatsDemo }),
   // sem Evolution não há QR de verdade: a tela mostra o aviso de demonstração
   whatsappQr: () => espera({ base64: null, conectado: estadoWhatsDemo === "open" }),
   async whatsappDesconectar() {

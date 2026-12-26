@@ -2,6 +2,8 @@
 
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, SlidersHorizontal } from "lucide-react";
 import { useMemo } from "react";
+import { dados } from "@/lib/dados";
+import { MarcaMarcosLab } from "./MarcaMarcosLab";
 import { ITENS, SECOES, SEMPRE_VISIVEIS, type ConfigItem, type EstadoUi } from "@/lib/menu";
 import type { Papel, Usuario } from "@/lib/tipos";
 
@@ -60,7 +62,8 @@ export function Barra({ aba, papel, liberadas, eu, nomePapel, config, estado, mu
         ) : (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="Lojas Andrade" className="h-9 w-auto max-w-[150px] object-contain" />
+            {/* demonstração de venda: marca do produto no lugar da logo do cliente */}
+            {dados.modoDemo ? <MarcaMarcosLab tamanho={34} /> : <img src="/logo.png" alt="Lojas Andrade" className="h-9 w-auto max-w-[150px] object-contain" />}
             <button
               onClick={() => (gaveta ? fecharGaveta() : mudarEstado({ ...estado, barraRecolhida: true }))}
               title="Recolher menu"
