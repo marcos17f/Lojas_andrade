@@ -75,6 +75,9 @@ app:
     transcricao-modelo: ${AGENTE_TRANSCRICAO_MODELO:whisper-1}
     # Link do Google Meu Negócio para o pós-venda pedir avaliação.
     link-avaliacao: ${AGENTE_LINK_AVALIACAO:}
+  alerta:
+    # WhatsApp (com DDD) de quem recebe o aviso da autoverificação quando algo para (funil, WhatsApp, mensagens presas, IA).
+    whatsapp: ${ALERTA_WHATSAPP:}
   followup:
     # Lembretes, reengajamento, falta e pós-venda. Só rodam com a agente ligada e fora do modo sombra.
     cron: ${FOLLOWUP_CRON:0/30 * * * * *}

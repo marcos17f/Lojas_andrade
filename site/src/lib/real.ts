@@ -348,6 +348,7 @@ export const real: Dados = {
   urlFotoPublica: (codigo, fotoId) => `/api/publico/os/${encodeURIComponent(codigo)}/fotos/${fotoId}`,
   recibo: (codigo) => get(`/api/publico/recibo/${encodeURIComponent(codigo)}`),
   whatsappStatus: () => get("/api/whatsapp/status"),
+  saudeSistema: () => get("/api/sistema/saude"),
   whatsappQr: () => get("/api/whatsapp/qr"),
   async whatsappDesconectar() {
     await post("/api/whatsapp/desconectar", undefined);

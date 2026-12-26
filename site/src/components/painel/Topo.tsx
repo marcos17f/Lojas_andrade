@@ -49,7 +49,7 @@ async function montarAlertas(papel: Papel): Promise<Alerta[]> {
   const dono = papel === "DONO";
   const balcao = dono || papel === "ATENDENTE";
   const hoje = new Date().toLocaleDateString("sv-SE");
-  const [quadro, ordens, esquecidas, whats, tarefas, propostas, contratos, resumo] = await Promise.all([
+  const [quadro, ordens, esquecidas, whats, tarefas, propostas, contratos, resumo, saude] = await Promise.all([
     balcao && quer("mensagens") ? api.quadro().catch(() => null) : Promise.resolve(null),
     api.ordens().catch(() => [] as Ordem[]),
     api.esquecidas().catch(() => [] as Ordem[]),
@@ -58,7 +58,12 @@ async function montarAlertas(papel: Papel): Promise<Alerta[]> {
     balcao && quer("propostas") ? api.propostas().catch(() => []) : Promise.resolve([]),
     balcao && quer("contratos") ? api.contratos().catch(() => []) : Promise.resolve([]),
     dono && quer("contas") ? api.resumo(hoje.slice(0, 7)).catch(() => null) : Promise.resolve(null),
+    // não dá para desligar: é o que avisa que a loja está perdendo cliente
+    dono ? api.saudeSistema().catch(() => null) : Promise.resolve(null),
   ]);
+  for (const p of saude?.problemas ?? []) {
+    alertas.push({ id: `sistema-${hoje}-${p}`, titulo: "Sistema precisa de atenção", texto: p, aba: p.includes("WhatsApp desconectado") ? "whatsapp" : "chat" });
+  }
   if (whats?.configurado && whats.estado !== "open") {
     alertas.push({ id: `whats-${whats.estado}`, titulo: "WhatsApp exige atenção", texto: "A conexão do WhatsApp precisa ser refeita pelo QR code.", aba: "whatsapp" });
   }
