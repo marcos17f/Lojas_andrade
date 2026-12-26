@@ -43,6 +43,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -235,6 +236,34 @@ public class AgenteService {
         return todas.subList(Math.max(0, todas.size() - 8), todas.size()).stream().map(m -> new Turno(m.getAutor() == Autor.CLIENTE, m.getTexto())).toList();
     }
 
+    /**
+     * Freio contra loop: a IA rodou {@link #FREIO_RODADAS} vezes em {@link #FREIO_JANELA} na mesma conversa (ex.: robô de outra
+     * empresa respondendo a IA; o do Mercado Pago chegou a ~28 rodadas em 10 min). Conta rodadas, não balões: o cliente que manda
+     * várias mensagens seguidas vira uma rodada só (debounce). Ela para nesta conversa e a equipe assume; volta quando alguém da
+     * equipe responder ou depois de 24 h.
+     */
+    boolean freada(Long conversaId, Estado estado, List<Mensagem> todas) {
+        LocalDateTime agora = LocalDateTime.now(clock);
+        if (estado.freioEm != null) {
+            LocalDateTime em = LocalDateTime.parse(estado.freioEm);
+            boolean equipeRespondeu = todas.stream().anyMatch(m -> m.getAutor() == Autor.EQUIPE && m.getCriadaEm().isAfter(em));
+            if (!equipeRespondeu && em.isAfter(agora.minusHours(24))) return true;
+            estado.freioEm = null; // gravado junto com o resto do estado no fim da execução
+            return false;
+        }
+        long recentes = runs.countByConversaIdAndCriadoEmAfter(conversaId, agora.minus(FREIO_JANELA));
+        if (recentes < FREIO_RODADAS) return false;
+        estado.freioEm = agora.toString();
+        gravarEstado(conversaId, estado);
+        log.warn("Freio da agente: {} rodadas em {} min numa conversa; a IA parou nela", recentes, FREIO_JANELA.toMinutes());
+        crm.aguardarEquipe(conversaId, "A IA parou de responder nesta conversa: foram " + recentes + " rodadas de resposta em " + FREIO_JANELA.toMinutes()
+                + " minutos (pode ser outro robô). Ela volta quando alguém da equipe responder aqui.");
+        return true;
+    }
+
+    static final int FREIO_RODADAS = 15;
+    static final Duration FREIO_JANELA = Duration.ofMinutes(10);
+
     private void processarUma(Long conversaId) {
         ConfigAgente cfg = config.findById(1L).orElseGet(ConfigAgente::new);
         if (!cfg.isAtiva()) return;
@@ -246,15 +275,18 @@ public class AgenteService {
 
         Optional<AgenteRun> anterior = runs.findFirstByConversaIdAndMensagemIdIsNotNullOrderByIdDesc(conversaId);
         long ultimo = anterior.map(AgenteRun::getMensagemId).orElse(0L);
-        List<Mensagem> novas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId).stream()
+        List<Mensagem> todas = mensagens.findByConversaIdOrderByCriadaEmAscIdAsc(conversaId);
+        List<Mensagem> novas = todas.stream()
                 .filter(m -> m.getId() > ultimo && m.getDirecao() == Direcao.ENTRADA && m.getStatus() == Status.ENVIADA).toList();
         if (novas.isEmpty()) return;
+
+        Estado estado = lerEstado(c);
+        if (freada(conversaId, estado, todas)) return;
 
         long inicio = System.nanoTime();
         AgenteRun run = new AgenteRun();
         run.setConversaId(conversaId);
         run.setModo(cfg.getModo().name());
-        Estado estado = lerEstado(c);
         // cliente que volta depois de horas começa um atendimento novo ("Bom dia" no dia seguinte não continua o de ontem)
         if (anterior.isPresent() && Roteiro.deveRecomecar(anterior.get().getCriadoEm(), ferramentas.agora())) estado = Roteiro.recomecar(estado);
         // atendimento novo (primeiro contato, depois de 12 h ou zerado): o histórico começa nesta mensagem

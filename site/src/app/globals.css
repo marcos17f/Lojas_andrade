@@ -616,6 +616,99 @@ select {
     transition: none !important;
   }
 }
+/* Chats do CRM (WhatsApp, equipe e assistente): painel de vidro escuro sobre degradê, letras maiores.
+   Igual nos temas claro e escuro: as variáveis de cor são trocadas aqui dentro para as telas não precisarem mudar. */
+.crm .chat-vidro {
+  --color-ink: #e8ecf4;
+  --color-line: rgba(255, 255, 255, 0.13);
+  --color-sky: rgba(129, 140, 248, 0.22);
+  --color-brand: #93b4ff;
+  --color-brand-dark: #c7d2fe;
+  isolation: isolate;
+  overflow: hidden;
+  color: #e8ecf4;
+  border-radius: 24px;
+  background:
+    radial-gradient(55% 45% at 12% 8%, rgba(99, 102, 241, 0.42), transparent 62%),
+    radial-gradient(50% 45% at 88% 92%, rgba(14, 165, 233, 0.3), transparent 62%),
+    linear-gradient(160deg, #0b1222 0%, #131a31 55%, #1a1430 100%);
+  box-shadow: 0 30px 80px rgba(2, 6, 23, 0.32);
+  font-size: 15px;
+}
+.crm .chat-vidro .vidro {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  box-shadow: none;
+}
+.crm .chat-vidro .vidro-forte {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+}
+.crm .chat-vidro .bg-white,
+.crm .chat-vidro .card {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+.crm .chat-vidro .bg-black\/5,
+.crm .chat-vidro .bg-gray-50,
+.crm .chat-vidro .bg-gray-100 {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+.crm .chat-vidro .text-gray-400,
+.crm .chat-vidro .text-gray-500,
+.crm .chat-vidro .text-gray-600,
+.crm .chat-vidro .text-gray-700 {
+  color: rgba(232, 236, 244, 0.62);
+}
+.crm .chat-vidro input,
+.crm .chat-vidro select,
+.crm .chat-vidro textarea {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #e8ecf4;
+  box-shadow: none;
+}
+.crm .chat-vidro select option {
+  background: #141b33;
+}
+.crm .chat-vidro ::placeholder {
+  color: rgba(232, 236, 244, 0.45);
+}
+.crm .chat-vidro .compor textarea {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.crm .chat-vidro .btn-line {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e8ecf4;
+}
+.crm .chat-vidro .btn-blue {
+  background: #3b82f6;
+  box-shadow: 0 10px 26px rgba(59, 130, 246, 0.35);
+}
+@media (hover: hover) and (pointer: fine) {
+  .crm .chat-vidro .btn-line:hover,
+  .crm .chat-vidro .hover\:bg-black\/5:hover,
+  .crm .chat-vidro .hover\:bg-gray-50:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+}
+.crm .chat-vidro .rolagem-fina {
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .crm .chat-vidro .vidro {
+    background: rgba(20, 27, 51, 0.92);
+  }
+}
+
 .rolagem-fina {
   scrollbar-width: thin;
   scrollbar-color: #d1d5db transparent;

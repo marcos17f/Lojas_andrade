@@ -112,6 +112,8 @@ public final class Roteiro {
         public List<String> produtosOferecidos = new ArrayList<>();
         /** Preço de cada produto oferecido, na mesma ordem (para "o mais barato"). */
         public List<BigDecimal> precosOferecidos = new ArrayList<>();
+        /** Quando o freio contra loop parou a IA nesta conversa (ISO); null = respondendo normalmente. */
+        public String freioEm;
     }
 
     public record UnidadeInfo(Long id, String nome, String endereco, String referencia, String estacionamento, String mapaUrl) {
