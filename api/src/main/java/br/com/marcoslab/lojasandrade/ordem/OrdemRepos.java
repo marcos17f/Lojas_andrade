@@ -45,6 +45,9 @@ public final class OrdemRepos {
 
     public interface EventoRepository extends JpaRepository<EventoOrdem, Long> {
         List<EventoOrdem> findByOrdemIdOrderByCriadoEmAscIdAsc(Long ordemId);
+
+        /** Eventos de um período [de, ate): os indicadores do mês não leem a linha do tempo inteira. */
+        List<EventoOrdem> findByCriadoEmGreaterThanEqualAndCriadoEmLessThan(java.time.LocalDateTime de, java.time.LocalDateTime ate);
     }
 
     public interface OrdemPublicaRepository extends JpaRepository<OrdemServico, Long> {

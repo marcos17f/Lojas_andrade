@@ -328,7 +328,7 @@ export default function PaginaPainel() {
     <div className={`petshop crm flex min-h-[100svh] flex-col md:flex-row ${tema.escuro ? "escuro" : ""}`}>
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] md:hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="Lojas Andrade" className="h-8 w-auto" />
+        {api.modoDemo ? <MarcaMarcosLab tamanho={32} /> : <img src="/logo.png" alt="Lojas Andrade" className="h-8 w-auto" />}
         <button onClick={() => setGaveta(true)} aria-label="Abrir menu" aria-expanded={gaveta} className="flex size-11 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-50">
           <Menu size={22} />
         </button>

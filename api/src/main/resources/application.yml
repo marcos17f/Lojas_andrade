@@ -21,6 +21,11 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # uma loja não precisa das 200 threads padrão; cada uma custa memória no servidor de 512 MB
+  tomcat:
+    threads:
+      max: 50
+      min-spare: 5
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:native}
   error:
     include-stacktrace: never

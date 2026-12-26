@@ -41,6 +41,10 @@ public class SegurancaConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
+                        // segunda passagem interna de uma requisição já autorizada (fim do tempo real/SSE) e página de erro:
+                        // sem sessão no servidor ela chega sem login, o Security tentava responder 401 com a resposta já enviada
+                        // e enchia o log de erro a cada desconexão
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC, jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/publico/**", "/api/saude", "/actuator/health").permitAll()

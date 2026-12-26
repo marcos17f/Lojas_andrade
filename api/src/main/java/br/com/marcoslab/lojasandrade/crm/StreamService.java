@@ -49,6 +49,11 @@ public class StreamService {
         return emissores.size();
     }
 
+    /** Só para testes: encerra todas as conexões, como quando o navegador fecha a aba. */
+    void encerrarTodos() {
+        emissores.forEach(SseEmitter::complete);
+    }
+
     /** Mantém a conexão SSE viva atrás de proxies (ex.: Render/Cloudflare) e limpa conexões mortas. */
     @Scheduled(fixedRate = 25_000)
     public void pulsar() {

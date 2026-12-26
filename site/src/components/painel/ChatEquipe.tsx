@@ -47,7 +47,8 @@ export function ChatEquipe({ eu }: { eu: string }) {
       }
     }
     buscar();
-    const t = setInterval(buscar, 5000);
+    // 10 s: cada aba aberta faz metade das chamadas (o plano grátis do Cloudflare tem limite diário de pedidos)
+    const t = setInterval(buscar, 10_000);
     return () => {
       vivo = false;
       clearInterval(t);

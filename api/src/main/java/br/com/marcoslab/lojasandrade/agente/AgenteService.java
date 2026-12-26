@@ -164,8 +164,16 @@ public class AgenteService {
 
     /** Uma execução por vez por conversa: se já há uma rodando, esta fica pendente e roda logo depois. */
     public void processar(Long conversaId) {
-        ReentrantLock trava = travas.computeIfAbsent(conversaId, k -> new ReentrantLock());
-        if (!trava.tryLock()) {
+        // pegar e soltar a trava dentro do compute do mapa: assim dá para tirar a trava do mapa quando ninguém a usa
+        // (senão ele cresce uma trava por conversa para sempre) sem duas execuções da mesma conversa ao mesmo tempo
+        ReentrantLock[] minha = {null};
+        travas.compute(conversaId, (k, t) -> {
+            ReentrantLock l = t != null ? t : new ReentrantLock();
+            if (l.tryLock()) minha[0] = l;
+            return l;
+        });
+        ReentrantLock trava = minha[0];
+        if (trava == null) {
             pendentes.add(conversaId);
             return;
         }
@@ -181,8 +189,16 @@ public class AgenteService {
             } while (pendentes.contains(conversaId));
         } finally {
             emAndamento.decrementAndGet();
-            trava.unlock();
+            travas.compute(conversaId, (k, t) -> {
+                trava.unlock();
+                return t == trava && !trava.isLocked() ? null : t;
+            });
         }
+    }
+
+    /** Só para testes: quantas conversas têm trava guardada agora. */
+    int travasGuardadas() {
+        return travas.size();
     }
 
     /** Só para testes: espera acabar tudo que está agendado ou rodando. */
