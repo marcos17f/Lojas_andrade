@@ -51,7 +51,9 @@ public class WebhookService {
 
     /** Token da URL do webhook da Evolution. Sem token configurado, nada é aceito. */
     public boolean tokenEvolutionConfere(String token) {
-        return !tokenEvolution.isEmpty() && token != null && MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), tokenEvolution.getBytes(StandardCharsets.UTF_8));
+        boolean ok = !tokenEvolution.isEmpty() && token != null && MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), tokenEvolution.getBytes(StandardCharsets.UTF_8));
+        if (!ok) log.warn("Evolution: webhook recusado ({})", tokenEvolution.isEmpty() ? "EVOLUTION_WEBHOOK_TOKEN vazio" : token == null ? "sem token na URL" : "token da URL não confere");
+        return ok;
     }
 
     public boolean configurado() {
@@ -122,13 +124,27 @@ public class WebhookService {
      */
     public boolean processarEvolution(byte[] corpo) {
         JsonNode raiz = ler(corpo);
-        if (!"messages.upsert".equals(raiz.path("event").asText())) return false;
+        String evento = raiz.path("event").asText("");
+        if (!"messages.upsert".equals(evento)) {
+            log.info("Evolution: evento {} ignorado", evento);
+            return false;
+        }
         JsonNode d = raiz.path("data");
         JsonNode key = d.path("key");
         String jid = key.path("remoteJid").asText("");
-        // a Evolution troca o @lid pelo número quando sabe; se ainda vier @lid, tenta o alternativo
-        if (jid.endsWith("@lid")) jid = key.path("remoteJidAlt").asText("");
-        if (key.path("fromMe").asBoolean(false) || !jid.endsWith("@s.whatsapp.net")) return false;
+        String tipoJid = jid.contains("@") ? jid.substring(jid.indexOf('@')) : "(vazio)";
+        // a Evolution troca o @lid pelo número quando sabe; se ainda vier @lid, tenta o alternativo (remoteJidAlt ou senderPn)
+        if (jid.endsWith("@lid")) jid = key.path("remoteJidAlt").asText(key.path("senderPn").asText(d.path("senderPn").asText("")));
+        // só o motivo e o tipo do endereço no log, nunca o número nem o texto
+        if (key.path("fromMe").asBoolean(false)) {
+            log.info("Evolution: mensagem enviada pelo próprio número ignorada");
+            return false;
+        }
+        if (!jid.endsWith("@s.whatsapp.net")) {
+            log.info("Evolution: mensagem ignorada (endereço {}, não é conversa individual com número)", tipoJid);
+            return false;
+        }
+        log.info("Evolution: mensagem recebida ({} {})", tipoJid, d.path("messageType").asText(""));
         JsonNode msg = d.path("message");
         Tipo tipo = Tipo.TEXTO;
         String texto;
