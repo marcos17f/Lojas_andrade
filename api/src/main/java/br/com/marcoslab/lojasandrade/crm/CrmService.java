@@ -139,13 +139,23 @@ public class CrmService {
 
     private void criarCard(Conversa c, Coluna colunaInicial) {
         Coluna destino = colunaInicial != null ? colunaInicial
-                : colunas.findByFunilIdOrderByPosicao(funilPadrao().getId()).stream().findFirst()
-                        .orElseThrow(() -> new Erros.NaoEncontrado("O funil não tem colunas."));
+                : colunas.findByFunilIdOrderByPosicao(funilPadrao().getId()).stream().findFirst().orElseGet(this::recriarPrimeiraEtapa);
         Card card = new Card();
         card.setConversaId(c.getId());
         card.setColunaId(destino.getId());
         cards.save(card);
         avisarQuadro();
+    }
+
+    /** Funil sem etapa nenhuma: recria "Novo lead" para a mensagem do cliente não se perder. */
+    private Coluna recriarPrimeiraEtapa() {
+        log.warn("O funil padrão estava sem etapas: recriada \"Novo lead\" para não perder a mensagem do cliente");
+        Coluna c = new Coluna();
+        c.setFunilId(funilPadrao().getId());
+        c.setNome("Novo lead");
+        c.setInfo("Primeiro contato, ainda sem atendimento");
+        c.setPosicao(1);
+        return colunas.save(c);
     }
 
     public boolean jaRegistrada(String wamid) {
