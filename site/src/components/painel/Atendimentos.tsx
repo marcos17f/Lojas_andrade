@@ -86,7 +86,7 @@ function Balao({ item, cliente }: { item: ItemTimeline; cliente: string }) {
 }
 
 /** Painel da conversa: linha do tempo, resposta, aceitar atendimento e dados do card. */
-export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos, embutido }: { card: CardKanban; quadro: Quadro; tags: TagKanban[]; fechar: () => void; mudou: () => void; detalhesAbertos?: boolean; embutido?: boolean }) {
+export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos, embutido, acoes }: { card: CardKanban; quadro: Quadro; tags: TagKanban[]; fechar: () => void; mudou: () => void; detalhesAbertos?: boolean; embutido?: boolean; acoes?: React.ReactNode }) {
   const [conversa, setConversa] = useState<ConversaKanban | null>(null);
   const [itens, setItens] = useState<ItemTimeline[]>([]);
   const [texto, setTexto] = useState("");
@@ -165,30 +165,27 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos, e
       {!embutido && <div className="fixed inset-0 z-40 bg-black/40" onClick={fechar} aria-hidden />}
       <div role={embutido ? undefined : "dialog"} aria-label={`Conversa com ${card.nome}`}
         className={embutido ? "vidro flex h-full min-h-0 flex-col overflow-hidden" : "chat-vidro fixed inset-y-2 right-2 z-50 flex w-[calc(100%-1rem)] max-w-[760px] flex-col !rounded-3xl"}>
-        <header className="flex items-start justify-between gap-3 border-b border-line p-4">
-          <div className="flex items-start gap-3">
-            <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-500 to-violet-600 text-base font-bold text-white">{card.nome.trim()[0]?.toUpperCase() ?? "?"}</span>
-            <div>
-            <h2 className="font-display text-xl leading-tight">{card.nome}</h2>
-            <p className="text-sm text-ink/70">{formatarTelefone(card.whatsapp)} · Ticket #{card.ticket}</p>
-            <p className="mt-1 flex flex-wrap gap-1">
-              {card.tags.filter((t) => t.nome !== "IA Pausada").map((t) => <Etiqueta key={t.id} tag={t} />)}
-            </p>
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-500 to-violet-600 text-base font-bold text-white">{card.nome.trim()[0]?.toUpperCase() ?? "?"}</span>
+            <div className="min-w-0">
+              <h2 className="font-display truncate text-lg leading-tight">{card.nome}</h2>
+              <p className="flex flex-wrap items-center gap-1 text-sm text-ink/70">
+                {formatarTelefone(card.whatsapp)} · Ticket #{card.ticket}
+                {card.tags.filter((t) => t.nome !== "IA Pausada").map((t) => <Etiqueta key={t.id} tag={t} />)}
+              </p>
             </div>
           </div>
-          <button onClick={fechar} aria-label="Fechar conversa" className="flex size-11 items-center justify-center rounded-xl bg-black/5 text-xl">✕</button>
-        </header>
-
-        <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-          <label className="flex items-center gap-2 text-sm font-bold">
-            Etapa
-            <select className="min-h-11 rounded-xl border border-line bg-white px-3 font-normal" value={colunaAtual?.id ?? ""} onChange={(e) => acao(() => api.moverCard(card.id, Number(e.target.value)))}>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <select aria-label="Etapa do funil" className="min-h-9 max-w-[13rem] rounded-xl border border-line bg-white px-3 text-sm" value={colunaAtual?.id ?? ""} onChange={(e) => acao(() => api.moverCard(card.id, Number(e.target.value)))}>
               {quadro.colunas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
-          </label>
-        </div>
+            {acoes}
+            <button onClick={fechar} aria-label="Fechar conversa" className="flex size-9 items-center justify-center rounded-xl bg-black/5">✕</button>
+          </div>
+        </header>
 
-        <details open={detalhesAbertos} className="border-b border-line p-3">
+        <details open={detalhesAbertos} className="border-b border-line px-4 py-2">
           <summary className="cursor-pointer text-sm font-bold">Detalhes do card</summary>
           <div className="mt-3 grid gap-3">
             <Campo rotulo="Valor (R$)"><input className={inputCls} inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="vazio até fechar o orçamento" /></Campo>
@@ -233,7 +230,7 @@ export function Conversa({ card, quadro, tags, fechar, mudou, detalhesAbertos, e
           <form onSubmit={enviar} className="compor vidro-forte grid gap-2 p-3">
             <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} maxLength={4000} placeholder={`Responder ${card.nome}…`} aria-label="Resposta" disabled={enviando}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(e); } }}
-              className="min-h-14 w-full resize-none px-1 text-[15px] leading-relaxed outline-none" />
+              className="min-h-10 w-full resize-none px-1 text-[15px] leading-relaxed outline-none" />
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] text-ink/50">Enter envia · Shift+Enter quebra a linha</p>
               <button className="btn btn-blue shrink-0" disabled={enviando || !texto.trim()}><Send size={15} aria-hidden /> {enviando ? "Enviando…" : "Enviar"}</button>

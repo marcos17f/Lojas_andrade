@@ -114,7 +114,7 @@ export function Chat({ eu }: { eu: Usuario | null }) {
         {indicador(`Prazo vencido (+${PRAZO_MIN} min)`, ativas.filter(vencida).length, soVencidas, () => { setFiltro("todas"); setSoVencidas(!soVencidas); }, "bg-red-100 text-red-700")}
         {indicador("Sem responsável", ativas.filter((c) => !c.responsavel).length, filtro === "semResponsavel", () => { setFiltro("semResponsavel"); setSoVencidas(false); }, "bg-amber/30 text-[#5b3d00]")}
       </div>
-      <div className="chat-vidro grid h-[calc(100dvh-12.5rem)] min-h-[32rem] gap-3 p-3 lg:grid-cols-[24rem_1fr]">
+      <div className="chat-vidro grid h-[calc(100dvh-11.5rem)] min-h-[34rem] gap-3 p-3 lg:grid-cols-[19rem_1fr]">
         <aside className={`vidro min-h-0 flex-col p-2 ${atual ? "hidden lg:flex" : "flex"}`}>
           <div className="mb-2 grid gap-2 p-1">
             <input type="search" aria-label="Buscar conversa" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nome ou WhatsApp…" className={`${inputCls} !min-h-10 text-sm`} />
@@ -154,19 +154,15 @@ export function Chat({ eu }: { eu: Usuario | null }) {
 
         <section className={`min-h-0 ${atual ? "block" : "hidden lg:block"}`}>
           {atual && quadro ? (
-            <div className="flex h-full min-h-0 flex-col gap-2">
-              <div className="flex justify-end gap-2">
-                <button type="button" className="btn btn-line !min-h-9 !text-xs" aria-pressed={!!atual.favorita} onClick={() => marcar("favorita", atual)}>
-                  <Star size={14} className={`mr-1 inline ${atual.favorita ? "fill-amber text-amber" : ""}`} aria-hidden />{atual.favorita ? "Favorita" : "Favoritar"}
+            <Conversa key={atual.id} embutido card={atual} quadro={quadro} tags={tags} fechar={() => setAtualId(null)} mudou={carregar}
+              acoes={<>
+                <button type="button" className="btn btn-line !min-h-9 !px-2.5" aria-pressed={!!atual.favorita} aria-label={atual.favorita ? "Tirar dos favoritos" : "Favoritar"} title={atual.favorita ? "Favorita" : "Favoritar"} onClick={() => marcar("favorita", atual)}>
+                  <Star size={15} className={atual.favorita ? "fill-amber text-amber" : ""} aria-hidden />
                 </button>
-                <button type="button" className="btn btn-line !min-h-9 !text-xs" onClick={() => marcar("arquivada", atual)}>
-                  {atual.arquivada ? <><ArchiveRestore size={14} className="mr-1 inline" aria-hidden />Desarquivar</> : <><Archive size={14} className="mr-1 inline" aria-hidden />Arquivar</>}
+                <button type="button" className="btn btn-line !min-h-9 !px-2.5" aria-label={atual.arquivada ? "Desarquivar" : "Arquivar"} title={atual.arquivada ? "Desarquivar" : "Arquivar"} onClick={() => marcar("arquivada", atual)}>
+                  {atual.arquivada ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />}
                 </button>
-              </div>
-              <div className="min-h-0 flex-1">
-                <Conversa key={atual.id} embutido card={atual} quadro={quadro} tags={tags} fechar={() => setAtualId(null)} mudou={carregar} />
-              </div>
-            </div>
+              </>} />
           ) : (
             <p className="vidro grid h-full place-items-center p-8 text-ink/60">Selecione uma conversa para responder.</p>
           )}
