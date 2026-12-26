@@ -34,3 +34,5 @@ app:
     cron: "-"
   vigia:
     cron: "-"
+  limpeza:
+    cron: "-"

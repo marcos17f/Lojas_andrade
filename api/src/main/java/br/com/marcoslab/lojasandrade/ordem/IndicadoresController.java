@@ -83,13 +83,12 @@ public class IndicadoresController {
         // enviados e aprovados no mês, pela linha do tempo das OS
         long enviados = 0;
         long aprovados = 0;
-        for (EventoOrdem e : eventos.findAll()) {
-            if (e.getCriadoEm().isBefore(ini) || !e.getCriadoEm().isBefore(fim)) continue;
+        for (EventoOrdem e : eventos.findByCriadoEmGreaterThanEqualAndCriadoEmLessThan(ini, fim)) {
             if (e.getTipo() == EventoOrdem.Tipo.SITUACAO && e.getTexto().equals(OrdemCicloService.nomeDaSituacao(Status.AGUARDANDO_APROVACAO))) enviados++;
             if (e.getTipo() == EventoOrdem.Tipo.APROVACAO) aprovados++;
         }
-        List<Venda> doMes = vendas.findAll().stream()
-                .filter(v -> !"CANCELADA".equals(v.getSituacao()) && !v.getCriadaEm().isBefore(ini) && v.getCriadaEm().isBefore(fim)).toList();
+        List<Venda> doMes = vendas.findByCriadaEmGreaterThanEqualAndCriadaEmLessThan(ini, fim).stream()
+                .filter(v -> !"CANCELADA".equals(v.getSituacao())).toList();
         BigDecimal faturamentoVendas = doMes.stream().map(Venda::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         long atendimentos = entreguesNoMes + doMes.size();
         BigDecimal ticket = atendimentos == 0 ? BigDecimal.ZERO

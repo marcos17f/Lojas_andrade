@@ -46,6 +46,9 @@ public class VendaController {
         java.util.Optional<Venda> findByCodigoRecibo(String codigo);
         List<Venda> findTop500ByCriadaEmBetweenOrderByIdDesc(java.time.LocalDateTime de, java.time.LocalDateTime ate);
 
+        /** Vendas de um período [de, ate), sem limite: para somar o faturamento do mês. */
+        List<Venda> findByCriadaEmGreaterThanEqualAndCriadaEmLessThan(java.time.LocalDateTime de, java.time.LocalDateTime ate);
+
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("select v from Venda v where v.id = :id")
         java.util.Optional<Venda> findByIdParaAtualizar(@Param("id") Long id);

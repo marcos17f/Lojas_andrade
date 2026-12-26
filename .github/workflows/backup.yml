@@ -1,0 +1,54 @@
+# Backup diário do banco de produção (Neon), fora do Neon: o plano grátis só volta até 6 h atrás.
+# O repositório é público, então o arquivo sai CRIPTOGRAFADO (AES-256) antes de virar artefato do GitHub:
+# sem a senha BACKUP_SENHA ninguém lê. Guardado por 30 dias.
+#
+# Para ligar (uma vez), em GitHub > Settings > Secrets and variables > Actions > New repository secret:
+#   BACKUP_DATABASE_URL  postgresql://USUARIO:SENHA@HOST/neondb?sslmode=require   (a string de conexão do Neon, produção)
+#   BACKUP_SENHA         uma senha longa só para os backups (guarde num gerenciador de senhas)
+# Sem os dois segredos o job só avisa e termina sem erro.
+#
+# Restaurar:  gpg --decrypt backup.sql.gz.gpg | gunzip | psql "postgresql://...banco-destino..."
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 03:00 em Brasília
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Conferir segredos
+        id: segredos
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SENHA" ]; then
+            echo "::warning::Backup desligado: cadastre BACKUP_DATABASE_URL e BACKUP_SENHA nos segredos do repositório."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Gerar e criptografar
+        if: steps.segredos.outputs.ok == 'true'
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          set -euo pipefail
+          # pg_dump da mesma versão do servidor (Neon em PostgreSQL 18)
+          docker run --rm -e URL postgres:18 sh -c 'pg_dump --no-owner --no-privileges "$URL"' | gzip -9 > backup.sql.gz
+          test "$(stat -c %s backup.sql.gz)" -gt 1000
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$SENHA" --symmetric --cipher-algo AES256 -o backup.sql.gz.gpg backup.sql.gz
+          rm backup.sql.gz
+          echo "Backup criptografado: $(du -h backup.sql.gz.gpg | cut -f1)"
+      - name: Guardar
+        if: steps.segredos.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_id }}
+          path: backup.sql.gz.gpg
+          retention-days: 30
