@@ -25,6 +25,8 @@ app:
   agente:
     debounce-ms: 200
     atraso-balao-ms: 0
+    # os testes rodam em qualquer dia, inclusive domingo
+    folga-domingo: false
   followup:
     cron: "-"
     pos-venda-dias: 3

@@ -98,11 +98,21 @@ public class AgenteService {
     private final Map<Long, ReentrantLock> travas = new ConcurrentHashMap<>();
     private final Set<Long> pendentes = ConcurrentHashMap.newKeySet();
     private final AtomicInteger emAndamento = new AtomicInteger();
+    private final java.time.Clock clock;
+    private final boolean folgaDomingo;
+
+    /** Dia de folga da IA (a loja fecha): a mensagem fica para a equipe e a IA não responde. Feriados entram aqui depois. */
+    static boolean deFolga(java.time.LocalDate dia) {
+        return dia.getDayOfWeek() == java.time.DayOfWeek.SUNDAY;
+    }
 
     public AgenteService(ConfigRepository config, RunRepository runs, ConversaRepository conversas, MensagemRepository mensagens, CardRepository cards,
                          ColunaRepository colunas, TagRepository tags, CampoRepository campos, CrmService crm, Llm llm, FerramentasLoja ferramentas,
                          ProcessadorDeMidia midia, FollowupService followups, ObjectMapper json, @Value("${app.agente.debounce-ms:5000}") long debounceMs,
-                         @Value("${app.agente.atraso-balao-ms:900}") long atrasoBalaoMs) {
+                         @Value("${app.agente.atraso-balao-ms:900}") long atrasoBalaoMs, java.time.Clock clock,
+                         @Value("${app.agente.folga-domingo:true}") boolean folgaDomingo) {
+        this.clock = clock;
+        this.folgaDomingo = folgaDomingo;
         this.config = config;
         this.runs = runs;
         this.conversas = conversas;
@@ -228,6 +238,8 @@ public class AgenteService {
     private void processarUma(Long conversaId) {
         ConfigAgente cfg = config.findById(1L).orElseGet(ConfigAgente::new);
         if (!cfg.isAtiva()) return;
+        // domingo: não responde nem marca as mensagens como vistas; se o cliente escrever de novo na segunda, a IA vê tudo junto
+        if (folgaDomingo && deFolga(java.time.LocalDate.now(clock))) return;
         Conversa c = conversas.findById(conversaId).orElse(null);
         // a IA nunca fica pausada: a equipe responde junto quando precisar
         if (c == null) return;
